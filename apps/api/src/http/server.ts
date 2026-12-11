@@ -1,0 +1,104 @@
+import cookie from '@fastify/cookie';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import Fastify, { type FastifyError } from 'fastify';
+import { sql } from 'drizzle-orm';
+import { env } from '../config/env.js';
+import { db } from '../db/client.js';
+import { AppError } from '../lib/errors.js';
+import { logger } from '../lib/logger.js';
+import { httpDuration, registry } from '../lib/metrics.js';
+import { redis } from '../lib/redis.js';
+import adminRoutes from '../modules/admin/routes.js';
+import apiKeyRoutes from '../modules/apikeys/routes.js';
+import authRoutes from '../modules/auth/routes.js';
+import billingRoutes from '../modules/billing/routes.js';
+import catalogRoutes from '../modules/catalog/routes.js';
+import contactRoutes from '../modules/contacts/routes.js';
+import flowRoutes from '../modules/flows/routes.js';
+import googleRoutes from '../modules/google/routes.js';
+import schedulingRoutes from '../modules/scheduling/routes.js';
+import tenantRoutes from '../modules/tenants/routes.js';
+import userRoutes from '../modules/users/routes.js';
+import webhookRoutes from '../modules/webhooks/routes.js';
+import whatsappRoutes from '../modules/whatsapp/routes.js';
+
+export async function buildServer() {
+  const app = Fastify({
+    loggerInstance: logger,
+    trustProxy: true,
+    bodyLimit: 2 * 1024 * 1024,
+  });
+
+  // validação é feita com zod dentro das rotas; o JSON Schema serve só para a documentação
+  app.setValidatorCompiler(() => (data) => ({ value: data }));
+  app.setSerializerCompiler(() => (data) => JSON.stringify(data));
+
+  await app.register(helmet, { contentSecurityPolicy: false });
+  await app.register(cors, { origin: env.CORS_ORIGINS.split(','), credentials: true });
+  await app.register(cookie);
+  await app.register(rateLimit, {
+    max: 300,
+    timeWindow: '1 minute',
+    redis,
+    keyGenerator: (req) => (req.headers['x-api-key'] as string | undefined)?.slice(0, 16) ?? req.ip,
+  });
+
+  await app.register(swagger, {
+    openapi: {
+      info: {
+        title: 'AgendaBot API',
+        version: '1.0.0',
+        description: 'API de atendimento e agendamento via WhatsApp. Autentique com Bearer (painel) ou X-Api-Key (integrações).',
+      },
+      components: {
+        securitySchemes: {
+          bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+          apiKey: { type: 'apiKey', in: 'header', name: 'X-Api-Key' },
+        },
+      },
+    },
+  });
+  await app.register(swaggerUi, { routePrefix: '/api/docs' });
+
+  app.addHook('onResponse', async (req, reply) => {
+    httpDuration.observe({ method: req.method, route: req.routeOptions.url ?? 'unknown', status: reply.statusCode }, reply.elapsedTime / 1000);
+  });
+
+  app.setErrorHandler((err: FastifyError | AppError, req, reply) => {
+    if (err instanceof AppError) {
+      return reply.code(err.statusCode).send({ error: err.code, message: err.message, details: err.details });
+    }
+    if ((err as FastifyError).statusCode && (err as FastifyError).statusCode! < 500) {
+      return reply.code((err as FastifyError).statusCode!).send({ error: 'request_error', message: err.message });
+    }
+    req.log.error({ err }, 'erro não tratado');
+    return reply.code(500).send({ error: 'internal', message: 'Erro interno' });
+  });
+
+  app.get('/api/health', { schema: { hide: true } }, async () => {
+    await db.execute(sql`select 1`);
+    await redis.ping();
+    return { ok: true };
+  });
+
+  app.get('/api/metrics', { schema: { hide: true } }, async (req, reply) => {
+    if (env.METRICS_TOKEN && req.headers.authorization !== `Bearer ${env.METRICS_TOKEN}`) return reply.code(401).send();
+    reply.header('content-type', registry.contentType);
+    return registry.metrics();
+  });
+
+  await app.register(
+    async (api) => {
+      for (const r of [authRoutes, tenantRoutes, userRoutes, apiKeyRoutes, whatsappRoutes, flowRoutes, catalogRoutes, schedulingRoutes, contactRoutes, googleRoutes, webhookRoutes, billingRoutes, adminRoutes]) {
+        await api.register(r);
+      }
+    },
+    { prefix: '/api' },
+  );
+
+  return app;
+}

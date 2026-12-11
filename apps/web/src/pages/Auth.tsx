@@ -1,0 +1,95 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { Button, ErrorText, Field, Input, Select } from '../components/ui';
+import { useAuth } from '../lib/auth';
+
+function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="grid min-h-full place-items-center bg-gradient-to-br from-brand-50 to-zinc-50 p-6">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 flex items-center justify-center gap-2">
+          <img src="/favicon.svg" className="h-9 w-9" alt="" />
+          <span className="text-xl font-semibold">AgendaBot</span>
+        </div>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+          <h1 className="mb-5 text-lg font-semibold">{title}</h1>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function LoginPage() {
+  const { login } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await login(email, password);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Shell title="Entrar">
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="E-mail"><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></Field>
+        <Field label="Senha"><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <ErrorText error={error} />
+        <Button className="w-full" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</Button>
+        <p className="text-center text-sm text-zinc-500">Ainda não tem conta? <Link to="/register" className="text-brand-700 hover:underline">Teste grátis</Link></p>
+      </form>
+    </Shell>
+  );
+}
+
+export function RegisterPage() {
+  const { register } = useAuth();
+  const [f, setF] = useState({ company: '', name: '', email: '', password: '', segment: 'barbearia' });
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await register(f);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Shell title="Crie sua conta">
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Nome da empresa"><Input required value={f.company} onChange={set('company')} /></Field>
+        <Field label="Segmento">
+          <Select value={f.segment} onChange={set('segment')}>
+            <option value="barbearia">Barbearia</option>
+            <option value="salao">Salão de beleza / estética</option>
+            <option value="restaurante">Restaurante</option>
+            <option value="clinica">Clínica / consultório</option>
+            <option value="seguradora">Corretora / seguradora</option>
+            <option value="outro">Outro</option>
+          </Select>
+        </Field>
+        <Field label="Seu nome"><Input required value={f.name} onChange={set('name')} /></Field>
+        <Field label="E-mail"><Input type="email" required value={f.email} onChange={set('email')} /></Field>
+        <Field label="Senha" hint="Mínimo de 8 caracteres"><Input type="password" required minLength={8} value={f.password} onChange={set('password')} /></Field>
+        <ErrorText error={error} />
+        <Button className="w-full" disabled={busy}>{busy ? 'Criando…' : 'Começar teste grátis'}</Button>
+        <p className="text-center text-sm text-zinc-500">Já tem conta? <Link to="/login" className="text-brand-700 hover:underline">Entrar</Link></p>
+      </form>
+    </Shell>
+  );
+}

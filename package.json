@@ -1,13 +1,21 @@
 {
-  "dependencies": {
-    "fs": "^0.0.1-security",
-    "js-yaml": "^4.1.0",
-    "path": "^0.12.7",
-    "telegraf": "^4.15.3",
-    "venom-bot": "^5.0.21"
-  },
+  "name": "agendabot",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SaaS de atendimento e agendamento via WhatsApp (Baileys) com fluxos polimórficos em YAML/JSON",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=22" },
   "scripts": {
-    "start": "npm install && node wmain.js",
-    "menu-json-to-yaml": "node convert.js"
+    "build": "npm run build -w @agendabot/flow-engine && npm run build -w @agendabot/api && npm run build -w @agendabot/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm run dev -w @agendabot/api",
+    "dev:gateway": "npm run dev:gateway -w @agendabot/api",
+    "dev:worker": "npm run dev:worker -w @agendabot/api",
+    "dev:web": "npm run dev -w @agendabot/web",
+    "db:generate": "npm run db:generate -w @agendabot/api",
+    "db:migrate": "npm run db:migrate -w @agendabot/api",
+    "seed": "npm run seed -w @agendabot/api"
   }
 }

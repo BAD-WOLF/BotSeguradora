@@ -1,0 +1,17 @@
+export type Role = 'owner' | 'admin' | 'agent';
+export interface User { id: string; name: string; email: string; role: Role; isSuperAdmin: boolean; tenantId?: string; active?: boolean; lastLoginAt?: string | null }
+export interface TenantSettings { resourceLabel?: string; slotStepMin?: number; minNoticeMin?: number; maxDaysAhead?: number; reminderOffsetsMin?: number[]; reminderTemplate?: string; autoConfirm?: boolean; notifyPhone?: string }
+export interface Tenant { id: string; name: string; slug: string; plan: string; status: string; timezone: string; settings: TenantSettings; trialEndsAt: string | null }
+export type WaStatus = 'disconnected' | 'connecting' | 'qr' | 'connected' | 'logged_out' | 'replaced';
+export interface Instance { id: string; name: string; phone: string | null; status: WaStatus; flowId: string | null; lastSeenAt: string | null }
+export interface FlowSummary { id: string; name: string; format: 'yaml' | 'json'; version: number; updatedAt: string }
+export interface Flow extends FlowSummary { source: string }
+export interface Service { id: string; key: string | null; name: string; description: string | null; durationMin: number; bufferMin: number; priceCents: number | null; active: boolean; sort: number }
+export interface Availability { weekday: number; start: string; end: string }
+export interface Resource { id: string; name: string; kind: string; capacity: number | null; googleCalendarId: string | null; active: boolean; sort: number; serviceIds: string[]; availability: Availability[] }
+export type ApptStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show';
+export interface Appointment { id: string; startsAt: string; endsAt: string; status: ApptStatus; source: string; service: string; resource: string; resourceId: string; contactName: string | null; contactPhone: string | null; notes: string | null; partySize: number | null; googleEventId: string | null }
+export interface Contact { id: string; jid: string; phone: string | null; name: string | null; optOut: boolean; lastMessageAt: string | null }
+export interface Conversation { id: string; status: 'bot' | 'human' | 'closed'; unread: number; lastMessageAt: string | null; contact: Contact; instanceName: string; instanceId: string }
+export interface Message { id: string; conversationId: string; direction: 'in' | 'out'; body: string; fromBot: boolean; createdAt: string }
+export interface Usage { plan: string; limits: Record<string, number | boolean | string>; trialEndsAt: string | null; usage: Record<string, number> }

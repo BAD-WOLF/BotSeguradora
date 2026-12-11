@@ -1,0 +1,152 @@
+# Fluxo de exemplo: Barbearia com agendamento integrado ao Google Agenda
+version: 1
+name: Barbearia - Agendamento
+segment: barbearia
+settings:
+  timezone: America/Sao_Paulo
+  sessionTimeoutMinutes: 20
+  timeoutText: "Sua sessão anterior expirou, vamos recomeçar. 🙂"
+variables:
+  empresa: Barbearia do Zé
+  endereco: Rua das Flores, 123 - Centro
+start: boas_vindas
+nodes:
+  boas_vindas:
+    type: message
+    text: "Olá, {{contact.name|cliente}}! 💈 Bem-vindo(a) à *{{empresa}}*."
+    next: principal
+
+  principal:
+    type: menu
+    text: "Como posso ajudar?"
+    options:
+      - { label: "Agendar horário ✂️", next: escolher_servico, aliases: [agendar, marcar] }
+      - { label: "Meus agendamentos 📅", next: meus_agendamentos }
+      - { label: "Preços e serviços 💲", next: precos }
+      - { label: "Endereço e horário 📍", next: endereco }
+      - { label: "Falar com atendente 🙋", next: atendente }
+
+  escolher_servico:
+    type: list
+    text: "Qual serviço você deseja?"
+    source: services
+    var: servico
+    next: escolher_profissional
+    emptyText: "Ainda não temos serviços cadastrados."
+
+  escolher_profissional:
+    type: list
+    text: "Com qual profissional?"
+    source: resources
+    params: { serviceId: "{{vars.servico.id}}", allowAny: true, anyLabel: "Tanto faz (primeiro disponível)" }
+    var: profissional
+    next: escolher_dia
+
+  escolher_dia:
+    type: list
+    text: "Escolha o dia:"
+    source: dates
+    params: { serviceId: "{{vars.servico.id}}", resourceId: "{{vars.profissional.id}}", days: 10 }
+    var: dia
+    next: escolher_horario
+    emptyText: "Não há datas disponíveis nos próximos dias. 😕"
+    onEmpty: principal
+
+  escolher_horario:
+    type: list
+    text: "Horários disponíveis em *{{vars.dia.label}}*:"
+    source: slots
+    params: { serviceId: "{{vars.servico.id}}", resourceId: "{{vars.profissional.id}}", date: "{{vars.dia.id}}" }
+    var: horario
+    next: nome_cliente
+    emptyText: "Esse dia lotou. Escolha outro dia."
+    onEmpty: escolher_dia
+
+  nome_cliente:
+    type: condition
+    rules:
+      - { var: contact.name, op: exists, next: confirmar }
+    else: perguntar_nome
+
+  perguntar_nome:
+    type: question
+    text: "Qual o seu nome?"
+    var: nome
+    validate: { type: text, minLength: 2, maxLength: 60 }
+    next: salvar_nome
+
+  salvar_nome:
+    type: action
+    action: contact.update
+    params: { name: "{{vars.nome}}" }
+    onSuccess: confirmar
+    onError: confirmar
+
+  confirmar:
+    type: menu
+    text: |
+      Confirma o agendamento?
+
+      ✂️ {{vars.servico.label}}
+      👤 {{vars.horario.meta.resourceName}}
+      📅 {{vars.dia.label}} às {{vars.horario.label}}
+    options:
+      - { label: "Confirmar ✅", next: criar_agendamento, aliases: [sim, confirmo] }
+      - { label: "Escolher outro horário", next: escolher_horario }
+      - { label: "Cancelar", next: principal }
+
+  criar_agendamento:
+    type: action
+    action: appointment.create
+    params:
+      serviceId: "{{vars.servico.id}}"
+      resourceId: "{{vars.horario.meta.resourceId}}"
+      start: "{{vars.horario.id}}"
+    var: agendamento
+    successText: "Agendado! ✅ Te esperamos {{vars.dia.label}} às {{vars.horario.label}}. Você receberá um lembrete antes. 😉"
+    errorText: "Esse horário acabou de ser ocupado. 😕 Escolha outro, por favor."
+    onSuccess: fim
+    onError: escolher_horario
+
+  meus_agendamentos:
+    type: list
+    text: "Seus próximos agendamentos (escolha um para cancelar):"
+    source: my_appointments
+    var: ag
+    next: cancelar_confirma
+    emptyText: "Você não tem agendamentos futuros."
+    onEmpty: principal
+
+  cancelar_confirma:
+    type: menu
+    text: "Deseja cancelar *{{vars.ag.label}}*?"
+    options:
+      - { label: "Sim, cancelar", next: cancelar }
+      - { label: "Não", next: principal }
+
+  cancelar:
+    type: action
+    action: appointment.cancel
+    params: { appointmentId: "{{vars.ag.id}}" }
+    successText: "Agendamento cancelado. ❌"
+    onSuccess: principal
+
+  precos:
+    type: list
+    text: "Nossos serviços (escolha um para agendar):"
+    source: services
+    var: servico
+    next: escolher_profissional
+
+  endereco:
+    type: message
+    text: "📍 {{endereco}}\n🕘 Seg a Sáb, 9h às 19h"
+    next: principal
+
+  atendente:
+    type: handoff
+    text: "Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+
+  fim:
+    type: end
+    text: "Obrigado! Até breve. 💈"
