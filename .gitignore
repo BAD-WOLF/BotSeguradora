@@ -4,3 +4,7 @@ dist
 *.log
 coverage
 backups/
+
+# snapshots locais do Redis
+dump.rdb
+*.rdb
