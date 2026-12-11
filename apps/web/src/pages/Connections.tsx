@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Modal, PageHeader, Select } from '../components/ui';
 import { api } from '../lib/api';
+import { Icon } from '../components/icons';
 import { useRealtime } from '../lib/socket';
 import type { FlowSummary, Instance, WaStatus } from '../lib/types';
 
@@ -111,7 +112,7 @@ function PairModal({ instance, onClose }: { instance: Instance; onClose: () => v
   return (
     <Modal open onClose={onClose} title={`Conectar “${instance.name}”`}>
       {status === 'connected' ? (
-        <div className="py-8 text-center text-lg font-medium text-emerald-700">✅ Conectado!</div>
+        <div className="flex flex-col items-center gap-2 py-8 text-lg font-medium text-emerald-700"><Icon name="checkCircle" className="h-10 w-10" /> Conectado!</div>
       ) : !started ? (
         <div className="space-y-4">
           <div className="flex gap-2">

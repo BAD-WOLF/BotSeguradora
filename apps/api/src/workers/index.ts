@@ -18,7 +18,7 @@ import { sendMail, verifySmtp, type Mail } from '../lib/mailer.js';
 const log = logger.child({ mod: 'worker' });
 
 const DEFAULT_REMINDER =
-  'Olá, {{nome}}! 👋 Lembrete do seu horário na *{{empresa}}*:\n\n📅 {{data}} às {{hora}}\n✂️ {{servico}} com {{recurso}}\n\nResponda *1* para confirmar ou *2* para cancelar.';
+  'Olá, {{nome}}! Lembrete do seu horário na *{{empresa}}*:\n\n*Quando:* {{data}} às {{hora}}\n*Serviço:* {{servico}} com {{recurso}}\n\nResponda *1* para confirmar ou *2* para cancelar.';
 
 async function processReminder(job: ReminderJob) {
   const [row] = await db

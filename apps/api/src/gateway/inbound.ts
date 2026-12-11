@@ -142,7 +142,7 @@ export function createInboundHandler(getManager: () => SessionManager): InboundH
           const confirm = ['1', 'sim', 'confirmo', 'confirmar'].includes(t);
           await updateAppointment(tenantId, apptId, { status: confirm ? 'confirmed' : 'cancelled' }).catch(() => {});
           await db.update(schema.conversations).set({ pendingConfirmationId: null }).where(eq(schema.conversations.id, conversation.id));
-          await reply(confirm ? 'Presença confirmada! ✅ Até lá.' : 'Agendamento cancelado. Se quiser remarcar, digite *menu*. ❌');
+          await reply(confirm ? 'Presença confirmada. Até lá!' : 'Agendamento cancelado. Se quiser remarcar, digite *menu*.');
           return;
         }
         await db.update(schema.conversations).set({ pendingConfirmationId: null }).where(eq(schema.conversations.id, conversation.id));

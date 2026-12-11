@@ -9,7 +9,7 @@ start: inicio
 nodes:
   inicio:
     type: menu
-    text: "🍝 Olá! Aqui é a *{{empresa}}*. O que deseja?"
+    text: "Olá! Aqui é a *{{empresa}}*. O que deseja?"
     options:
       - { label: "Reservar mesa", next: pessoas }
       - { label: "Ver cardápio", next: cardapio }
@@ -58,12 +58,12 @@ nodes:
       start: "{{vars.hora.id}}"
       partySize: "{{vars.pessoas}}"
       notes: "{{vars.obs}}"
-    successText: "Reserva confirmada para {{vars.pessoas}} pessoa(s) em {{vars.dia.label}} às {{vars.hora.label}}. 🍷"
+    successText: "Reserva confirmada para {{vars.pessoas}} pessoa(s) em {{vars.dia.label}} às {{vars.hora.label}}."
     onSuccess: fim
     onError: hora
   cardapio:
     type: message
-    text: "📖 Nosso cardápio: {{cardapio}}"
+    text: "Nosso cardápio: {{cardapio}}"
     next: inicio
   minhas:
     type: list
@@ -83,4 +83,4 @@ nodes:
     type: handoff
   fim:
     type: end
-    text: "Até logo! 👋"
+    text: "Até logo!"

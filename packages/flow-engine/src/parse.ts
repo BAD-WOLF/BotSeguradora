@@ -62,7 +62,7 @@ export function convertLegacy(root: LegacyNode, name = 'Fluxo importado'): FlowD
           { label: 'Refazer', next: ids[0]! },
         ],
       };
-      nodes[saveId] = { type: 'end', text: n.text_after ?? 'Recebemos suas respostas! ✅', saveSubmission: true };
+      nodes[saveId] = { type: 'end', text: n.text_after ?? 'Recebemos suas respostas. Obrigado!', saveSubmission: true };
       // pergunta inicial com o título da opção
       const introId = id('intro');
       nodes[introId] = { type: 'message', text: `*${n.text}*`, next: ids[0] };
@@ -71,7 +71,7 @@ export function convertLegacy(root: LegacyNode, name = 'Fluxo importado'): FlowD
     const endId = id('end');
     nodes[endId] = {
       type: 'end',
-      text: n.text_after ?? `${n.text}\n\nRecebemos sua solicitação. Em breve retornaremos. ✅`,
+      text: n.text_after ?? `${n.text}\n\nRecebemos sua solicitação. Em breve retornaremos.`,
       saveSubmission: false,
     };
     return endId;

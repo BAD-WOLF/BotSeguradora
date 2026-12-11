@@ -49,7 +49,7 @@ export const MessageNode = z.object({
 export const MenuOption = z.object({
   label: z.string(),
   next: NodeId,
-  /** foto da opção: enviada antes do menu, com "1️⃣ Nome" na legenda */
+  /** foto da opção: enviada antes do menu, com o número e o nome na legenda */
   image: ImageRef.optional(),
   /** palavras alternativas que também selecionam esta opção */
   aliases: z.array(z.string()).optional(),
@@ -161,8 +161,9 @@ export const FlowSettings = z
     sessionTimeoutMinutes: z.number().int().min(1).default(30),
     showBackOption: z.boolean().default(true),
     backLabel: z.string().default('Voltar'),
-    numberStyle: z.enum(['plain', 'emoji']).default('emoji'),
-    invalidOptionText: z.string().default('Opção inválida. Responda com o número de uma das opções. 🙂'),
+    /** plain: números em negrito (padrão, sóbrio); emoji: 1️⃣ 2️⃣ 3️⃣ */
+    numberStyle: z.enum(['plain', 'emoji']).default('plain'),
+    invalidOptionText: z.string().default('Opção inválida. Responda com o número de uma das opções.'),
     timeoutText: z.string().optional(),
     keywords: z
       .object({
@@ -173,7 +174,7 @@ export const FlowSettings = z
         optOut: z.array(z.string()).default(['parar', 'stop', 'descadastrar']),
       })
       .prefault({}),
-    exitText: z.string().default('Atendimento encerrado. Quando precisar, é só mandar uma mensagem! 👋'),
+    exitText: z.string().default('Atendimento encerrado. Quando precisar, é só mandar uma mensagem.'),
     optOutText: z.string().default('Pronto, você não receberá mais mensagens automáticas.'),
     /** nó que trata a palavra-chave "atendente"; se ausente, cria handoff padrão */
     humanNode: NodeId.optional(),

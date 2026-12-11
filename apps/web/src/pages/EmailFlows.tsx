@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Logo } from '../components/Logo';
+import { Icon } from '../components/icons';
 import { Button, ErrorText, Field, Input } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -23,7 +24,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-between">
           <Link to="/" aria-label="Página inicial"><Logo /></Link>
-          <Link to="/como-usar" className="rounded-full border-2 border-accent-500 px-3 py-1.5 text-sm font-semibold text-accent-600 hover:bg-accent-500 hover:text-white">📘 Como usar</Link>
+          <Link to="/como-usar" className="rounded-full border-2 border-accent-500 px-3 py-1.5 text-sm font-semibold text-accent-600 hover:bg-accent-500 hover:text-white"><Icon name="book" className="mr-1 inline h-4 w-4 align-[-3px]" />Como usar</Link>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-surface p-6 shadow-sm">
           <h1 className="mb-4 text-lg font-semibold">{title}</h1>
@@ -48,7 +49,7 @@ export function VerifyEmailPending() {
     },
   });
   return (
-    <Card title="Confirme o seu e-mail 📬">
+    <Card title="Confirme o seu e-mail">
       <div className="space-y-4 text-zinc-700">
         <p>
           Enviamos um link para <b>{user?.email}</b>. Abra o e-mail e toque em <b>“Confirmar meu e-mail”</b>.
@@ -58,7 +59,7 @@ export function VerifyEmailPending() {
           Abrir o Gmail
         </a>
         <Button variant="secondary" className="w-full" onClick={() => resend.mutate()} disabled={resend.isPending || cooldown > 0}>
-          {cooldown > 0 ? `Reenviar em ${cooldown}s` : resend.isSuccess ? 'Reenviado ✓ — reenviar de novo' : 'Reenviar o e-mail'}
+          {cooldown > 0 ? `Reenviar em ${cooldown}s` : resend.isSuccess ? 'Reenviado. Reenviar de novo' : 'Reenviar o e-mail'}
         </Button>
         <ErrorText error={resend.error} />
         <p className="text-center text-sm text-zinc-500">
@@ -92,7 +93,7 @@ export function VerifyEmailPage() {
   return (
     <Card title="Confirmação de e-mail">
       {verify.isSuccess ? (
-        <p className="text-emerald-700">✅ E-mail confirmado! Entrando…</p>
+        <p className="flex items-center gap-2 text-emerald-700"><Icon name="checkCircle" className="h-5 w-5" /> E-mail confirmado! Entrando…</p>
       ) : verify.isError ? (
         <div className="space-y-3">
           <ErrorText error={verify.error} />

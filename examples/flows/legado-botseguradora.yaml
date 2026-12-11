@@ -1,7 +1,7 @@
 # Formato antigo (árvore) do BotSeguradora: é convertido automaticamente pelo motor ao importar.
 text: Bem-vindo ao nosso serviço de entrega! Como posso ajudar você hoje?
 options:
-  - text: 1️⃣ Fazer um Pedido 🍕
+  - text: 1 Fazer um Pedido
     options:
       - text: Pizza
         options: []
@@ -12,7 +12,7 @@ options:
             answer: ''
           - text: Alguma observação especial?
             answer: ''
-        text_after: seu pedido foi anotado!! ✅
+        text_after: seu pedido foi anotado!!
       - text: Hamburguer
         options: []
         questions:
@@ -28,7 +28,7 @@ options:
           - text: Alguma restrição alimentar?
             answer: ''
     questions: []
-  - text: 2️⃣ Rastrear Pedido 🚚
+  - text: 2 Rastrear Pedido
     options:
       - text: 'Digite o código de rastreamento:'
         options: []
@@ -36,7 +36,7 @@ options:
           - text: Código de rastreamento
             answer: ''
     questions: []
-  - text: 3️⃣ Informações sobre Entrega 🕒
+  - text: 3 Informações sobre Entrega
     options:
       - text: Verificar Status de Entrega
         options: []
@@ -52,7 +52,7 @@ options:
         options: []
         questions: []
     questions: []
-  - text: 4️⃣ Suporte ao Cliente 📞
+  - text: 4 Suporte ao Cliente
     options:
       - text: Falar com um Atendente
         options: []
@@ -66,7 +66,7 @@ options:
         options: []
         questions: []
     questions: []
-  - text: 5️⃣ Promoções e Descontos 🎉
+  - text: 5 Promoções e Descontos
     options:
       - text: Ofertas do Dia
         options: []

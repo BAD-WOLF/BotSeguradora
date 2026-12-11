@@ -5,7 +5,7 @@ segment: barbearia
 settings:
   timezone: America/Sao_Paulo
   sessionTimeoutMinutes: 20
-  timeoutText: "Sua sessão anterior expirou, vamos recomeçar. 🙂"
+  timeoutText: "Sua sessão anterior expirou, vamos recomeçar."
 variables:
   empresa: Barbearia do Zé
   endereco: Rua das Flores, 123 - Centro
@@ -13,18 +13,18 @@ start: boas_vindas
 nodes:
   boas_vindas:
     type: message
-    text: "Olá, {{contact.name|cliente}}! 💈 Bem-vindo(a) à *{{empresa}}*."
+    text: "Olá, {{contact.name|cliente}}! Bem-vindo(a) à *{{empresa}}*."
     next: principal
 
   principal:
     type: menu
     text: "Como posso ajudar?"
     options:
-      - { label: "Agendar horário ✂️", next: escolher_servico, aliases: [agendar, marcar] }
-      - { label: "Meus agendamentos 📅", next: meus_agendamentos }
-      - { label: "Preços e serviços 💲", next: precos }
-      - { label: "Endereço e horário 📍", next: endereco }
-      - { label: "Falar com atendente 🙋", next: atendente }
+      - { label: "Agendar horário", next: escolher_servico, aliases: [agendar, marcar] }
+      - { label: "Meus agendamentos", next: meus_agendamentos }
+      - { label: "Preços e serviços", next: precos }
+      - { label: "Endereço e horário", next: endereco }
+      - { label: "Falar com atendente", next: atendente }
 
   escolher_servico:
     type: list
@@ -49,7 +49,7 @@ nodes:
     params: { serviceId: "{{vars.servico.id}}", resourceId: "{{vars.profissional.id}}", days: 10 }
     var: dia
     next: escolher_horario
-    emptyText: "Não há datas disponíveis nos próximos dias. 😕"
+    emptyText: "Não há datas disponíveis nos próximos dias."
     onEmpty: principal
 
   escolher_horario:
@@ -87,11 +87,11 @@ nodes:
     text: |
       Confirma o agendamento?
 
-      ✂️ {{vars.servico.label}}
-      👤 {{vars.horario.meta.resourceName}}
-      📅 {{vars.dia.label}} às {{vars.horario.label}}
+      {{vars.servico.label}}
+      {{vars.horario.meta.resourceName}}
+      {{vars.dia.label}} às {{vars.horario.label}}
     options:
-      - { label: "Confirmar ✅", next: criar_agendamento, aliases: [sim, confirmo] }
+      - { label: "Confirmar", next: criar_agendamento, aliases: [sim, confirmo] }
       - { label: "Escolher outro horário", next: escolher_horario }
       - { label: "Cancelar", next: principal }
 
@@ -103,8 +103,8 @@ nodes:
       resourceId: "{{vars.horario.meta.resourceId}}"
       start: "{{vars.horario.id}}"
     var: agendamento
-    successText: "Agendado! ✅ Te esperamos {{vars.dia.label}} às {{vars.horario.label}}. Você receberá um lembrete antes. 😉"
-    errorText: "Esse horário acabou de ser ocupado. 😕 Escolha outro, por favor."
+    successText: "Agendado! Te esperamos {{vars.dia.label}} às {{vars.horario.label}}. Você receberá um lembrete antes."
+    errorText: "Esse horário acabou de ser ocupado. Escolha outro, por favor."
     onSuccess: fim
     onError: escolher_horario
 
@@ -128,7 +128,7 @@ nodes:
     type: action
     action: appointment.cancel
     params: { appointmentId: "{{vars.ag.id}}" }
-    successText: "Agendamento cancelado. ❌"
+    successText: "Agendamento cancelado."
     onSuccess: principal
 
   precos:
@@ -140,13 +140,13 @@ nodes:
 
   endereco:
     type: message
-    text: "📍 {{endereco}}\n🕘 Seg a Sáb, 9h às 19h"
+    text: "{{endereco}}\n Seg a Sáb, 9h às 19h"
     next: principal
 
   atendente:
     type: handoff
-    text: "Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+    text: "Um atendente vai falar com você em instantes. (digite *menu* para voltar ao robô)"
 
   fim:
     type: end
-    text: "Obrigado! Até breve. 💈"
+    text: "Obrigado! Até breve."

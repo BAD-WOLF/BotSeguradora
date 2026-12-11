@@ -4,12 +4,12 @@ import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { useRealtime } from '../lib/socket';
 import { ThemeSwitcher } from '../lib/theme';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 import { Logo } from './Logo';
 import { cx } from './ui';
 
 // nomes pensados para quem nunca usou um sistema desses
-const nav = [
+const nav: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Início', icon: 'home', end: true },
   { to: '/inbox', label: 'Conversas', icon: 'chat' },
   { to: '/agenda', label: 'Agenda', icon: 'calendar' },
@@ -58,7 +58,7 @@ export function Layout() {
               cx('mt-3 flex items-center gap-3 rounded-lg border-2 px-3 py-2 text-sm font-semibold', isActive ? 'border-accent-500 bg-accent-500 text-white' : 'border-accent-500/60 text-accent-600 hover:bg-accent-500 hover:text-white')
             }
           >
-            <span className="w-[18px] text-center">📘</span>
+            <Icon name="book" className="h-[18px] w-[18px]" />
             Como usar
           </NavLink>
           {user?.isSuperAdmin && (
@@ -87,7 +87,7 @@ export function Layout() {
             <Logo size="sm" />
           </div>
           <div className="flex items-center gap-2">
-            <NavLink to="/como-usar" className="rounded-full border-2 border-accent-500 px-2.5 py-1 text-xs font-semibold text-accent-600">📘 Como usar</NavLink>
+            <NavLink to="/como-usar" className="rounded-full border-2 border-accent-500 px-2.5 py-1 text-xs font-semibold text-accent-600"><Icon name="book" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />Como usar</NavLink>
             <div className="w-24"><ThemeSwitcher /></div>
           </div>
         </header>
@@ -107,7 +107,7 @@ export function Layout() {
       </main>
       {alert && (
         <div className="fixed bottom-20 right-5 z-50 rounded-xl bg-zinc-800 px-4 py-3 text-sm text-zinc-50 shadow-lg md:bottom-5">
-          🙋 {alert}. <NavLink to="/inbox" className="font-medium underline">Responder</NavLink>
+          <Icon name="human" className="mr-2 inline h-4 w-4 align-[-3px]" />{alert}. <NavLink to="/inbox" className="font-medium underline">Responder</NavLink>
         </div>
       )}
     </div>

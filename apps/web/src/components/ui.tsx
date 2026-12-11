@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -78,7 +79,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
       <div className={cx('w-full rounded-xl bg-surface shadow-xl', wide ? 'max-w-3xl' : 'max-w-lg')} onMouseDown={(e) => e.stopPropagation()}>
         <header className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">
           <h3 className="font-semibold">{title}</h3>
-          <button onClick={onClose} className="text-zinc-400 hover:text-zinc-700" aria-label="Fechar">✕</button>
+          <button onClick={onClose} className="text-zinc-400 hover:text-zinc-700" aria-label="Fechar"><X className="h-5 w-5" aria-hidden="true" /></button>
         </header>
         <div className="p-5">{children}</div>
       </div>

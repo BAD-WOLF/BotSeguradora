@@ -1,3 +1,4 @@
+import { Icon, type IconName } from '../components/icons';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
@@ -54,10 +55,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 /** Seletor Claro / Escuro / Automático */
 export function ThemeSwitcher() {
   const { choice, setChoice } = useTheme();
-  const opts: [ThemeChoice, string, string][] = [
-    ['light', '☀️', 'Claro'],
-    ['dark', '🌙', 'Escuro'],
-    ['system', '💻', 'Auto'],
+  const opts: [ThemeChoice, IconName, string][] = [
+    ['light', 'sun', 'Claro'],
+    ['dark', 'moon', 'Escuro'],
+    ['system', 'monitor', 'Auto'],
   ];
   return (
     <div className="flex rounded-lg bg-zinc-100 p-0.5" role="radiogroup" aria-label="Aparência">
@@ -67,10 +68,11 @@ export function ThemeSwitcher() {
           role="radio"
           aria-checked={choice === v}
           title={label}
+          aria-label={label}
           onClick={() => setChoice(v)}
           className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-xs ${choice === v ? 'bg-surface font-medium shadow-sm' : 'text-zinc-500 hover:text-zinc-800'}`}
         >
-          <span>{icon}</span>
+          <Icon name={icon} className="h-3.5 w-3.5" />
           <span className="hidden lg:inline">{label}</span>
         </button>
       ))}

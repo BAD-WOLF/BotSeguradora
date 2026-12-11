@@ -3,7 +3,7 @@
   "version": 1,
   "name": "Restaurante",
   "segment": "restaurante",
-  "greeting": "Olá! 🍝 Bem-vindo(a)!",
+  "greeting": "Olá! Bem-vindo(a)!",
   "menu": {
     "type": "menu",
     "id": "n42",
@@ -12,7 +12,6 @@
       {
         "id": "n30",
         "label": "Reservar mesa",
-        "emoji": "🍷",
         "step": {
           "type": "schedule",
           "id": "n29",
@@ -24,7 +23,6 @@
       {
         "id": "n32",
         "label": "Ver cardápio",
-        "emoji": "📖",
         "step": {
           "type": "message",
           "id": "n31",
@@ -35,7 +33,6 @@
       {
         "id": "n34",
         "label": "Minhas reservas",
-        "emoji": "📅",
         "step": {
           "type": "appointments",
           "id": "n33"
@@ -44,7 +41,6 @@
       {
         "id": "n39",
         "label": "Fazer pedido para entrega",
-        "emoji": "🛵",
         "step": {
           "type": "form",
           "id": "n35",
@@ -65,21 +61,20 @@
               "kind": "text"
             }
           ],
-          "doneText": "Pedido recebido! ✅ Já vamos confirmar o valor e o tempo de entrega.",
+          "doneText": "Pedido recebido! Já vamos confirmar o valor e o tempo de entrega.",
           "notifyTeam": true
         }
       },
       {
         "id": "n41",
         "label": "Falar com a equipe",
-        "emoji": "🙋",
         "step": {
           "type": "human",
           "id": "n40",
-          "text": "Certo! Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+          "text": "Certo! Um atendente vai falar com você em instantes. (digite *menu* para voltar ao robô)"
         }
       }
     ]
   },
-  "closingText": "Obrigado! Até breve. 👋"
+  "closingText": "Obrigado! Até breve."
 }

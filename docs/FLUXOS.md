@@ -17,15 +17,16 @@ implementação de referência; qualquer front pode gerar este JSON e usar `POST
 ```json
 {
   "kind": "menu-tree", "version": 1, "name": "Barbearia", "segment": "barbearia",
-  "greeting": "Olá, {{contact.name|cliente}}! 💈",
+  "greeting": "Olá, {{contact.name|cliente}}!",
+  "numberStyle": "plain",
   "closingText": "Obrigado! Até breve.",
   "menu": { "type": "menu", "id": "m1", "text": "Como posso ajudar?", "options": [
-    { "id": "o1", "label": "Agendar horário", "emoji": "✂️",
+    { "id": "o1", "label": "Agendar horário", "emoji": "",
       "step": { "type": "schedule", "id": "s1", "serviceId": null, "askResource": true } },
-    { "id": "o2", "label": "Nossos serviços", "emoji": "✨",
+    { "id": "o2", "label": "Nossos serviços", "emoji": "",
       "step": { "type": "menu", "id": "m2", "text": "Qual área?", "options": [
         { "id": "o3", "label": "Unhas", "step": { "type": "message", "id": "s3", "text": "Mão: R$ 30", "then": "back" } } ] } },
-    { "id": "o4", "label": "Cotação", "step": { "type": "form", "id": "f1", "doneText": "Recebido! ✅", "notifyTeam": true,
+    { "id": "o4", "label": "Cotação", "step": { "type": "form", "id": "f1", "doneText": "Recebido!", "notifyTeam": true,
       "questions": [ { "id": "q1", "label": "Seu nome", "kind": "name" }, { "id": "q2", "label": "CPF", "kind": "cpf" } ] } },
     { "id": "o5", "label": "Atendente", "step": { "type": "human", "id": "h1" } }
   ] }
@@ -47,7 +48,7 @@ implementação de referência; qualquer front pode gerar este JSON e usar `POST
 Qualquer opção (`options[].image`), menu (`menu.image`, capa) e mensagem (`step.image`) aceita uma imagem:
 `"media:<id>"` (enviada por `POST /api/media`) ou uma URL `https://`. Como o WhatsApp mostra:
 
-- **foto na opção**: antes do menu, uma foto por opção com a legenda `1️⃣ Nome da opção`; depois o menu em texto;
+- **foto na opção**: antes do menu, uma foto por opção com a legenda `*1.* Nome da opção`; depois o menu em texto;
 - **capa do menu**: o menu inteiro vai como legenda da foto (legendas acima de ~1000 caracteres vão como texto separado);
 - **mensagem com foto**: foto com o texto na legenda;
 - **serviços e profissionais** com foto (`image` em `/services` e `/resources`) aparecem com foto nas listas do agendamento.
@@ -78,7 +79,7 @@ settings:                     # tudo opcional
   timeoutText: "Vamos recomeçar."
   showBackOption: true        # mostra "0 Voltar" quando há para onde voltar
   backLabel: Voltar
-  numberStyle: emoji          # emoji (1️⃣) ou plain (*1* -)
+  numberStyle: plain          # plain: *1.* em negrito (padrão) · emoji: números em quadradinhos coloridos
   invalidOptionText: "Opção inválida..."
   exitText: "Atendimento encerrado..."
   optOutText: "Você não receberá mais mensagens automáticas."

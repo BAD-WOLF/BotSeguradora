@@ -52,6 +52,8 @@ export interface BuilderFlow {
   greeting: string;
   menu: { type: 'menu'; id: string; text: string; image?: string; options: BuilderOption[] };
   closingText?: string;
+  /** números do menu: "plain" (negrito, padrão) ou "emoji" (1️⃣) */
+  numberStyle?: 'plain' | 'emoji';
 }
 
 const Id = z.string().min(1).max(40).regex(/^[a-zA-Z0-9_-]+$/);
@@ -106,6 +108,7 @@ export const BuilderFlowSchema = z.object({
   greeting: z.string().max(1000).default(''),
   menu: MenuStep,
   closingText: z.string().max(1000).optional(),
+  numberStyle: z.enum(['plain', 'emoji']).optional(),
 });
 
 export function isBuilderFlow(obj: unknown): boolean {
@@ -220,7 +223,7 @@ export function compileBuilder(flow: BuilderFlow): FlowDocumentInput {
           type: 'action',
           action: 'appointment.cancel',
           params: { appointmentId: `{{vars.${v}.id}}` },
-          successText: 'Pronto, agendamento cancelado. ❌',
+          successText: 'Pronto, agendamento cancelado.',
           onSuccess: parent,
           onError: parent,
         };
@@ -273,7 +276,7 @@ export function compileBuilder(flow: BuilderFlow): FlowDocumentInput {
           params: { ...svcRef, resourceId: resourceParam, days: 10 },
           var: `${p}.dia`,
           next: ids.time,
-          emptyText: 'Não há dias livres nos próximos dias. 😕',
+          emptyText: 'Não há dias livres nos próximos dias.',
           onEmpty: parent,
         };
         nodes[ids.time] = {
@@ -290,16 +293,16 @@ export function compileBuilder(flow: BuilderFlow): FlowDocumentInput {
           nodes[ids.notes] = { type: 'question', text: 'Quer deixar alguma observação? (ou responda *não*)', var: `${p}.obs`, validate: { type: 'text', maxLength: 300 }, next: ids.confirm };
         }
         const lines = [
-          s.serviceId ? null : `📋 {{vars.${p}.servico.meta.name}}`,
-          s.askPartySize ? `👥 {{vars.${p}.pessoas}} pessoa(s)` : null,
-          `👤 {{vars.${p}.hora.meta.resourceName}}`,
-          `📅 {{vars.${p}.dia.label}} às {{vars.${p}.hora.label}}`,
+          s.serviceId ? null : `*Serviço:* {{vars.${p}.servico.meta.name}}`,
+          s.askPartySize ? `*Pessoas:* {{vars.${p}.pessoas}}` : null,
+          `*Com:* {{vars.${p}.hora.meta.resourceName}}`,
+          `*Quando:* {{vars.${p}.dia.label}} às {{vars.${p}.hora.label}}`,
         ].filter(Boolean);
         nodes[ids.confirm] = {
           type: 'menu',
           text: `Confere se está tudo certo:\n\n${lines.join('\n')}`,
           options: [
-            { label: 'Confirmar ✅', next: ids.create, aliases: ['sim', 'confirmo', 'ok'] },
+            { label: 'Confirmar', next: ids.create, aliases: ['sim', 'confirmo', 'ok'] },
             { label: 'Escolher outro horário', next: ids.time },
             { label: 'Desistir', next: parent },
           ],
@@ -314,8 +317,8 @@ export function compileBuilder(flow: BuilderFlow): FlowDocumentInput {
             ...(s.askPartySize ? { partySize: `{{vars.${p}.pessoas}}` } : {}),
             ...(s.askNotes ? { notes: `{{vars.${p}.obs}}` } : {}),
           },
-          successText: s.doneText || `Prontinho! ✅ Agendado para {{vars.${p}.dia.label}} às {{vars.${p}.hora.label}}. Você vai receber um lembrete antes.`,
-          errorText: 'Poxa, esse horário acabou de ser ocupado. 😕 Escolha outro, por favor.',
+          successText: s.doneText || `Agendamento confirmado para {{vars.${p}.dia.label}} às {{vars.${p}.hora.label}}. Você vai receber um lembrete antes.`,
+          errorText: 'Esse horário acabou de ser ocupado. Por favor, escolha outro.',
           onSuccess: ids.done,
           onError: ids.time,
         };
@@ -365,7 +368,7 @@ export function compileBuilder(flow: BuilderFlow): FlowDocumentInput {
     version: 1,
     name: flow.name,
     segment: flow.segment,
-    settings: {},
+    settings: flow.numberStyle ? { numberStyle: flow.numberStyle } : {},
     variables: {},
     start,
     nodes: nodes as FlowDocumentInput['nodes'],

@@ -33,7 +33,7 @@ export function FirstSteps() {
     <section className="mb-6 rounded-2xl border border-brand-500/40 bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold">Primeiros passos 🚀</h2>
+          <h2 className="flex items-center gap-2 text-lg font-semibold"><Icon name="rocket" className="h-5 w-5 text-brand-700" /> Primeiros passos</h2>
           <p className="text-sm text-zinc-500">Faltam {steps.length - doneCount} de {steps.length} para seu atendimento automático funcionar.</p>
         </div>
         <div className="flex items-center gap-3">

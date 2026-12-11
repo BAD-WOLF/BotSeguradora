@@ -3,7 +3,7 @@
   "version": 1,
   "name": "Salão de beleza",
   "segment": "salao",
-  "greeting": "Oi, {{contact.name|tudo bem}}! 💇‍♀️ Que bom te ver por aqui!",
+  "greeting": "Oi, {{contact.name|tudo bem}}! Que bom te ver por aqui!",
   "menu": {
     "type": "menu",
     "id": "n28",
@@ -12,7 +12,6 @@
       {
         "id": "n13",
         "label": "Agendar um serviço",
-        "emoji": "💅",
         "step": {
           "type": "schedule",
           "id": "n12",
@@ -24,7 +23,6 @@
       {
         "id": "n21",
         "label": "Ver nossos serviços",
-        "emoji": "✨",
         "step": {
           "type": "menu",
           "id": "n20",
@@ -33,7 +31,6 @@
             {
               "id": "n15",
               "label": "Cabelo",
-              "emoji": "💇‍♀️",
               "step": {
                 "type": "message",
                 "id": "n14",
@@ -44,7 +41,6 @@
             {
               "id": "n17",
               "label": "Unhas",
-              "emoji": "💅",
               "step": {
                 "type": "message",
                 "id": "n16",
@@ -55,7 +51,6 @@
             {
               "id": "n19",
               "label": "Estética",
-              "emoji": "🌸",
               "step": {
                 "type": "message",
                 "id": "n18",
@@ -69,7 +64,6 @@
       {
         "id": "n23",
         "label": "Meus agendamentos",
-        "emoji": "📅",
         "step": {
           "type": "appointments",
           "id": "n22"
@@ -78,25 +72,23 @@
       {
         "id": "n25",
         "label": "Endereço",
-        "emoji": "📍",
         "step": {
           "type": "message",
           "id": "n24",
-          "text": "📍 Av. Exemplo, 456 - sala 2",
+          "text": "Av. Exemplo, 456 - sala 2",
           "then": "back"
         }
       },
       {
         "id": "n27",
         "label": "Falar com a recepção",
-        "emoji": "🙋",
         "step": {
           "type": "human",
           "id": "n26",
-          "text": "Certo! Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+          "text": "Certo! Um atendente vai falar com você em instantes. (digite *menu* para voltar ao robô)"
         }
       }
     ]
   },
-  "closingText": "Obrigado! Até breve. 👋"
+  "closingText": "Obrigado! Até breve."
 }

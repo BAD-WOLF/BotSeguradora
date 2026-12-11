@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, ErrorText, Field, Input, Select } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { Logo } from '../components/Logo';
+import { Icon } from '../components/icons';
 import { GMAIL_HINT, gmailProblem } from './EmailFlows';
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
@@ -11,7 +12,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-between">
           <Link to="/" aria-label="Página inicial"><Logo /></Link>
-          <Link to="/como-usar" className="rounded-full border-2 border-accent-500 px-3 py-1.5 text-sm font-semibold text-accent-600 hover:bg-accent-500 hover:text-white">📘 Como usar</Link>
+          <Link to="/como-usar" className="rounded-full border-2 border-accent-500 px-3 py-1.5 text-sm font-semibold text-accent-600 hover:bg-accent-500 hover:text-white"><Icon name="book" className="mr-1 inline h-4 w-4 align-[-3px]" />Como usar</Link>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-surface p-6 shadow-sm">
           <h1 className="mb-5 text-lg font-semibold">{title}</h1>

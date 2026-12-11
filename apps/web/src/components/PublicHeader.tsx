@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import { ThemeSwitcher } from '../lib/theme';
 import { Logo } from './Logo';
+import { Icon } from './icons';
 import { cx } from './ui';
 
 /** Cabeçalho das páginas abertas (antes do login). "Como usar" sempre bem à vista. */
@@ -18,7 +19,7 @@ export function PublicHeader() {
               cx('inline-flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1.5 text-sm font-semibold', isActive ? 'border-accent-500 bg-accent-500 text-white' : 'border-accent-500 text-accent-600 hover:bg-accent-500 hover:text-white')
             }
           >
-            📘 Como usar
+            <Icon name="book" className="h-4 w-4" /> Como usar
           </NavLink>
           <Link to="/login" className="hidden rounded-full px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 sm:inline-block">
             Entrar

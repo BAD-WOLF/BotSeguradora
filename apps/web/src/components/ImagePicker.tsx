@@ -108,7 +108,7 @@ function PickerModal({ current, onClose, onPick }: { current?: string | null; on
           onClick={() => input.current?.click()}
           className={cx('flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed p-8 text-center', drag ? 'border-brand-600 bg-brand-50' : 'border-zinc-300 hover:bg-zinc-50')}
         >
-          <span className="text-3xl">📷</span>
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-brand-50 text-brand-700"><Icon name="camera" className="h-6 w-6" /></span>
           <span className="font-medium">{upload.isPending ? 'Enviando…' : 'Toque para escolher uma foto'}</span>
           <span className="text-sm text-zinc-500">ou arraste a imagem para cá. JPG, PNG ou WEBP. A gente ajusta o tamanho para o WhatsApp.</span>
           <input

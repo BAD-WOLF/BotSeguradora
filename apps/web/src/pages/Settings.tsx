@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Badge, Button, Card, cx, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea } from '../components/ui';
 import { api, brl } from '../lib/api';
+import { Icon } from '../components/icons';
 import { useAuth } from '../lib/auth';
 import type { Usage, User } from '../lib/types';
 
@@ -113,7 +114,7 @@ function Company() {
               const on = f.reminders.includes(v);
               return (
                 <button key={v} type="button" onClick={() => setF({ ...f, reminders: on ? f.reminders.filter((x) => x !== v) : [...f.reminders, v].sort((a, b) => b - a) })} className={cx('rounded-lg border px-3 py-2 text-sm', on ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100')}>
-                  {on ? '✓ ' : ''}{l}
+                  {on && <Icon name="check" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />}{l}
                 </button>
               );
             })}
@@ -134,7 +135,7 @@ function Company() {
         </details>
       </div>
       <ErrorText error={m.error} />
-      <Button className="mt-5" onClick={() => m.mutate()} disabled={m.isPending}>{m.isSuccess ? 'Salvo ✓' : 'Salvar'}</Button>
+      <Button className="mt-5" onClick={() => m.mutate()} disabled={m.isPending}>{m.isSuccess ? 'Salvo' : 'Salvar'}</Button>
     </Card>
   );
 }
@@ -308,7 +309,7 @@ function Account() {
         <Field label="Senha atual"><Input type="password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></Field>
         <Field label="Nova senha"><Input type="password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
         <ErrorText error={m.error} />
-        <Button onClick={() => m.mutate()} disabled={f.next.length < 8}>{m.isSuccess ? 'Alterada ✓' : 'Alterar'}</Button>
+        <Button onClick={() => m.mutate()} disabled={f.next.length < 8}>{m.isSuccess ? 'Senha alterada' : 'Alterar'}</Button>
       </div>
     </Card>
   );

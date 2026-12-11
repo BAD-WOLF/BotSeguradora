@@ -3,7 +3,7 @@
   "version": 1,
   "name": "Clínica / consultório",
   "segment": "clinica",
-  "greeting": "Olá, {{contact.name|tudo bem}}! 🩺",
+  "greeting": "Olá, {{contact.name|tudo bem}}!",
   "menu": {
     "type": "menu",
     "id": "n57",
@@ -12,7 +12,6 @@
       {
         "id": "n44",
         "label": "Marcar consulta",
-        "emoji": "📅",
         "step": {
           "type": "schedule",
           "id": "n43",
@@ -24,7 +23,6 @@
       {
         "id": "n46",
         "label": "Minhas consultas",
-        "emoji": "🗓️",
         "step": {
           "type": "appointments",
           "id": "n45"
@@ -33,7 +31,6 @@
       {
         "id": "n48",
         "label": "Convênios aceitos",
-        "emoji": "💳",
         "step": {
           "type": "message",
           "id": "n47",
@@ -44,7 +41,6 @@
       {
         "id": "n54",
         "label": "Primeira consulta (cadastro)",
-        "emoji": "📝",
         "step": {
           "type": "form",
           "id": "n49",
@@ -70,21 +66,20 @@
               "kind": "text"
             }
           ],
-          "doneText": "Cadastro recebido! ✅ Agora é só escolher *Marcar consulta* no menu.",
+          "doneText": "Cadastro recebido! Agora é só escolher *Marcar consulta* no menu.",
           "notifyTeam": true
         }
       },
       {
         "id": "n56",
         "label": "Falar com a recepção",
-        "emoji": "🙋",
         "step": {
           "type": "human",
           "id": "n55",
-          "text": "Certo! Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+          "text": "Certo! Um atendente vai falar com você em instantes. (digite *menu* para voltar ao robô)"
         }
       }
     ]
   },
-  "closingText": "Obrigado! Até breve. 👋"
+  "closingText": "Obrigado! Até breve."
 }

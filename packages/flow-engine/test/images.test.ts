@@ -48,14 +48,14 @@ describe('imagens', () => {
   it('opção com foto: foto com número na legenda, depois o menu em texto', async () => {
     const [m] = await first(tree(), ['oi']);
     expect(m).toEqual([
-      { type: 'image', image: IMG1, caption: '1️⃣ Calabresa 🍕' },
-      { type: 'text', text: 'Escolha sua pizza:\n\n1️⃣ Calabresa 🍕\n2️⃣ Marguerita' },
+      { type: 'image', image: IMG1, caption: '*1.* Calabresa 🍕' },
+      { type: 'text', text: 'Escolha sua pizza:\n\n*1.* Calabresa 🍕\n*2.* Marguerita' },
     ]);
   });
 
   it('capa do menu: menu inteiro na legenda da capa', async () => {
     const [m] = await first(tree(COVER), ['oi']);
-    expect(m!.at(-1)).toEqual({ type: 'image', image: COVER, caption: 'Escolha sua pizza:\n\n1️⃣ Calabresa 🍕\n2️⃣ Marguerita' });
+    expect(m!.at(-1)).toEqual({ type: 'image', image: COVER, caption: 'Escolha sua pizza:\n\n*1.* Calabresa 🍕\n*2.* Marguerita' });
   });
 
   it('mensagem com foto e volta ao menu', async () => {
@@ -67,7 +67,7 @@ describe('imagens', () => {
   it('lista dinâmica com foto (ex.: foto do serviço)', async () => {
     const flow = { name: 'x', start: 'l', nodes: { l: { type: 'list', text: 'Serviços:', source: 'services', var: 's', next: 'f' }, f: { type: 'end', text: 'ok' } } };
     const [m] = await first(flow, ['oi']);
-    expect(m![0]).toEqual({ type: 'image', image: IMG1, caption: '1️⃣ Corte' });
+    expect(m![0]).toEqual({ type: 'image', image: IMG1, caption: '*1.* Corte' });
     expect(m!).toHaveLength(2);
   });
 

@@ -93,7 +93,7 @@ services:
 
   web:
     image: ${REGISTRY:-ghcr.io/seu-usuario}/marcai-web:${TAG:-latest}
-    build: { context: .., dockerfile: apps/web/Dockerfile }
+    build: { context: .., dockerfile: apps/web/Dockerfile, args: { PUBLIC_URL: "https://${DOMAIN}" } }
     restart: unless-stopped
     labels:
       - traefik.enable=true

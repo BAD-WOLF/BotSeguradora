@@ -8,13 +8,13 @@ start: menu
 nodes:
   menu:
     type: menu
-    text: "🛡️ *{{empresa}}* — como podemos ajudar?"
+    text: "*{{empresa}}* — como podemos ajudar?"
     options:
-      - { label: "Cotação de seguro auto 🚗", next: auto_nome, set: { tipo: auto } }
-      - { label: "Cotação de seguro residencial 🏠", next: res_nome, set: { tipo: residencial } }
-      - { label: "Acionar sinistro 🚨", next: sinistro }
-      - { label: "Agendar vistoria 📅", next: vistoria_dia }
-      - { label: "Falar com corretor 🙋", next: corretor }
+      - { label: "Cotação de seguro auto", next: auto_nome, set: { tipo: auto } }
+      - { label: "Cotação de seguro residencial", next: res_nome, set: { tipo: residencial } }
+      - { label: "Acionar sinistro", next: sinistro }
+      - { label: "Agendar vistoria", next: vistoria_dia }
+      - { label: "Falar com corretor", next: corretor }
   auto_nome:
     type: question
     text: "Qual o seu nome completo?"
@@ -60,7 +60,7 @@ nodes:
     onError: obrigado
   obrigado:
     type: end
-    text: "Recebemos sua solicitação de cotação, {{vars.nome}}! Um corretor retornará em até 1 dia útil. ✅"
+    text: "Recebemos sua solicitação de cotação, {{vars.nome}}! Um corretor retornará em até 1 dia útil."
     saveSubmission: true
   sinistro:
     type: question
@@ -69,7 +69,7 @@ nodes:
     next: sinistro_fim
   sinistro_fim:
     type: handoff
-    text: "Registramos seu relato. Um especialista vai assumir o atendimento agora. 🚨"
+    text: "Registramos seu relato. Um especialista vai assumir o atendimento agora."
   vistoria_dia:
     type: list
     text: "Escolha o dia da vistoria:"
@@ -88,7 +88,7 @@ nodes:
     type: action
     action: appointment.create
     params: { serviceKey: vistoria, resourceId: "{{vars.hora.meta.resourceId}}", start: "{{vars.hora.id}}" }
-    successText: "Vistoria agendada para {{vars.dia.label}} às {{vars.hora.label}}. ✅"
+    successText: "Vistoria agendada para {{vars.dia.label}} às {{vars.hora.label}}."
     onSuccess: menu
     onError: vistoria_hora
   corretor:
