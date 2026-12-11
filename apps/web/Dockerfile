@@ -5,9 +5,9 @@ COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/flow-engine/package.json packages/flow-engine/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-RUN --mount=type=cache,target=/root/.npm npm ci --workspace @agendabot/web --include-workspace-root
+RUN --mount=type=cache,target=/root/.npm npm ci --workspace @marcai/web --include-workspace-root
 COPY apps/web apps/web
-RUN npm run build -w @agendabot/web
+RUN npm run build -w @marcai/web
 
 FROM nginx:1.27-alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf

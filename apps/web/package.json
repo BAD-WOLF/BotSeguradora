@@ -1,5 +1,5 @@
 {
-  "name": "@agendabot/web",
+  "name": "@marcai/web",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "prints": "playwright test -c playwright.prints.config.ts"
   },
   "dependencies": {
     "@codemirror/lang-json": "^6.0.1",

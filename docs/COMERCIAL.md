@@ -37,7 +37,7 @@ planos manualmente em **Admin SaaS**.
 
 ## Revenda / white-label
 
-- Troque o nome "AgendaBot", o favicon e as cores (`apps/web/src/index.css`, `--color-brand-*`).
+- Troque o nome "Marcaí", o favicon e as cores (`apps/web/src/index.css`, `--color-brand-*`).
 - A API é documentada no Swagger e tem chaves e webhooks por empresa: dá para vender o "back" para integradores e
   agências que fazem o próprio front.
 - Licença: o arquivo `LICENSE` está como proprietário. As dependências usadas (Baileys MIT, Fastify MIT, React MIT, etc.)

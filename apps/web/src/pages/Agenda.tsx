@@ -43,7 +43,7 @@ export default function AgendaPage() {
     <>
       <PageHeader
         title="Agenda"
-        subtitle="Agendamentos do bot, do painel e da API — sincronizados com o Google Agenda."
+        subtitle="Horários marcados pelo robô e por você. Se o Google Agenda estiver conectado, aparecem lá também."
         actions={
           <>
             <Select value={resourceId} onChange={(e) => setResourceId(e.target.value)} className="w-48">

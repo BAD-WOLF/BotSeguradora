@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider } from './lib/theme';
@@ -15,17 +15,35 @@ import InboxPage from './pages/Inbox';
 import { LoginPage, RegisterPage } from './pages/Auth';
 import SettingsPage from './pages/Settings';
 import SubmissionsPage from './pages/Submissions';
+import LandingPage from './pages/Landing';
+import GuidePage from './pages/Guide';
 
 // editor de código é pesado: carrega sob demanda
 const FlowsPage = lazy(() => import('./pages/Flows'));
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1, staleTime: 10_000 } } });
 
-function Guard() {
+/** páginas abertas para quem ainda não entrou */
+const PUBLIC_PATHS = ['/', '/como-usar'];
+
+/**
+ * Decide o que mostrar:
+ *  - visitante: página de apresentação e guia; o resto pede login
+ *  - primeiro acesso: leva para o "Como usar" (sem opção de pular) até a pessoa concluir
+ *  - demais: o painel
+ */
+function Shell() {
   const { user, loading } = useAuth();
+  const { pathname } = useLocation();
   if (loading) return <div className="grid h-full place-items-center text-zinc-400">Carregando…</div>;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return PUBLIC_PATHS.includes(pathname) ? <Outlet /> : <Navigate to="/login" replace />;
+  if (!user.guideSeenAt && pathname !== '/como-usar') return <Navigate to="/como-usar" replace />;
   return <Layout />;
+}
+
+function Home() {
+  const { user } = useAuth();
+  return user ? <DashboardPage /> : <LandingPage />;
 }
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
@@ -43,8 +61,9 @@ createRoot(document.getElementById('root')!).render(
           <Routes>
             <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
             <Route path="/register" element={<PublicOnly><RegisterPage /></PublicOnly>} />
-            <Route element={<Guard />}>
-              <Route index element={<DashboardPage />} />
+            <Route element={<Shell />}>
+              <Route index element={<Home />} />
+              <Route path="como-usar" element={<GuidePage />} />
               <Route path="inbox" element={<InboxPage />} />
               <Route path="agenda" element={<AgendaPage />} />
               <Route path="connections" element={<ConnectionsPage />} />

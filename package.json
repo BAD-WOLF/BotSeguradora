@@ -1,5 +1,5 @@
 {
-  "name": "agendabot",
+  "name": "marcai",
   "private": true,
   "version": "1.0.0",
   "description": "SaaS de atendimento e agendamento via WhatsApp (Baileys) com fluxos polimórficos em YAML/JSON",
@@ -7,15 +7,15 @@
   "workspaces": ["packages/*", "apps/*"],
   "engines": { "node": ">=22" },
   "scripts": {
-    "build": "npm run build -w @agendabot/flow-engine && npm run build -w @agendabot/api && npm run build -w @agendabot/web",
+    "build": "npm run build -w @marcai/flow-engine && npm run build -w @marcai/api && npm run build -w @marcai/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "dev:api": "npm run dev -w @agendabot/api",
-    "dev:gateway": "npm run dev:gateway -w @agendabot/api",
-    "dev:worker": "npm run dev:worker -w @agendabot/api",
-    "dev:web": "npm run dev -w @agendabot/web",
-    "db:generate": "npm run db:generate -w @agendabot/api",
-    "db:migrate": "npm run db:migrate -w @agendabot/api",
-    "seed": "npm run seed -w @agendabot/api"
+    "dev:api": "npm run dev -w @marcai/api",
+    "dev:gateway": "npm run dev:gateway -w @marcai/api",
+    "dev:worker": "npm run dev:worker -w @marcai/api",
+    "dev:web": "npm run dev -w @marcai/web",
+    "db:generate": "npm run db:generate -w @marcai/api",
+    "db:migrate": "npm run db:migrate -w @marcai/api",
+    "seed": "npm run seed -w @marcai/api"
   }
 }

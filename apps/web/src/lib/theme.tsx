@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
-const KEY = 'agendabot-theme';
+const KEY = 'marcai-theme';
 
 function read(): ThemeChoice {
   try {

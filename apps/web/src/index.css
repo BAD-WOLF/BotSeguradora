@@ -15,6 +15,10 @@
   --color-brand-solid: oklch(51.1% 0.096 186.391);
   --color-brand-solid-hover: oklch(43.7% 0.078 188.216);
   --color-surface: #ffffff;
+  /* cor de destaque da marca (coral), usada com moderação: notificação, chamadas, detalhes */
+  --color-accent-500: #ff6b4a;
+  --color-accent-600: #f0532f;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-chat-bg: #efeae2;
   --color-chat-in: #ffffff;
   --color-chat-out: #d9fdd3;

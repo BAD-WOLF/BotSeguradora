@@ -77,6 +77,8 @@ export const users = pgTable('users', {
   isSuperAdmin: boolean('is_super_admin').notNull().default(false),
   active: boolean('active').notNull().default(true),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  /** quando a pessoa terminou o guia "Como usar" (no primeiro acesso ela é levada até ele) */
+  guideSeenAt: timestamp('guide_seen_at', { withTimezone: true }),
   createdAt: createdAt(),
 });
 

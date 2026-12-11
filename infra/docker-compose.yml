@@ -2,16 +2,16 @@
 #   cp .env.example .env && editar
 #   docker compose -f infra/docker-compose.yml --env-file .env up -d
 #   docker compose -f infra/docker-compose.yml --env-file .env --profile monitoring up -d   (com Prometheus + Grafana)
-name: agendabot
+name: marcai
 
 x-app: &app
-  image: ${REGISTRY:-ghcr.io/seu-usuario}/agendabot-api:${TAG:-latest}
+  image: ${REGISTRY:-ghcr.io/seu-usuario}/marcai-api:${TAG:-latest}
   build: { context: .., dockerfile: apps/api/Dockerfile }
   restart: unless-stopped
   env_file: ../.env
   environment:
     NODE_ENV: production
-    DATABASE_URL: postgres://agendabot:${POSTGRES_PASSWORD}@postgres:5432/agendabot
+    DATABASE_URL: postgres://marcai:${POSTGRES_PASSWORD}@postgres:5432/marcai
     REDIS_URL: redis://redis:6379
   depends_on:
     postgres: { condition: service_healthy }
@@ -43,11 +43,11 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: agendabot
-      POSTGRES_USER: agendabot
+      POSTGRES_DB: marcai
+      POSTGRES_USER: marcai
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U agendabot"], interval: 5s, retries: 10 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U marcai"], interval: 5s, retries: 10 }
     shm_size: 256mb
 
   redis:
@@ -78,7 +78,7 @@ services:
     command: ["gateway"]
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgres://agendabot:${POSTGRES_PASSWORD}@postgres:5432/agendabot
+      DATABASE_URL: postgres://marcai:${POSTGRES_PASSWORD}@postgres:5432/marcai
       REDIS_URL: redis://redis:6379
       GATEWAY_SHARD_INDEX: 0
       GATEWAY_SHARD_COUNT: 1
@@ -92,7 +92,7 @@ services:
     command: ["worker"]
 
   web:
-    image: ${REGISTRY:-ghcr.io/seu-usuario}/agendabot-web:${TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/seu-usuario}/marcai-web:${TAG:-latest}
     build: { context: .., dockerfile: apps/web/Dockerfile }
     restart: unless-stopped
     labels:
@@ -109,8 +109,8 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_HOST: postgres
-      POSTGRES_DB: agendabot
-      POSTGRES_USER: agendabot
+      POSTGRES_DB: marcai
+      POSTGRES_USER: marcai
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       SCHEDULE: "@daily"
       BACKUP_KEEP_DAYS: 7

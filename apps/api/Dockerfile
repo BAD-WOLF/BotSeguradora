@@ -7,11 +7,11 @@ COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/flow-engine/package.json packages/flow-engine/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-RUN --mount=type=cache,target=/root/.npm npm ci --workspace @agendabot/flow-engine --workspace @agendabot/api --include-workspace-root
+RUN --mount=type=cache,target=/root/.npm npm ci --workspace @marcai/flow-engine --workspace @marcai/api --include-workspace-root
 COPY packages/flow-engine packages/flow-engine
 COPY apps/api apps/api
-RUN npm run build -w @agendabot/flow-engine && npm run build -w @agendabot/api
-RUN npm prune --omit=dev --workspace @agendabot/flow-engine --workspace @agendabot/api --include-workspace-root
+RUN npm run build -w @marcai/flow-engine && npm run build -w @marcai/api
+RUN npm prune --omit=dev --workspace @marcai/flow-engine --workspace @marcai/api --include-workspace-root
 
 FROM node:22-alpine AS runtime
 RUN apk add --no-cache tini

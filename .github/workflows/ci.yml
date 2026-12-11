@@ -19,11 +19,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run build -w @agendabot/flow-engine
+      - run: npm run build -w @marcai/flow-engine
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build -w @agendabot/api
-      - run: npm run build -w @agendabot/web
+      - run: npm run build -w @marcai/api
+      - run: npm run build -w @marcai/web
 
   integration:
     name: Integração (Postgres + Redis + painel)
@@ -32,15 +32,15 @@ jobs:
     services:
       postgres:
         image: postgres:16-alpine
-        env: { POSTGRES_DB: agendabot, POSTGRES_USER: agendabot, POSTGRES_PASSWORD: agendabot }
+        env: { POSTGRES_DB: marcai, POSTGRES_USER: marcai, POSTGRES_PASSWORD: marcai }
         ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U agendabot" --health-interval 5s --health-retries 10
+        options: --health-cmd "pg_isready -U marcai" --health-interval 5s --health-retries 10
       redis:
         image: redis:7-alpine
         ports: ["6379:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://agendabot:agendabot@localhost:5432/agendabot
+      DATABASE_URL: postgres://marcai:marcai@localhost:5432/marcai
       REDIS_URL: redis://localhost:6379
       LOG_LEVEL: warn
       AUTH_RATE_LIMIT: 500
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run build -w @agendabot/flow-engine && npm run build -w @agendabot/api && npm run build -w @agendabot/web
+      - run: npm run build -w @marcai/flow-engine && npm run build -w @marcai/api && npm run build -w @marcai/web
       - name: Migrações do zero + seed
         run: npm run seed
       - name: Mensagem recebida de ponta a ponta (WhatsApp simulado)

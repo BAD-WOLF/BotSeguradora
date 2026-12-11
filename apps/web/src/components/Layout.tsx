@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { useRealtime } from '../lib/socket';
 import { ThemeSwitcher } from '../lib/theme';
 import { Icon } from './icons';
+import { Logo } from './Logo';
 import { cx } from './ui';
 
 // nomes pensados para quem nunca usou um sistema desses
@@ -41,12 +42,8 @@ export function Layout() {
   return (
     <div className="flex h-full">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-zinc-200 bg-surface md:flex">
-        <div className="flex items-center gap-2 px-5 py-5">
-          <img src="/favicon.svg" className="h-8 w-8" alt="" />
-          <div className="min-w-0">
-            <div className="font-semibold leading-tight">AgendaBot</div>
-            <div className="truncate text-xs text-zinc-500">{tenant?.name}</div>
-          </div>
+        <div className="px-5 py-5">
+          <Logo subtitle={tenant?.name} />
         </div>
         <nav className="flex-1 space-y-0.5 px-3">
           {nav.map((n) => (
@@ -55,6 +52,15 @@ export function Layout() {
               {n.label}
             </NavLink>
           ))}
+          <NavLink
+            to="/como-usar"
+            className={({ isActive }) =>
+              cx('mt-3 flex items-center gap-3 rounded-lg border-2 px-3 py-2 text-sm font-semibold', isActive ? 'border-accent-500 bg-accent-500 text-white' : 'border-accent-500/60 text-accent-600 hover:bg-accent-500 hover:text-white')
+            }
+          >
+            <span className="w-[18px] text-center">📘</span>
+            Como usar
+          </NavLink>
           {user?.isSuperAdmin && (
             <NavLink to="/admin" className={linkCls}>
               <Icon name="star" className="h-[18px] w-[18px] opacity-80" />
@@ -78,10 +84,12 @@ export function Layout() {
         {/* celular: barra superior com o tema e navegação inferior */}
         <header className="flex items-center justify-between border-b border-zinc-200 bg-surface px-4 py-2 md:hidden">
           <div className="flex items-center gap-2">
-            <img src="/favicon.svg" className="h-7 w-7" alt="" />
-            <span className="font-semibold">{tenant?.name ?? 'AgendaBot'}</span>
+            <Logo size="sm" />
           </div>
-          <div className="w-28"><ThemeSwitcher /></div>
+          <div className="flex items-center gap-2">
+            <NavLink to="/como-usar" className="rounded-full border-2 border-accent-500 px-2.5 py-1 text-xs font-semibold text-accent-600">📘 Como usar</NavLink>
+            <div className="w-24"><ThemeSwitcher /></div>
+          </div>
         </header>
         <div className="flex-1 overflow-y-auto pb-20 md:pb-0">
           <div className="mx-auto max-w-7xl p-4 sm:p-6">

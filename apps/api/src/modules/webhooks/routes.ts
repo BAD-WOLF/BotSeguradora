@@ -26,7 +26,7 @@ export default async function webhookRoutes(app: FastifyInstance) {
     db.select().from(schema.webhooks).where(eq(schema.webhooks.tenantId, req.auth.tenantId)),
   );
 
-  app.post('/webhooks', docs({ tags: ['webhooks'], summary: 'Criar webhook (assinado com HMAC-SHA256 no header X-AgendaBot-Signature)', body: Body }), async (req, reply) => {
+  app.post('/webhooks', docs({ tags: ['webhooks'], summary: 'Criar webhook (assinado com HMAC-SHA256 no header X-Marcai-Signature)', body: Body }), async (req, reply) => {
     await assertFeature(req.auth.tenantId, 'webhooks');
     const b = parse(Body, req.body);
     await assertPublicUrl(b.url).catch((e: Error) => {

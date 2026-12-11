@@ -247,7 +247,7 @@ function ApiAndWebhooks() {
               </label>
             ))}
           </div>
-          <p className="text-xs text-zinc-500">Nenhum marcado = todos. Assinatura: HMAC-SHA256 de <code>{'`${timestamp}.${body}`'}</code> no header <code>X-AgendaBot-Signature</code>.</p>
+          <p className="text-xs text-zinc-500">Nenhum marcado = todos. Assinatura: HMAC-SHA256 de <code>{'`${timestamp}.${body}`'}</code> no header <code>X-Marcai-Signature</code>.</p>
           <ErrorText error={addHook.error ?? test.error} />
           <Button onClick={() => addHook.mutate()} disabled={!hook.url}>Adicionar webhook</Button>
         </div>

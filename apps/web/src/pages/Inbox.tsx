@@ -17,11 +17,11 @@ export default function InboxPage() {
 
   return (
     <>
-      <PageHeader title="Atendimento" subtitle="Acompanhe o bot e assuma conversas quando o cliente pedir um humano." />
+      <PageHeader title="Conversas" subtitle="Veja o que o robô está conversando com seus clientes e assuma quando alguém pedir uma pessoa." />
       <div className="grid h-[calc(100vh-180px)] min-h-[500px] grid-cols-1 overflow-hidden rounded-xl border border-zinc-200 bg-surface md:grid-cols-[320px_1fr]">
         <div className="flex min-h-0 flex-col border-r border-zinc-100">
           <div className="flex gap-1 border-b border-zinc-100 p-2">
-            {[['', 'Todas'], ['human', 'Com atendente'], ['bot', 'No bot']].map(([v, l]) => (
+            {[['', 'Todas'], ['human', 'Com atendente'], ['bot', 'Com o robô']].map(([v, l]) => (
               <button key={v} onClick={() => setFilter(v as typeof filter)} className={cx('rounded-md px-2.5 py-1 text-xs', filter === v ? 'bg-brand-50 text-brand-700' : 'text-zinc-600 hover:bg-zinc-100')}>{l}</button>
             ))}
           </div>
@@ -37,7 +37,7 @@ export default function InboxPage() {
                       {c.unread > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-[10px] font-bold text-white">{c.unread}</span>}
                     </div>
                     <div className="mt-0.5 flex items-center gap-2 text-xs text-zinc-500">
-                      {c.status === 'human' ? <Badge color="yellow">atendente</Badge> : <Badge color="blue">bot</Badge>}
+                      {c.status === 'human' ? <Badge color="yellow">atendente</Badge> : <Badge color="blue">robô</Badge>}
                       <span className="truncate">{c.instanceName}</span>
                     </div>
                   </div>
@@ -76,7 +76,7 @@ function Chat({ conv }: { conv: Conversation }) {
           <div className="text-xs text-zinc-500">{conv.contact.phone ? `+${conv.contact.phone}` : conv.contact.jid}</div>
         </div>
         <Button size="sm" variant={conv.status === 'human' ? 'secondary' : 'primary'} onClick={() => toggle.mutate()}>
-          {conv.status === 'human' ? 'Devolver ao bot' : 'Assumir conversa'}
+          {conv.status === 'human' ? 'Devolver ao robô' : 'Assumir conversa'}
         </Button>
       </header>
       <div className="flex-1 space-y-2 overflow-y-auto bg-zinc-50 p-5">
@@ -95,7 +95,7 @@ function Chat({ conv }: { conv: Conversation }) {
       </div>
       <form className="flex items-end gap-2 border-t border-zinc-100 p-3" onSubmit={(e) => { e.preventDefault(); if (text.trim() || photo) send.mutate(); }}>
         <ImagePicker variant="thumb" value={photo} onChange={setPhoto} />
-        <Textarea rows={2} className="flex-1 resize-none" placeholder={conv.status === 'human' ? 'Digite sua resposta…' : 'Ao responder, você assume a conversa e o bot pausa'} value={text} onChange={(e) => setText(e.target.value)}
+        <Textarea rows={2} className="flex-1 resize-none" placeholder={conv.status === 'human' ? 'Digite sua resposta…' : 'Ao responder, você assume a conversa e o robô pausa'} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (text.trim() || photo) send.mutate(); } }} />
         <Button disabled={send.isPending || (!text.trim() && !photo)}>Enviar</Button>
       </form>
