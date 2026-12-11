@@ -11,7 +11,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
           <img src="/favicon.svg" className="h-9 w-9" alt="" />
           <span className="text-xl font-semibold">AgendaBot</span>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-zinc-200 bg-surface p-6 shadow-sm">
           <h1 className="mb-5 text-lg font-semibold">{title}</h1>
           {children}
         </div>

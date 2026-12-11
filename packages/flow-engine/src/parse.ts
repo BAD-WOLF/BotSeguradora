@@ -1,7 +1,9 @@
 import { dump, load } from 'js-yaml';
+import { BuilderFlowSchema, compileBuilder, isBuilderFlow, type BuilderFlow } from './builder.js';
 import { FlowDocument, type FlowDocumentInput } from './schema.js';
 
-export type FlowFormat = 'yaml' | 'json';
+/** 'builder' = JSON no formato visual menu-tree */
+export type FlowFormat = 'yaml' | 'json' | 'builder';
 
 export interface ParseResult {
   ok: boolean;
@@ -9,6 +11,8 @@ export interface ParseResult {
   errors: { path: string; message: string }[];
   /** true quando a origem estava no formato de árvore do BotSeguradora e foi convertida */
   convertedFromLegacy?: boolean;
+  /** origem no formato visual "menu-tree" (construtor do painel) */
+  builder?: BuilderFlow;
 }
 
 /** Formato antigo (árvore aninhada text/options/questions) usado no projeto BotSeguradora. */
@@ -99,14 +103,22 @@ export function parseFlow(source: string | object, format?: FlowFormat): ParseRe
   try {
     if (typeof source === 'string') {
       const f = format ?? detectFormat(source);
-      raw = f === 'json' ? JSON.parse(source) : load(source);
+      raw = f === 'yaml' ? load(source) : JSON.parse(source);
     } else raw = source;
   } catch (e) {
     return { ok: false, errors: [{ path: '', message: `Erro de sintaxe: ${(e as Error).message}` }] };
   }
 
   let convertedFromLegacy = false;
-  if (isLegacy(raw)) {
+  let builder: BuilderFlow | undefined;
+  if (isBuilderFlow(raw)) {
+    const b = BuilderFlowSchema.safeParse(raw);
+    if (!b.success) {
+      return { ok: false, errors: b.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) };
+    }
+    builder = b.data as BuilderFlow;
+    raw = compileBuilder(builder);
+  } else if (isLegacy(raw)) {
     raw = convertLegacy(raw);
     convertedFromLegacy = true;
   }
@@ -116,10 +128,11 @@ export function parseFlow(source: string | object, format?: FlowFormat): ParseRe
     return {
       ok: false,
       convertedFromLegacy,
+      builder,
       errors: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
     };
   }
-  return { ok: true, flow: parsed.data, errors: [], convertedFromLegacy };
+  return { ok: true, flow: parsed.data, errors: [], convertedFromLegacy, builder };
 }
 
 export function toYaml(flow: unknown): string {

@@ -8,7 +8,9 @@ O mesmo sistema atende barbearia, salão, restaurante, clínica, seguradora, del
 
 Vendável em duas frentes:
 
-- **Painel (front)**: cada empresa tem login e senha, lê o QR Code dos seus números, edita fluxos, vê agenda e atendimento.
+- **Painel (front)**: feito para quem não entende de tecnologia. Login por empresa, QR Code, **construtor visual de menus**
+  (recursivo, com prévia do WhatsApp e teste ao vivo), modelos prontos por ramo, "Primeiros passos" guiado,
+  agenda, conversas e **modo claro/escuro**. YAML/JSON fica escondido em "modo avançado".
 - **API (back)**: REST documentada (Swagger em `/api/docs`), chaves de API e webhooks assinados, para integradores e revenda.
 
 ## O que já vem pronto
@@ -16,7 +18,8 @@ Vendável em duas frentes:
 | Área | Recursos |
 |---|---|
 | WhatsApp | Vários números por empresa, QR Code em tempo real ou **código de pareamento**, reconexão automática, sessão criptografada no Postgres, simulação de "digitando…", ignora grupos/status/canais |
-| Fluxos | Nós `message, menu, question, list, action, condition, handoff, end, goto`; validações (CPF, CNPJ, e-mail, data…); palavras-chave globais (menu, voltar, sair, atendente, parar); importa o formato em árvore do BotSeguradora; **simulador** no painel |
+| Construtor visual | Menus dentro de menus, cartões "o que acontece" (agendar, submenu, mensagem, perguntas, atendente...), vocabulário adaptado ao ramo (barbeiro, mesa, consulta), prévia e teste sem salvar, avisos em linguagem simples |
+| Fluxos (API) | Formatos `menu-tree`, YAML/JSON de nós e legado; nós `message, menu, question, list, action, condition, handoff, end, goto`; validações (CPF, CNPJ, e-mail, data…); palavras-chave globais (menu, voltar, sair, atendente, parar); importa o formato em árvore do BotSeguradora; **simulador** no painel |
 | Agenda | Serviços, profissionais/mesas/salas, expediente por dia, folgas/feriados, "qualquer profissional", buffer, antecedência mínima, **trava contra horário duplicado no banco**, lembretes com confirmação (1/2) |
 | Google Agenda | OAuth por empresa, cria/atualiza/cancela eventos, eventos externos bloqueiam horários |
 | Atendimento | Caixa de entrada em tempo real, assumir/devolver conversa ao bot, alerta de "pediu atendente" |
@@ -63,11 +66,12 @@ Abra **WhatsApp → Conectar**, leia o QR Code e mande "oi" de outro celular.
 |---|---|
 | `npm test` | Unitários: motor de fluxos (menus, validações, voltar, handoff, opt-out, formato legado) e cálculo de horários |
 | `cd apps/api && npx tsx scripts/simulate-inbound.ts` | Mensagem recebida de ponta a ponta com WhatsApp simulado, até o agendamento no banco (requer seed) |
+| `cd apps/web && npx playwright test` | Painel de ponta a ponta (computador e celular): login, modo escuro, construtor visual com submenu, teste de conversa, salvar |
 | `apps/api/scripts/smoke.sh` | Fumaça da API rodando: login, rota protegida, disponibilidade, agendamento, bloqueio de horário duplicado, simulador, validação, Swagger |
 
 O workflow **Testes** (`.github/workflows/ci.yml`) roda tudo isso em cada push/PR: typecheck + unitários + build,
 integração com Postgres e Redis reais (migrações do zero, seed, fluxo de ponta a ponta, API compilada em modo produção
-e teste de fumaça), build das imagens Docker e auditoria de dependências.
+e teste de fumaça, testes do painel com Playwright), build das imagens Docker e auditoria de dependências.
 
 ## Produção
 

@@ -1,0 +1,68 @@
+{
+  "kind": "menu-tree",
+  "version": 1,
+  "name": "Barbearia",
+  "segment": "barbearia",
+  "greeting": "Olá, {{contact.name|tudo bem}}! 💈 Seja bem-vindo(a)!",
+  "menu": {
+    "type": "menu",
+    "id": "n11",
+    "text": "Como posso te ajudar?",
+    "options": [
+      {
+        "id": "n2",
+        "label": "Agendar horário",
+        "emoji": "✂️",
+        "step": {
+          "type": "schedule",
+          "id": "n1",
+          "askResource": true,
+          "askPartySize": false,
+          "askNotes": false
+        }
+      },
+      {
+        "id": "n4",
+        "label": "Meus agendamentos",
+        "emoji": "📅",
+        "step": {
+          "type": "appointments",
+          "id": "n3"
+        }
+      },
+      {
+        "id": "n6",
+        "label": "Preços",
+        "emoji": "💲",
+        "step": {
+          "type": "message",
+          "id": "n5",
+          "text": "💈 Corte: R$ 40\n🧔 Barba: R$ 30\n✨ Corte + barba: R$ 65",
+          "then": "back"
+        }
+      },
+      {
+        "id": "n8",
+        "label": "Endereço e horário",
+        "emoji": "📍",
+        "step": {
+          "type": "message",
+          "id": "n7",
+          "text": "📍 Rua Exemplo, 123 - Centro\n🕘 Segunda a sábado, das 9h às 19h",
+          "then": "back"
+        }
+      },
+      {
+        "id": "n10",
+        "label": "Falar com o barbeiro",
+        "emoji": "🙋",
+        "step": {
+          "type": "human",
+          "id": "n9",
+          "text": "Certo! Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+        }
+      }
+    ]
+  },
+  "closingText": "Obrigado! Até breve. 👋"
+}

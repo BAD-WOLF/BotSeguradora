@@ -29,7 +29,7 @@ async function main() {
       name: 'Barbearia Demo',
       slug: 'demo',
       plan: 'business',
-      settings: { resourceLabel: 'Profissional', slotStepMin: 30, minNoticeMin: 60, maxDaysAhead: 30, reminderOffsetsMin: [1440, 120], autoConfirm: true },
+      settings: { segment: 'barbearia', resourceLabel: 'Barbeiro', slotStepMin: 30, minNoticeMin: 60, maxDaysAhead: 30, reminderOffsetsMin: [1440, 120], autoConfirm: true },
     })
     .returning();
   await db.insert(schema.users).values({ tenantId: tenant!.id, name: 'Super Admin', email, passwordHash: await bcrypt.hash(password, 11), role: 'owner', isSuperAdmin: true });
@@ -59,9 +59,10 @@ async function main() {
   }
   void svcs;
 
-  const src = readFileSync(resolve(process.cwd(), '../../examples/flows/barbearia.yaml'), 'utf8');
+  // robô no formato visual (o mesmo que o painel edita); YAML continua aceito pela API
+  const src = readFileSync(resolve(process.cwd(), '../../examples/flows/barbearia.menu.json'), 'utf8');
   const parsed = parseFlow(src);
-  const [flow] = await db.insert(schema.flows).values({ tenantId: tenant!.id, name: 'Barbearia - Agendamento', source: src, compiled: parsed.flow! }).returning();
+  const [flow] = await db.insert(schema.flows).values({ tenantId: tenant!.id, name: 'Robô da barbearia', format: 'builder', source: src, compiled: parsed.flow! }).returning();
   await db.insert(schema.waInstances).values({ tenantId: tenant!.id, name: 'WhatsApp principal', flowId: flow!.id });
 
   console.log(`\nSeed OK\n  login: ${email}\n  senha: ${password}\n  (troque a senha no primeiro acesso)\n`);

@@ -78,6 +78,8 @@ export const ListNode = z.object({
   emptyText: z.string().optional(),
   onEmpty: NodeId.optional(),
   invalidText: z.string().optional(),
+  /** com um único item, escolhe sozinho e segue (não pergunta o óbvio) */
+  autoSelectSingle: z.boolean().optional(),
 });
 
 export const ActionNode = z.object({

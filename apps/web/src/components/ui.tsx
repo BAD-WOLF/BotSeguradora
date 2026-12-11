@@ -9,8 +9,8 @@ export function Button({ variant = 'primary', size = 'md', className, ...p }: Bu
       className={cx(
         'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-50',
         size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-4 py-2 text-sm',
-        variant === 'primary' && 'bg-brand-700 text-white hover:bg-brand-900',
-        variant === 'secondary' && 'border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100',
+        variant === 'primary' && 'bg-brand-solid text-white hover:bg-brand-solid-hover',
+        variant === 'secondary' && 'border border-zinc-300 bg-surface text-zinc-800 hover:bg-zinc-100',
         variant === 'danger' && 'bg-red-600 text-white hover:bg-red-700',
         variant === 'ghost' && 'text-zinc-600 hover:bg-zinc-100',
         className,
@@ -29,14 +29,14 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-const inputCls = 'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100';
+const inputCls = 'w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100';
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputCls, p.className)} />;
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, p.className)} />;
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(inputCls, p.className)} />;
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx('rounded-xl border border-zinc-200 bg-white', className)}>
+    <section className={cx('rounded-xl border border-zinc-200 bg-surface', className)}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-3 border-b border-zinc-100 px-5 py-3">
           <h2 className="font-semibold text-zinc-800">{title}</h2>
@@ -74,8 +74,8 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-900/40 p-4 pt-16" onMouseDown={onClose}>
-      <div className={cx('w-full rounded-xl bg-white shadow-xl', wide ? 'max-w-3xl' : 'max-w-lg')} onMouseDown={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 pt-16" onMouseDown={onClose}>
+      <div className={cx('w-full rounded-xl bg-surface shadow-xl', wide ? 'max-w-3xl' : 'max-w-lg')} onMouseDown={(e) => e.stopPropagation()}>
         <header className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">
           <h3 className="font-semibold">{title}</h3>
           <button onClick={onClose} className="text-zinc-400 hover:text-zinc-700" aria-label="Fechar">✕</button>

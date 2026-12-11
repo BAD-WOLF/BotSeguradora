@@ -37,6 +37,10 @@ export const directionEnum = pgEnum('direction', ['in', 'out']);
 export interface TenantSettings {
   /** rótulo do recurso no painel/bot: "Profissional", "Mesa", "Sala"... */
   resourceLabel?: string;
+  /** segmento do negócio (barbearia, salao, restaurante, clinica, seguradora, outro): adapta textos e modelos */
+  segment?: string;
+  /** passos do primeiro acesso que a pessoa marcou como concluídos/dispensados */
+  onboardingDismissed?: boolean;
   slotStepMin?: number;
   minNoticeMin?: number;
   maxDaysAhead?: number;
@@ -108,7 +112,7 @@ export const flows = pgTable(
     id: id(),
     tenantId: tenantId(),
     name: text('name').notNull(),
-    format: text('format').$type<'yaml' | 'json'>().notNull().default('yaml'),
+    format: text('format').$type<'yaml' | 'json' | 'builder'>().notNull().default('yaml'),
     source: text('source').notNull(),
     compiled: jsonb('compiled').notNull(),
     version: integer('version').notNull().default(1),

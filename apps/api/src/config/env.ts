@@ -34,6 +34,8 @@ const Env = z.object({
     .transform((v) => v === 'true'),
   TRIAL_DAYS: z.coerce.number().default(14),
   METRICS_TOKEN: z.string().optional(),
+  /** tentativas de login/cadastro por minuto por IP (proteção contra força bruta) */
+  AUTH_RATE_LIMIT: z.coerce.number().default(10),
 });
 
 export const env = Env.parse(process.env);

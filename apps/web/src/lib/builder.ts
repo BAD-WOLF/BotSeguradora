@@ -1,0 +1,230 @@
+/**
+ * Modelo do construtor visual ("menu-tree"). É o mesmo formato que a API aceita
+ * (ver packages/flow-engine/src/builder.ts); o servidor compila e valida.
+ */
+export type QuestionKind = 'text' | 'name' | 'phone' | 'email' | 'cpf' | 'cnpj' | 'date' | 'time' | 'number' | 'yesno';
+export interface Question { id: string; label: string; kind: QuestionKind }
+
+export interface MenuStep { type: 'menu'; id: string; text: string; options: MenuOption[] }
+export type Step =
+  | MenuStep
+  | { type: 'message'; id: string; text: string; then: 'back' | 'main' | 'end' }
+  | { type: 'schedule'; id: string; serviceId?: string | null; askResource: boolean; askPartySize?: boolean; askNotes?: boolean; doneText?: string }
+  | { type: 'appointments'; id: string }
+  | { type: 'form'; id: string; intro?: string; questions: Question[]; doneText: string; notifyTeam?: boolean; sendTo?: string | null }
+  | { type: 'human'; id: string; text?: string }
+  | { type: 'end'; id: string; text: string };
+export type StepType = Step['type'];
+
+export interface MenuOption { id: string; label: string; emoji?: string; step: Step }
+
+export interface BuilderFlow {
+  kind: 'menu-tree';
+  version: 1;
+  name: string;
+  segment?: string;
+  greeting: string;
+  menu: MenuStep;
+  closingText?: string;
+}
+
+export const newId = () => Math.random().toString(36).slice(2, 9);
+
+export const QUESTION_KINDS: { kind: QuestionKind; label: string; example: string }[] = [
+  { kind: 'text', label: 'Texto livre', example: 'Qualquer resposta' },
+  { kind: 'name', label: 'Nome', example: 'Maria Silva' },
+  { kind: 'phone', label: 'Telefone', example: '(11) 99999-8888' },
+  { kind: 'email', label: 'E-mail', example: 'maria@email.com' },
+  { kind: 'cpf', label: 'CPF', example: 'confere se é válido' },
+  { kind: 'cnpj', label: 'CNPJ', example: 'confere se é válido' },
+  { kind: 'date', label: 'Data', example: '25/12/2026' },
+  { kind: 'time', label: 'Horário', example: '14:30' },
+  { kind: 'number', label: 'Número', example: '3' },
+  { kind: 'yesno', label: 'Sim ou não', example: 'sim / não' },
+];
+
+/** Vocabulário e sugestões que mudam conforme o tipo de negócio (a "polimorfia" vista pelo usuário). */
+interface SegmentContext {
+  schedule: { label: string; emoji: string; askPartySize?: boolean; askNotes?: boolean; askResource?: boolean };
+  form: { label: string; emoji: string; questions: [string, QuestionKind][]; done: string };
+  info: { label: string; emoji: string; text: string };
+}
+const CTX: Record<string, SegmentContext> = {
+  barbearia: {
+    schedule: { label: 'Agendar horário', emoji: '✂️' },
+    form: { label: 'Deixar seus dados', emoji: '📝', questions: [['Qual o seu nome?', 'name'], ['Qual o seu telefone?', 'phone']], done: 'Obrigado! Já anotamos seus dados. ✅' },
+    info: { label: 'Preços', emoji: '💲', text: 'Corte: R$ 40\nBarba: R$ 30' },
+  },
+  salao: {
+    schedule: { label: 'Agendar um serviço', emoji: '💅' },
+    form: { label: 'Pedir orçamento', emoji: '📝', questions: [['Qual serviço você quer?', 'text'], ['Qual o seu nome?', 'name']], done: 'Recebemos! Já te mandamos o orçamento. ✅' },
+    info: { label: 'Nossos serviços', emoji: '✨', text: 'Cabelo, unhas e estética.' },
+  },
+  restaurante: {
+    schedule: { label: 'Reservar mesa', emoji: '🍷', askPartySize: true, askNotes: true },
+    form: { label: 'Fazer pedido', emoji: '🛵', questions: [['O que você gostaria de pedir?', 'text'], ['Endereço de entrega', 'text'], ['Forma de pagamento?', 'text']], done: 'Pedido recebido! ✅ Já vamos confirmar.' },
+    info: { label: 'Ver cardápio', emoji: '📖', text: 'Nosso cardápio: (cole o link aqui)' },
+  },
+  clinica: {
+    schedule: { label: 'Marcar consulta', emoji: '🩺' },
+    form: { label: 'Cadastro de paciente', emoji: '📝', questions: [['Nome completo', 'name'], ['CPF', 'cpf'], ['Data de nascimento', 'date']], done: 'Cadastro recebido! ✅' },
+    info: { label: 'Convênios', emoji: '💳', text: 'Atendemos os convênios: ...' },
+  },
+  seguradora: {
+    schedule: { label: 'Agendar vistoria', emoji: '📅', askResource: false },
+    form: { label: 'Pedir cotação', emoji: '📝', questions: [['Seu nome completo', 'name'], ['CPF', 'cpf'], ['O que deseja segurar?', 'text']], done: 'Recebemos! Um corretor retorna em até 1 dia útil. ✅' },
+    info: { label: 'Informações', emoji: 'ℹ️', text: 'Escreva aqui as informações.' },
+  },
+  outro: {
+    schedule: { label: 'Agendar', emoji: '📅' },
+    form: { label: 'Deixar seus dados', emoji: '📝', questions: [['Qual o seu nome?', 'name'], ['Como podemos ajudar?', 'text']], done: 'Obrigado! Retornaremos em breve. ✅' },
+    info: { label: 'Informações', emoji: 'ℹ️', text: 'Escreva aqui as informações que seus clientes mais perguntam.' },
+  },
+};
+export const segmentCtx = (segment?: string) => CTX[segment ?? ''] ?? CTX.outro!;
+
+export interface ActionCard {
+  type: StepType;
+  icon: string;
+  title: string;
+  description: string;
+  defaultLabel: string;
+  defaultEmoji: string;
+  make: () => Step;
+}
+
+/** Cartões do "O que acontece quando o cliente escolher esta opção?" */
+export function actionCards(segment: string | undefined, resourceLabel: string): ActionCard[] {
+  const c = segmentCtx(segment);
+  const who = resourceLabel.toLowerCase();
+  return [
+    {
+      type: 'schedule',
+      icon: '📅',
+      title: c.schedule.label,
+      description: `O cliente escolhe o serviço, ${c.schedule.askResource === false ? '' : `o ${who}, `}o dia e o horário. Vai direto para a sua agenda.`,
+      defaultLabel: c.schedule.label,
+      defaultEmoji: c.schedule.emoji,
+      make: () => ({ type: 'schedule', id: newId(), serviceId: null, askResource: c.schedule.askResource ?? true, askPartySize: c.schedule.askPartySize, askNotes: c.schedule.askNotes }),
+    },
+    {
+      type: 'menu',
+      icon: '📂',
+      title: 'Mostrar mais opções',
+      description: 'Abre outro menu, com outras opções dentro. Ex.: "Cabelo", "Unhas", "Estética".',
+      defaultLabel: 'Mais opções',
+      defaultEmoji: '📂',
+      make: () => ({ type: 'menu', id: newId(), text: 'Escolha uma opção:', options: [] }),
+    },
+    {
+      type: 'message',
+      icon: '💬',
+      title: 'Responder com uma mensagem',
+      description: 'Endereço, preços, horário de funcionamento, link do cardápio...',
+      defaultLabel: c.info.label,
+      defaultEmoji: c.info.emoji,
+      make: () => ({ type: 'message', id: newId(), text: c.info.text, then: 'back' }),
+    },
+    {
+      type: 'form',
+      icon: '📝',
+      title: 'Fazer perguntas',
+      description: 'Pergunta nome, CPF, pedido... e guarda as respostas em "Respostas recebidas".',
+      defaultLabel: c.form.label,
+      defaultEmoji: c.form.emoji,
+      make: () => ({ type: 'form', id: newId(), questions: c.form.questions.map(([label, kind]) => ({ id: newId(), label, kind })), doneText: c.form.done, notifyTeam: true }),
+    },
+    {
+      type: 'appointments',
+      icon: '🗓️',
+      title: 'Ver ou cancelar agendamentos',
+      description: 'Mostra os horários marcados do cliente e deixa cancelar.',
+      defaultLabel: segment === 'restaurante' ? 'Minhas reservas' : 'Meus agendamentos',
+      defaultEmoji: '🗓️',
+      make: () => ({ type: 'appointments', id: newId() }),
+    },
+    {
+      type: 'human',
+      icon: '🙋',
+      title: 'Falar com uma pessoa',
+      description: 'O robô para de responder e você atende pela tela "Conversas".',
+      defaultLabel: 'Falar com atendente',
+      defaultEmoji: '🙋',
+      make: () => ({ type: 'human', id: newId(), text: 'Certo! Uma pessoa da equipe vai te responder em instantes. 🙋' }),
+    },
+    {
+      type: 'end',
+      icon: '👋',
+      title: 'Encerrar a conversa',
+      description: 'Manda uma despedida e encerra.',
+      defaultLabel: 'Encerrar',
+      defaultEmoji: '👋',
+      make: () => ({ type: 'end', id: newId(), text: 'Obrigado pelo contato! Até logo. 👋' }),
+    },
+  ];
+}
+
+export const stepInfo = (type: StepType, segment: string | undefined, resourceLabel: string) => actionCards(segment, resourceLabel).find((c) => c.type === type)!;
+
+/** Menu no caminho de opções (drill-down). Caminho vazio = menu principal. */
+export function menuAt(flow: BuilderFlow, path: string[]): MenuStep {
+  let m: MenuStep = flow.menu;
+  for (const id of path) {
+    const o = m.options.find((x) => x.id === id);
+    if (!o || o.step.type !== 'menu') break;
+    m = o.step;
+  }
+  return m;
+}
+
+/** Nomes do caminho para o "Menu principal › Agendar › ..." */
+export function pathLabels(flow: BuilderFlow, path: string[]): string[] {
+  const out: string[] = [];
+  let m: MenuStep = flow.menu;
+  for (const id of path) {
+    const o = m.options.find((x) => x.id === id);
+    if (!o || o.step.type !== 'menu') break;
+    out.push(o.label || 'Sem nome');
+    m = o.step;
+  }
+  return out;
+}
+
+export interface Problem { path: string[]; where: string; message: string }
+
+/** Validação em linguagem simples, antes de mandar para o servidor. */
+export function findProblems(flow: BuilderFlow): Problem[] {
+  const out: Problem[] = [];
+  const walk = (m: MenuStep, path: string[], names: string[]) => {
+    const where = ['Menu principal', ...names].join(' › ');
+    if (!m.text.trim()) out.push({ path, where, message: 'Falta o texto que aparece antes das opções.' });
+    if (m.options.length === 0) out.push({ path, where, message: 'Este menu ainda não tem nenhuma opção.' });
+    if (m.options.length > 10) out.push({ path, where, message: 'Use no máximo 10 opções (fica difícil de ler no celular).' });
+    for (const o of m.options) {
+      const w = `${where} › ${o.label || 'opção sem nome'}`;
+      if (!o.label.trim()) out.push({ path, where, message: 'Tem uma opção sem nome.' });
+      const s = o.step;
+      if (s.type === 'menu') walk(s, [...path, o.id], [...names, o.label || 'Sem nome']);
+      if (s.type === 'message' && !s.text.trim()) out.push({ path, where: w, message: 'A mensagem está vazia.' });
+      if (s.type === 'form' && s.questions.length === 0) out.push({ path, where: w, message: 'Adicione pelo menos uma pergunta.' });
+      if (s.type === 'form' && s.questions.some((q) => !q.label.trim())) out.push({ path, where: w, message: 'Tem uma pergunta sem texto.' });
+      if (s.type === 'form' && !s.doneText.trim()) out.push({ path, where: w, message: 'Falta a mensagem final (depois das perguntas).' });
+      if (s.type === 'end' && !s.text.trim()) out.push({ path, where: w, message: 'Falta a mensagem de despedida.' });
+    }
+  };
+  walk(flow.menu, [], []);
+  return out;
+}
+
+const KEYCAPS = ['0️⃣', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
+export const keycap = (n: number) => KEYCAPS[n] ?? `${n}.`;
+
+/** Mostra o texto como o cliente vai ver: nome de exemplo no lugar das variáveis. */
+export function previewText(text: string, sample = { name: 'Ana' }): string {
+  return text.replace(/\{\{\s*contact\.name\s*(?:\|[^}]*)?\}\}/g, sample.name).replace(/\{\{[^}]*\}\}/g, '…');
+}
+
+/** O usuário leigo vê "[nome do cliente]"; o motor recebe {{contact.name|cliente}}. */
+export const NAME_TOKEN = '[nome do cliente]';
+export const toEditable = (t: string) => t.replace(/\{\{\s*contact\.name\s*(?:\|[^}]*)?\}\}/g, NAME_TOKEN);
+export const fromEditable = (t: string) => t.split(NAME_TOKEN).join('{{contact.name|cliente}}');

@@ -1,4 +1,54 @@
-# Especificação de fluxos (YAML ou JSON)
+# Especificação de fluxos
+
+A API aceita **três formatos** para o mesmo atendimento (todos viram o mesmo grafo de nós no motor):
+
+| Formato | Para quem | Como enviar |
+|---|---|---|
+| `menu-tree` (JSON) | o painel e **fronts de terceiros** que querem um editor visual | `{"kind": "menu-tree", ...}` em `POST /api/flows` com `format: "builder"` |
+| YAML / JSON de nós | desenvolvedores que querem controle total | seção "Estrutura" abaixo |
+| árvore legada | importação do BotSeguradora antigo | detectado automaticamente |
+
+## Formato visual `menu-tree` (recursivo)
+
+Pensado para ser montado por pessoas sem conhecimento técnico: um menu tem opções, cada opção dispara um **passo**, e um
+passo pode ser outro menu (recursão sem limite de profundidade). O painel em `apps/web/src/components/builder/` é uma
+implementação de referência; qualquer front pode gerar este JSON e usar `POST /api/flows/simulate` para testar sem salvar.
+
+```json
+{
+  "kind": "menu-tree", "version": 1, "name": "Barbearia", "segment": "barbearia",
+  "greeting": "Olá, {{contact.name|cliente}}! 💈",
+  "closingText": "Obrigado! Até breve.",
+  "menu": { "type": "menu", "id": "m1", "text": "Como posso ajudar?", "options": [
+    { "id": "o1", "label": "Agendar horário", "emoji": "✂️",
+      "step": { "type": "schedule", "id": "s1", "serviceId": null, "askResource": true } },
+    { "id": "o2", "label": "Nossos serviços", "emoji": "✨",
+      "step": { "type": "menu", "id": "m2", "text": "Qual área?", "options": [
+        { "id": "o3", "label": "Unhas", "step": { "type": "message", "id": "s3", "text": "Mão: R$ 30", "then": "back" } } ] } },
+    { "id": "o4", "label": "Cotação", "step": { "type": "form", "id": "f1", "doneText": "Recebido! ✅", "notifyTeam": true,
+      "questions": [ { "id": "q1", "label": "Seu nome", "kind": "name" }, { "id": "q2", "label": "CPF", "kind": "cpf" } ] } },
+    { "id": "o5", "label": "Atendente", "step": { "type": "human", "id": "h1" } }
+  ] }
+}
+```
+
+| Passo (`step.type`) | Campos | O que faz |
+|---|---|---|
+| `menu` | `text`, `options[]` (1 a 10) | submenu; "0 Voltar" aparece sozinho |
+| `message` | `text`, `then`: `back` \| `main` \| `end` | responde e volta ao menu, ao principal ou encerra |
+| `schedule` | `serviceId?` (fixo), `askResource`, `askPartySize?`, `askNotes?`, `doneText?` | agendamento completo com confirmação; lista com 1 item é escolhida sozinha |
+| `appointments` | — | lista e cancela agendamentos do cliente |
+| `form` | `intro?`, `questions[{label, kind}]`, `doneText`, `notifyTeam?`, `sendTo?` (URL) | perguntas validadas; salva em Respostas |
+| `human` | `text?` | transfere para atendimento humano |
+| `end` | `text` | despedida |
+
+Tipos de pergunta (`kind`): `text, name, phone, email, cpf, cnpj, date, time, number, yesno`.
+`id`s: letras, números, `_` e `-` (o painel gera aleatórios). Erros de validação voltam com o caminho
+(ex.: `menu.options.1.step.options.0.label`).
+
+---
+
+# Formato de nós (YAML ou JSON)
 
 Um fluxo é um grafo de **nós**. Cada mensagem do cliente avança a conversa a partir do nó atual.
 O motor (`packages/flow-engine`) é puro: recebe o estado da sessão e o texto, devolve as respostas, o novo

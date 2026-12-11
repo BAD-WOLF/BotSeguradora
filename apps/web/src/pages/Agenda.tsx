@@ -65,7 +65,7 @@ export default function AgendaPage() {
           const list = byDay.get(dayKey(d)) ?? [];
           const isToday = dayKey(d) === dayKey(new Date());
           return (
-            <div key={d.toISOString()} className={cx('min-h-40 rounded-xl border bg-white p-2', isToday ? 'border-brand-500' : 'border-zinc-200')}>
+            <div key={d.toISOString()} className={cx('min-h-40 rounded-xl border bg-surface p-2', isToday ? 'border-brand-500' : 'border-zinc-200')}>
               <div className="mb-2 px-1 text-xs font-medium uppercase text-zinc-500">{d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</div>
               <div className="space-y-1.5">
                 {list.map((a) => (

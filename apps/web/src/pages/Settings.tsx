@@ -6,7 +6,7 @@ import { api, brl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { Usage, User } from '../lib/types';
 
-const tabs = [['company', 'Empresa'], ['google', 'Google Agenda'], ['team', 'Equipe'], ['api', 'API e webhooks'], ['plan', 'Plano'], ['account', 'Minha conta']] as const;
+const tabs = [['company', 'Empresa'], ['google', 'Google Agenda'], ['team', 'Equipe'], ['api', 'Integrações (para programadores)'], ['plan', 'Plano'], ['account', 'Minha conta']] as const;
 type Tab = (typeof tabs)[number][0];
 
 export default function SettingsPage() {
@@ -30,18 +30,32 @@ export default function SettingsPage() {
   );
 }
 
+const TIMEZONES: [string, string][] = [
+  ['America/Sao_Paulo', 'Horário de Brasília (SP, RJ, MG, Sul, Nordeste...)'],
+  ['America/Manaus', 'Amazonas, Rondônia, Roraima, MT, MS (-1h)'],
+  ['America/Rio_Branco', 'Acre (-2h)'],
+  ['America/Noronha', 'Fernando de Noronha (+1h)'],
+];
+const REMINDERS: [number, string][] = [
+  [1440, '1 dia antes'],
+  [180, '3 horas antes'],
+  [120, '2 horas antes'],
+  [60, '1 hora antes'],
+];
+
 function Company() {
   const { tenant, reload } = useAuth();
+  const s = tenant?.settings ?? {};
   const [f, setF] = useState(() => ({
     name: tenant?.name ?? '',
     timezone: tenant?.timezone ?? 'America/Sao_Paulo',
-    resourceLabel: tenant?.settings.resourceLabel ?? 'Profissional',
-    slotStepMin: tenant?.settings.slotStepMin ?? 30,
-    minNoticeMin: tenant?.settings.minNoticeMin ?? 60,
-    maxDaysAhead: tenant?.settings.maxDaysAhead ?? 30,
-    reminders: (tenant?.settings.reminderOffsetsMin ?? [1440, 120]).join(', '),
-    reminderTemplate: tenant?.settings.reminderTemplate ?? '',
-    autoConfirm: tenant?.settings.autoConfirm ?? true,
+    resourceLabel: s.resourceLabel ?? 'Profissional',
+    slotStepMin: s.slotStepMin ?? 30,
+    minNoticeMin: s.minNoticeMin ?? 60,
+    maxDaysAhead: s.maxDaysAhead ?? 30,
+    reminders: s.reminderOffsetsMin ?? [1440, 120],
+    reminderTemplate: s.reminderTemplate ?? '',
+    autoConfirm: s.autoConfirm ?? true,
   }));
   const m = useMutation({
     mutationFn: () =>
@@ -55,7 +69,7 @@ function Company() {
             slotStepMin: Number(f.slotStepMin),
             minNoticeMin: Number(f.minNoticeMin),
             maxDaysAhead: Number(f.maxDaysAhead),
-            reminderOffsetsMin: f.reminders.split(',').map((x) => Number(x.trim())).filter((x) => x > 0),
+            reminderOffsetsMin: f.reminders,
             reminderTemplate: f.reminderTemplate || undefined,
             autoConfirm: f.autoConfirm,
           },
@@ -63,25 +77,64 @@ function Company() {
       }),
     onSuccess: () => reload(),
   });
+  const num = (k: 'slotStepMin' | 'minNoticeMin' | 'maxDaysAhead') => (e: { target: { value: string } }) => setF({ ...f, [k]: Number(e.target.value) });
   return (
     <Card>
-      <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
-        <Field label="Nome da empresa"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="Fuso horário"><Input value={f.timezone} onChange={(e) => setF({ ...f, timezone: e.target.value })} /></Field>
-        <Field label="Como chamar quem atende" hint="Profissional, Barbeiro, Mesa, Sala…"><Input value={f.resourceLabel} onChange={(e) => setF({ ...f, resourceLabel: e.target.value })} /></Field>
-        <Field label="Intervalo da grade (min)"><Input type="number" value={f.slotStepMin} onChange={(e) => setF({ ...f, slotStepMin: Number(e.target.value) })} /></Field>
-        <Field label="Antecedência mínima (min)"><Input type="number" value={f.minNoticeMin} onChange={(e) => setF({ ...f, minNoticeMin: Number(e.target.value) })} /></Field>
-        <Field label="Agendar até quantos dias à frente"><Input type="number" value={f.maxDaysAhead} onChange={(e) => setF({ ...f, maxDaysAhead: Number(e.target.value) })} /></Field>
-        <Field label="Lembretes (minutos antes)" hint="Ex.: 1440, 120 = 1 dia e 2 horas antes"><Input value={f.reminders} onChange={(e) => setF({ ...f, reminders: e.target.value })} /></Field>
-        <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={f.autoConfirm} onChange={(e) => setF({ ...f, autoConfirm: e.target.checked })} /> Agendamentos do WhatsApp já entram confirmados</label>
+      <div className="grid max-w-3xl gap-5 sm:grid-cols-2">
+        <Field label="Nome da empresa" hint="Aparece nas mensagens e nos lembretes."><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="Fuso horário">
+          <Select value={f.timezone} onChange={(e) => setF({ ...f, timezone: e.target.value })}>
+            {!TIMEZONES.some(([v]) => v === f.timezone) && <option value={f.timezone}>{f.timezone}</option>}
+            {TIMEZONES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>
+        </Field>
+        <Field label="Como você chama quem atende?" hint="Ex.: Barbeiro, Profissional, Mesa, Sala, Dentista.">
+          <Input value={f.resourceLabel} onChange={(e) => setF({ ...f, resourceLabel: e.target.value })} />
+        </Field>
+        <Field label="Os horários começam de quanto em quanto tempo?">
+          <Select value={f.slotStepMin} onChange={num('slotStepMin')}>
+            {[[15, 'A cada 15 minutos (9:00, 9:15...)'], [20, 'A cada 20 minutos'], [30, 'A cada 30 minutos (9:00, 9:30...)'], [60, 'A cada 1 hora (9:00, 10:00...)']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>
+        </Field>
+        <Field label="Com quanta antecedência o cliente pode marcar?">
+          <Select value={f.minNoticeMin} onChange={num('minNoticeMin')}>
+            {[[0, 'Até em cima da hora'], [30, 'Pelo menos 30 minutos antes'], [60, 'Pelo menos 1 hora antes'], [120, 'Pelo menos 2 horas antes'], [1440, 'Pelo menos 1 dia antes']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>
+        </Field>
+        <Field label="Até quando o cliente pode marcar?">
+          <Select value={f.maxDaysAhead} onChange={num('maxDaysAhead')}>
+            {[[7, 'Próximos 7 dias'], [15, 'Próximos 15 dias'], [30, 'Próximos 30 dias'], [60, 'Próximos 2 meses'], [90, 'Próximos 3 meses']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>
+        </Field>
         <div className="sm:col-span-2">
-          <Field label="Texto do lembrete (opcional)" hint="Variáveis: {{nome}} {{empresa}} {{data}} {{hora}} {{servico}} {{recurso}}. O cliente responde 1 (confirma) ou 2 (cancela).">
-            <Textarea rows={4} value={f.reminderTemplate} onChange={(e) => setF({ ...f, reminderTemplate: e.target.value })} />
-          </Field>
+          <div className="mb-1.5 text-sm font-medium text-zinc-700">Lembrete automático no WhatsApp</div>
+          <div className="flex flex-wrap gap-2">
+            {REMINDERS.map(([v, l]) => {
+              const on = f.reminders.includes(v);
+              return (
+                <button key={v} type="button" onClick={() => setF({ ...f, reminders: on ? f.reminders.filter((x) => x !== v) : [...f.reminders, v].sort((a, b) => b - a) })} className={cx('rounded-lg border px-3 py-2 text-sm', on ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100')}>
+                  {on ? '✓ ' : ''}{l}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-xs text-zinc-500">O cliente responde 1 para confirmar ou 2 para cancelar. Nenhum marcado = sem lembrete.</p>
         </div>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" className="h-4 w-4" checked={f.autoConfirm} onChange={(e) => setF({ ...f, autoConfirm: e.target.checked })} />
+          Horários marcados pelo WhatsApp já entram confirmados (desmarque se quiser aprovar um por um)
+        </label>
+        <details className="rounded-lg border border-zinc-200 p-3 text-sm sm:col-span-2">
+          <summary className="cursor-pointer text-zinc-600">Personalizar o texto do lembrete</summary>
+          <div className="mt-3">
+            <Field label="Texto" hint="Palavras que são trocadas sozinhas: {{nome}} {{empresa}} {{data}} {{hora}} {{servico}} {{recurso}}. Deixe vazio para usar o texto padrão.">
+              <Textarea rows={4} value={f.reminderTemplate} onChange={(e) => setF({ ...f, reminderTemplate: e.target.value })} />
+            </Field>
+          </div>
+        </details>
       </div>
       <ErrorText error={m.error} />
-      <Button className="mt-4" onClick={() => m.mutate()} disabled={m.isPending}>{m.isSuccess ? 'Salvo ✓' : 'Salvar'}</Button>
+      <Button className="mt-5" onClick={() => m.mutate()} disabled={m.isPending}>{m.isSuccess ? 'Salvo ✓' : 'Salvar'}</Button>
     </Card>
   );
 }
@@ -232,7 +285,7 @@ function Plan() {
       </Card>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {plans.data?.filter((p) => p.id !== 'trial').map((p) => (
-          <div key={p.id} className={cx('rounded-xl border bg-white p-4', u?.plan === p.id ? 'border-brand-600 ring-2 ring-brand-100' : 'border-zinc-200')}>
+          <div key={p.id} className={cx('rounded-xl border bg-surface p-4', u?.plan === p.id ? 'border-brand-600 ring-2 ring-brand-100' : 'border-zinc-200')}>
             <div className="font-semibold">{p.name}</div>
             <div className="my-2 text-2xl font-semibold">{p.priceCents ? brl(p.priceCents) : 'Sob consulta'}<span className="text-xs font-normal text-zinc-500">{p.priceCents ? '/mês' : ''}</span></div>
             <ul className="space-y-1 text-xs text-zinc-600">

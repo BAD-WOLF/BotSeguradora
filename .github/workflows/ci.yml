@@ -26,7 +26,7 @@ jobs:
       - run: npm run build -w @agendabot/web
 
   integration:
-    name: Integração (Postgres + Redis)
+    name: Integração (Postgres + Redis + painel)
     runs-on: ubuntu-latest
     needs: unit
     services:
@@ -43,12 +43,13 @@ jobs:
       DATABASE_URL: postgres://agendabot:agendabot@localhost:5432/agendabot
       REDIS_URL: redis://localhost:6379
       LOG_LEVEL: warn
+      AUTH_RATE_LIMIT: 500
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run build -w @agendabot/flow-engine && npm run build -w @agendabot/api
+      - run: npm run build -w @agendabot/flow-engine && npm run build -w @agendabot/api && npm run build -w @agendabot/web
       - name: Migrações do zero + seed
         run: npm run seed
       - name: Mensagem recebida de ponta a ponta (WhatsApp simulado)
@@ -68,6 +69,22 @@ jobs:
           for i in $(seq 1 30); do curl -sf localhost:3000/api/health && break; sleep 1; done
       - name: Teste de fumaça da API
         run: apps/api/scripts/smoke.sh
+      - name: Instala o navegador dos testes do painel
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Testes do painel (Playwright, computador e celular)
+        working-directory: apps/web
+        run: |
+          nohup npx vite preview --port 4173 > /tmp/web.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf localhost:4173/api/health && break; sleep 1; done
+          BASE_URL=http://localhost:4173 npx playwright test
+      - name: Relatório do Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
       - name: Logs da API
         if: failure()
         run: cat /tmp/api.log

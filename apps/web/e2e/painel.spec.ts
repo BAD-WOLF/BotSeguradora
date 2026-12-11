@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test';
+import { login } from './helpers';
+
+test('login e menu principal em linguagem simples', async ({ page }) => {
+  await login(page);
+  for (const item of ['Início', 'Conversas', 'Agenda', 'Robô de atendimento', 'Meu WhatsApp', 'Serviços e equipe']) {
+    await expect(page.getByRole('link', { name: item, exact: true })).toBeVisible();
+  }
+});
+
+test('modo escuro e claro', async ({ page }) => {
+  await login(page);
+  await page.getByRole('radio', { name: /Escuro/ }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/dark/); // a escolha é lembrada
+  await page.getByRole('radio', { name: /Claro/ }).click();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+});
+
+test('robô: editar, criar submenu recursivo, testar conversa e salvar', async ({ page }) => {
+  await login(page);
+  await page.getByRole('link', { name: 'Robô de atendimento', exact: true }).click();
+  await expect(page.getByText('1. Mensagem de boas-vindas')).toBeVisible();
+  // sem chaves técnicas à vista
+  await expect(page.locator('textarea').first()).toHaveValue(/\[nome do cliente\]/);
+
+  // nova opção com submenu
+  await page.getByRole('button', { name: /Adicionar opção/ }).click();
+  await page.getByRole('button', { name: /Mostrar mais opções/ }).click();
+  await page.getByRole('button', { name: /Editar opções/ }).last().click();
+  await expect(page.getByRole('button', { name: /Voltar para o menu principal/ })).toBeVisible();
+  await page.getByRole('button', { name: /Adicionar opção/ }).click();
+  await page.getByRole('button', { name: /Responder com uma mensagem/ }).click();
+  const inputs = page.getByPlaceholder('Nome da opção');
+  await inputs.last().fill('Promoção do mês');
+
+  // prévia do WhatsApp mostra o submenu com "Voltar"
+  await expect(page.getByText('1️⃣ Promoção do mês')).toBeVisible();
+  await expect(page.getByText('0️⃣ Voltar')).toBeVisible();
+
+  // conversa de teste (sem salvar)
+  await page.getByRole('button', { name: /Menu principal/ }).first().click();
+  await page.getByRole('button', { name: 'Testar conversa' }).click();
+  await page.getByRole('button', { name: 'Oi', exact: true }).click();
+  await expect(page.getByText('Como posso te ajudar?').last()).toBeVisible();
+  await page.getByRole('button', { name: '1', exact: true }).click();
+  await expect(page.getByText('Qual serviço você deseja?')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
+  await page.reload();
+  await expect(page.getByPlaceholder('Nome da opção').last()).toHaveValue('Mais opções');
+});
+
+test('agenda e conexões abrem sem erro', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await login(page);
+  await page.getByRole('link', { name: 'Agenda', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Agendar/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Meu WhatsApp' }).click();
+  await expect(page.getByText('WhatsApp principal')).toBeVisible();
+  await page.getByRole('link', { name: 'Configurações' }).click();
+  await expect(page.getByText('Os horários começam de quanto em quanto tempo?')).toBeVisible();
+  expect(errors).toEqual([]);
+});
