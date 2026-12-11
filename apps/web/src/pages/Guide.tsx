@@ -11,7 +11,7 @@ import { useAuth } from '../lib/auth';
 interface Step {
   id: string;
   title: string;
-  /** imagem em public/como-usar (gerada por "npm run prints -w @marcai/web") */
+  /** imagem em public/como-usar (gerada por "npm run prints -w @vagalu/web") */
   image?: string;
   text: string[];
   tip?: string;
@@ -213,11 +213,11 @@ export default function GuidePage() {
         <p className="mt-2 opacity-90">Agora é só seguir os “Primeiros passos” na tela de Início. Você pode voltar a este guia quando quiser, pelo menu “Como usar”.</p>
         <div className="mt-6">
           {inApp ? (
-            <button onClick={() => done.mutate()} disabled={done.isPending} className="rounded-xl bg-white px-6 py-3 font-semibold text-[#0f766e] hover:bg-zinc-100">
+            <button onClick={() => done.mutate()} disabled={done.isPending} className="rounded-xl bg-white px-6 py-3 font-semibold text-[#0f4c52] hover:bg-zinc-100">
               Entendi, vamos começar →
             </button>
           ) : (
-            <Link to="/register" className="rounded-xl bg-white px-6 py-3 font-semibold text-[#0f766e] hover:bg-zinc-100">
+            <Link to="/register" className="rounded-xl bg-white px-6 py-3 font-semibold text-[#0f4c52] hover:bg-zinc-100">
               Criar minha conta grátis →
             </Link>
           )}

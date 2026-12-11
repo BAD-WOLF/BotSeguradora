@@ -1,9 +1,9 @@
 # Só a infraestrutura para desenvolvimento local (API e painel rodam com npm run dev:*)
-name: marcai-dev
+name: vagalu-dev
 services:
   postgres:
     image: postgres:16-alpine
-    environment: { POSTGRES_DB: marcai, POSTGRES_USER: marcai, POSTGRES_PASSWORD: marcai }
+    environment: { POSTGRES_DB: vagalu, POSTGRES_USER: vagalu, POSTGRES_PASSWORD: vagalu }
     ports: ["5432:5432"]
     volumes: [pgdev:/var/lib/postgresql/data]
   redis:

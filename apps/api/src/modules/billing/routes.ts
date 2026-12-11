@@ -2,11 +2,12 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db, schema } from '../../db/client.js';
-import { authenticate, invalidateTenantStatus } from '../../http/auth.js';
+import { authenticate, invalidateTenantStatus, requireRole } from '../../http/auth.js';
 import { docs, parse } from '../../http/zod.js';
 import { hmacSign, safeEqual } from '../../lib/crypto.js';
 import { AppError } from '../../lib/errors.js';
-import { PLANS, getUsage, type PlanId } from './plans.js';
+import { env } from '../../config/env.js';
+import { forgetPlan, PLANS, getUsage, type PlanId } from './plans.js';
 
 /**
  * Cobrança: o núcleo é agnóstico ao gateway de pagamento.
@@ -22,6 +23,37 @@ export default async function billingRoutes(app: FastifyInstance) {
 
   app.get('/billing/usage', { preHandler: authenticate, ...docs({ tags: ['billing'], summary: 'Uso atual vs limites do plano' }) }, async (req) =>
     getUsage(req.auth.tenantId),
+  );
+
+  const Checkout = z.object({
+    plan: z.enum(['starter', 'pro', 'business', 'enterprise']),
+    cycle: z.enum(['monthly', 'yearly']).default('monthly'),
+  });
+
+  app.post(
+    '/billing/checkout',
+    { preHandler: [authenticate, requireRole('owner', 'admin')], ...docs({ tags: ['billing'], summary: 'Contratar ou mudar de plano: devolve o link do pagamento', body: Checkout }) },
+    async (req) => {
+      const b = parse(Checkout, req.body);
+      const tenantId = req.auth.tenantId;
+      if (b.plan === 'enterprise') return { contact: true, message: `Fale com a gente pelo ${process.env.SUPPORT_EMAIL ?? 'e-mail de contato'} para montar o plano Rede.` };
+      if (env.BILLING_CHECKOUT_URL) {
+        let email = '';
+        if (req.auth.userId) {
+          const [u] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, req.auth.userId));
+          email = u?.email ?? '';
+        }
+        const url = env.BILLING_CHECKOUT_URL.replace('{plan}', b.plan).replace('{cycle}', b.cycle).replace('{tenant}', tenantId).replace('{email}', encodeURIComponent(email));
+        return { url };
+      }
+      if (env.BILLING_SELF_SERVE === 'true') {
+        await db.update(schema.tenants).set({ plan: b.plan, trialEndsAt: null, status: 'active' }).where(eq(schema.tenants.id, tenantId));
+        forgetPlan(tenantId);
+        await invalidateTenantStatus(tenantId);
+        return { changed: true, plan: b.plan };
+      }
+      throw new AppError(501, 'O pagamento online ainda não foi configurado nesta instalação. Fale com o suporte para mudar de plano.', 'billing_not_configured');
+    },
   );
 
   const Event = z.object({
@@ -46,6 +78,7 @@ export default async function billingRoutes(app: FastifyInstance) {
         ...(ev.customerId ? { billingCustomerId: ev.customerId } : {}),
       })
       .where(eq(schema.tenants.id, ev.tenantId));
+    forgetPlan(ev.tenantId);
     await invalidateTenantStatus(ev.tenantId);
     return { ok: true };
   });

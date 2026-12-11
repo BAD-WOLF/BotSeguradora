@@ -15,9 +15,11 @@
   --color-brand-solid: oklch(51.1% 0.096 186.391);
   --color-brand-solid-hover: oklch(43.7% 0.078 188.216);
   --color-surface: #ffffff;
-  /* cor de destaque da marca (coral), usada com moderação: notificação, chamadas, detalhes */
-  --color-accent-500: #ff6b4a;
-  --color-accent-600: #f0532f;
+  /* cor de destaque da marca (âmbar, a luz do vaga-lume), usada com moderação: chamadas, selos de plano, detalhes */
+  /* âmbar do vaga-lume: 500 para bordas/fundos, 600 para texto (contraste AA no claro) */
+  --color-accent-50: #fff8e6;
+  --color-accent-500: #f5a524;
+  --color-accent-600: #a95c00;
   --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-chat-bg: #efeae2;
   --color-chat-in: #ffffff;
@@ -68,6 +70,8 @@
   --color-sky-700: oklch(82.8% 0.111 230.318);
   --color-sky-800: oklch(90.1% 0.058 230.902);
   --color-sky-900: oklch(95.1% 0.026 236.824);
+  --color-accent-50: #2a2108;
+  --color-accent-600: #ffc53d;
   --color-brand-50: oklch(27.7% 0.046 192.524);
   --color-brand-100: oklch(38.6% 0.063 188.416);
   --color-brand-500: oklch(70.4% 0.14 182.503);
@@ -85,3 +89,98 @@
 html, body, #root { height: 100%; }
 body { @apply bg-zinc-50 text-zinc-900 antialiased; }
 .cm-editor { font-size: 13px; height: 100%; }
+
+/* trechos que imitam o WhatsApp (celulares das histórias) ficam sempre no tema claro */
+.dark .light-scope {
+  color-scheme: light;
+  --color-zinc-950: oklch(14.1% 0.005 285.823);
+  --color-zinc-900: oklch(21% 0.006 285.885);
+  --color-zinc-800: oklch(27.4% 0.006 286.033);
+  --color-zinc-700: oklch(37% 0.013 285.805);
+  --color-zinc-600: oklch(44.2% 0.017 285.786);
+  --color-zinc-400: oklch(70.5% 0.015 286.067);
+  --color-zinc-300: oklch(87.1% 0.006 286.286);
+  --color-zinc-200: oklch(92% 0.004 286.32);
+  --color-zinc-100: oklch(96.7% 0.001 286.375);
+  --color-zinc-50: oklch(98.5% 0 none);
+  --color-emerald-950: oklch(26.2% 0.051 172.552);
+  --color-emerald-900: oklch(37.8% 0.077 168.94);
+  --color-emerald-800: oklch(43.2% 0.095 166.913);
+  --color-emerald-700: oklch(50.8% 0.118 165.612);
+  --color-emerald-300: oklch(84.5% 0.143 164.978);
+  --color-emerald-200: oklch(90.5% 0.093 164.15);
+  --color-emerald-100: oklch(95% 0.052 163.051);
+  --color-amber-950: oklch(27.9% 0.077 45.635);
+  --color-amber-900: oklch(41.4% 0.112 45.904);
+  --color-amber-800: oklch(47.3% 0.137 46.201);
+  --color-amber-700: oklch(55.5% 0.163 48.998);
+  --color-amber-300: oklch(87.9% 0.169 91.605);
+  --color-amber-200: oklch(92.4% 0.12 95.746);
+  --color-amber-100: oklch(96.2% 0.059 95.617);
+  --color-red-950: oklch(25.8% 0.092 26.042);
+  --color-red-900: oklch(39.6% 0.141 25.723);
+  --color-red-800: oklch(44.4% 0.177 26.899);
+  --color-red-700: oklch(50.5% 0.213 27.518);
+  --color-red-300: oklch(80.8% 0.114 19.571);
+  --color-red-200: oklch(88.5% 0.062 18.334);
+  --color-red-100: oklch(93.6% 0.032 17.717);
+  --color-sky-950: oklch(29.3% 0.066 243.157);
+  --color-sky-900: oklch(39.1% 0.09 240.876);
+  --color-sky-800: oklch(44.3% 0.11 240.79);
+  --color-sky-700: oklch(50% 0.134 242.749);
+  --color-sky-300: oklch(82.8% 0.111 230.318);
+  --color-sky-200: oklch(90.1% 0.058 230.902);
+  --color-sky-100: oklch(95.1% 0.026 236.824);
+  --color-brand-50: oklch(98.4% 0.014 180.72);
+  --color-brand-100: oklch(95.3% 0.051 180.801);
+  --color-brand-500: oklch(70.4% 0.14 182.503);
+  --color-brand-600: oklch(60% 0.118 184.704);
+  --color-brand-700: oklch(51.1% 0.096 186.391);
+  --color-brand-900: oklch(38.6% 0.063 188.416);
+  --color-brand-solid: oklch(51.1% 0.096 186.391);
+  --color-brand-solid-hover: oklch(43.7% 0.078 188.216);
+  --color-accent-50: #fff8e6;
+  --color-accent-500: #f5a524;
+  --color-accent-600: #a95c00;
+}
+
+/* ---------- histórias de upgrade (estilo Status do WhatsApp) ---------- */
+@keyframes story-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes story-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes story-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes story-typing {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+@keyframes story-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(245 165 36 / 0.55); }
+  50% { box-shadow: 0 0 0 8px rgb(245 165 36 / 0); }
+}
+@keyframes story-drop {
+  from { opacity: 0; transform: translateY(-28px); }
+  to { opacity: 1; transform: none; }
+}
+.story-step { opacity: 0; animation: story-in 0.45s ease-out forwards; animation-delay: var(--d, 0s); }
+.story-pop { opacity: 0; animation: story-pop 0.5s ease-out forwards; animation-delay: var(--d, 0s); }
+.story-drop { opacity: 0; animation: story-drop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; animation-delay: var(--d, 0s); }
+.story-glow { animation: story-glow 1.8s ease-in-out infinite; }
+.story-typing span { display: inline-block; animation: story-typing 1s infinite; }
+.story-typing span:nth-child(2) { animation-delay: 0.15s; }
+.story-typing span:nth-child(3) { animation-delay: 0.3s; }
+.story-bar { transform-origin: left; animation: story-progress var(--dur, 7s) linear forwards; }
+/* segurar o dedo pausa tudo, como no WhatsApp */
+.story-paused, .story-paused * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .story-step, .story-pop, .story-drop { animation-duration: 0.01s; animation-delay: 0s; }
+  .story-glow, .story-typing span { animation: none; }
+}

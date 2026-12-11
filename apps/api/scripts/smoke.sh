@@ -9,7 +9,7 @@ curl -sf "$BASE/health" | jq -e '.ok == true' >/dev/null || fail health
 echo "ok health"
 
 TOK=$(curl -sS -X POST "$BASE/auth/login" -H 'content-type: application/json' \
-  -d '{"email":"admin@marcai.local","password":"admin12345"}' | jq -r .accessToken)
+  -d '{"email":"admin@vagalu.local","password":"admin12345"}' | jq -r .accessToken)
 [ -n "$TOK" ] && [ "$TOK" != null ] || fail login
 echo "ok login"
 
@@ -92,6 +92,25 @@ code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/services" -H "authorization
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/verify-email" -H 'content-type: application/json' -d "{\"token\":\"$TOKV\"}")
 [ "$code" = 400 ] || fail "link de confirmação usado duas vezes ($code)"
 echo "ok cadastro só Gmail + confirmação de e-mail"
+
+# planos: o Essencial (entrada) bloqueia fotos no robô no servidor, o Profissional libera
+j3() { curl -sS -H "authorization: Bearer $T3" -H 'content-type: application/json' "$@"; }
+j3 -X POST "$BASE/billing/checkout" -d '{"plan":"starter","cycle":"monthly"}' | jq -e '.changed == true and .plan == "starter"' >/dev/null || fail "mudar para o Essencial"
+j3 "$BASE/billing/usage" | jq -e '.plan == "starter" and .limits.images == false and .limits.reminders == false and .limits.priceCents == 4990' >/dev/null || fail "limites do Essencial"
+UP3=$(curl -sS -X POST "$BASE/media" -H "authorization: Bearer $T3" -F "file=@$IMG"); MREF3=$(jq -r .ref <<<"$UP3")
+WITHIMG=$(jq -nc --arg img "$MREF3" '{kind:"menu-tree",name:"Com foto",greeting:"",menu:{type:"menu",id:"m",text:"Escolha:",options:[{id:"a",label:"Corte",image:$img,step:{type:"end",id:"e",text:"ok"}}]}}')
+FID=$(j3 "$BASE/flows" | jq -r '.[0].id')
+R=$(j3 -X PUT "$BASE/flows/$FID" -d "$(jq -nc --arg s "$WITHIMG" '{name:"Com foto",source:$s}')")
+jq -e '.error == "plan_limit" and .details.feature == "images" and .details.upgradeTo == "pro"' <<<"$R" >/dev/null || fail "Essencial aceitou foto no robô: $R"
+NOIMG=$(jq -nc '{kind:"menu-tree",name:"Texto",greeting:"",menu:{type:"menu",id:"m",text:"Escolha:",options:[{id:"a",label:"Corte",step:{type:"end",id:"e",text:"ok"}}]}}')
+code=$(j3 -o /dev/null -w '%{http_code}' -X PUT "$BASE/flows/$FID" -d "$(jq -nc --arg s "$NOIMG" '{name:"Texto",source:$s}')")
+[ "$code" = 200 ] || fail "Essencial não salvou robô só com texto ($code)"
+code=$(j3 -o /dev/null -w '%{http_code}' -X POST "$BASE/flows" -d "$(jq -nc --arg s "$NOIMG" '{name:"Outro",source:$s}')")
+[ "$code" = 402 ] || fail "Essencial passou do limite de 1 robô ($code)"
+j3 -X POST "$BASE/billing/checkout" -d '{"plan":"pro","cycle":"yearly"}' | jq -e '.changed == true' >/dev/null || fail "mudar para o Profissional"
+code=$(j3 -o /dev/null -w '%{http_code}' -X PUT "$BASE/flows/$FID" -d "$(jq -nc --arg s "$WITHIMG" '{name:"Com foto",source:$s}')")
+[ "$code" = 200 ] || fail "Profissional não salvou foto no robô ($code)"
+echo "ok planos: Essencial bloqueia fotos, Profissional libera"
 
 curl -sS -X POST "$BASE/auth/forgot-password" -H 'content-type: application/json' -d "{\"email\":\"$GM\"}" | jq -e .ok >/dev/null || fail "esqueci senha"
 curl -sS -X POST "$BASE/auth/forgot-password" -H 'content-type: application/json' -d '{"email":"naoexiste123@gmail.com"}' | jq -e .ok >/dev/null || fail "esqueci senha revela conta"

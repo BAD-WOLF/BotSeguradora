@@ -1,7 +1,7 @@
 import { Worker } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
 import { DateTime } from 'luxon';
-import { render } from '@marcai/flow-engine';
+import { render } from '@vagalu/flow-engine';
 import { db, schema } from '../db/client.js';
 import { hmacSign } from '../lib/crypto.js';
 import { logger } from '../lib/logger.js';
@@ -11,7 +11,7 @@ import { sendWaCommand, type CalendarJob, type ReminderJob, type WebhookJob } fr
 import { assertPublicUrl } from '../lib/ssrf.js';
 import { calendarFor } from '../modules/google/google.js';
 import { dateLabel } from '../modules/scheduling/slots.js';
-import { canSendMessages, incrementMessageUsage } from '../modules/billing/plans.js';
+import { canSendMessages, hasFeature, incrementMessageUsage } from '../modules/billing/plans.js';
 import { createServer } from 'node:http';
 import { sendMail, verifySmtp, type Mail } from '../lib/mailer.js';
 
@@ -32,6 +32,7 @@ async function processReminder(job: ReminderJob) {
   if (!row || !row.c || row.c.optOut) return 'skip';
   if (!['pending', 'confirmed'].includes(row.a.status)) return 'skip';
   if (!(await canSendMessages(row.t.id))) return 'limit';
+  if (!(await hasFeature(row.t.id, 'reminders'))) return 'plan';
 
   // número que agendou; senão, o primeiro conectado da empresa
   let instanceId = row.a.instanceId;
@@ -95,13 +96,13 @@ async function processCalendar(job: CalendarJob) {
       row.a.partySize ? `Pessoas: ${row.a.partySize}` : null,
       row.a.notes ? `Obs.: ${row.a.notes}` : null,
       `Status: ${row.a.status}`,
-      `Criado via Marcaí (${row.a.source})`,
+      `Criado via Vagalu (${row.a.source})`,
     ]
       .filter(Boolean)
       .join('\n'),
     start: { dateTime: row.a.startsAt.toISOString(), timeZone: row.t.timezone },
     end: { dateTime: row.a.endsAt.toISOString(), timeZone: row.t.timezone },
-    extendedProperties: { private: { marcaiId: row.a.id } },
+    extendedProperties: { private: { vagaluId: row.a.id } },
   };
   if (row.a.googleEventId) {
     await cal.api.events.update({ calendarId, eventId: row.a.googleEventId, requestBody });
@@ -122,11 +123,11 @@ async function processWebhook(job: WebhookJob) {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-marcai-event': job.event,
-      'x-marcai-delivery': job.deliveryId,
-      'x-marcai-timestamp': ts,
+      'x-vagalu-event': job.event,
+      'x-vagalu-delivery': job.deliveryId,
+      'x-vagalu-timestamp': ts,
       // verificação: hmac_sha256(secret, `${timestamp}.${body}`)
-      'x-marcai-signature': hmacSign(h.secret, `${ts}.${body}`),
+      'x-vagalu-signature': hmacSign(h.secret, `${ts}.${body}`),
     },
     body,
     signal: AbortSignal.timeout(10_000),

@@ -1,4 +1,4 @@
-import { parseFlow, step, toYaml, type Session } from '@marcai/flow-engine';
+import { parseFlow, step, toYaml, type Session } from '@vagalu/flow-engine';
 import { and, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -7,7 +7,7 @@ import { authenticate, requireRole } from '../../http/auth.js';
 import { docs, IdParams, parse } from '../../http/zod.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { createFlowHost } from '../../gateway/flow-host.js';
-import { assertWithinLimit } from '../billing/plans.js';
+import { assertFlowAllowed, assertWithinLimit } from '../billing/plans.js';
 import { detectKind, listTemplates } from './templates.js';
 import { assertMediaOwned } from '../media/service.js';
 
@@ -56,6 +56,7 @@ export default async function flowRoutes(app: FastifyInstance) {
     const b = parse(Body, req.body);
     await assertWithinLimit(req.auth.tenantId, 'flows');
     const r = compile(b.source, b.format);
+    await assertFlowAllowed(req.auth.tenantId, r.flow);
     await assertMediaOwned(req.auth.tenantId, r.flow);
     const [f] = await db
       .insert(schema.flows)
@@ -69,6 +70,7 @@ export default async function flowRoutes(app: FastifyInstance) {
     const { id } = parse(IdParams, req.params);
     const b = parse(Body, req.body);
     const r = compile(b.source, b.format);
+    await assertFlowAllowed(req.auth.tenantId, r.flow);
     await assertMediaOwned(req.auth.tenantId, r.flow);
     const [cur] = await db.select().from(schema.flows).where(and(eq(schema.flows.id, id), eq(schema.flows.tenantId, req.auth.tenantId)));
     if (!cur) throw notFound('Fluxo');

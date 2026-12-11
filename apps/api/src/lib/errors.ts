@@ -12,4 +12,4 @@ export const notFound = (what = 'Recurso') => new AppError(404, `${what} não en
 export const forbidden = (msg = 'Sem permissão') => new AppError(403, msg, 'forbidden');
 export const badRequest = (msg: string, details?: unknown) => new AppError(400, msg, 'bad_request', details);
 export const conflict = (msg: string) => new AppError(409, msg, 'conflict');
-export const planLimit = (msg: string) => new AppError(402, msg, 'plan_limit');
+export const planLimit = (msg: string, details?: unknown) => new AppError(402, msg, 'plan_limit', details);

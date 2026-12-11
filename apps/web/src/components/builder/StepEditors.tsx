@@ -7,6 +7,8 @@ import { Icon, type IconName } from '../icons';
 import { Button, cx, Field, Input, Select, Textarea } from '../ui';
 import { FriendlyText } from './FriendlyText';
 import { ImagePicker } from '../ImagePicker';
+import { usePlan } from '../../lib/plans';
+import { LockedFeature } from '../upsell/Upsell';
 
 type Props<T extends Step['type']> = { step: Extract<Step, { type: T }>; onChange: (s: Step) => void; segment?: string; resourceLabel: string };
 
@@ -26,12 +28,17 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
 }
 
 export function MessageEditor({ step, onChange }: Props<'message'>) {
+  const { has } = usePlan();
   return (
     <div className="space-y-4">
       <Field label="O que o robô vai responder">
         <FriendlyText rows={4} value={step.text} onChange={(text) => onChange({ ...step, text })} placeholder="Ex.: Ficamos na Rua das Flores, 123. Abrimos de segunda a sábado, das 9h às 19h." />
       </Field>
-      <ImagePicker label="Foto (opcional)" hint="Vai como foto, com o texto acima na legenda. Ex.: cardápio, tabela de preços, mapa." value={step.image} onChange={(image) => onChange({ ...step, image })} />
+      {has('images') || step.image ? (
+        <ImagePicker label="Foto (opcional)" hint="Vai como foto, com o texto acima na legenda. Ex.: cardápio, tabela de preços, mapa." value={step.image} onChange={(image) => onChange({ ...step, image })} />
+      ) : (
+        <LockedFeature feature="images" compact />
+      )}
       <div>
         <div className="mb-1.5 text-sm font-medium text-zinc-700">E depois?</div>
         <div className="grid gap-2 sm:grid-cols-3">

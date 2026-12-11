@@ -4,10 +4,14 @@ import { api } from '../../lib/api';
 import { WaText } from '../WaText';
 import { optionNumber, previewText, type BuilderFlow, type MenuStep } from '../../lib/builder';
 import { imageUrl } from '../../lib/media';
+import { usePlan } from '../../lib/plans';
 import { Bot, SendHorizontal } from 'lucide-react';
 import { cx } from '../ui';
 
-function Bubble({ out, children, image }: { out?: boolean; children?: ReactNode; image?: string }) {
+function Bubble({ out, children, image: img }: { out?: boolean; children?: ReactNode; image?: string }) {
+  // plano sem fotos: a prévia mostra o que o cliente realmente recebe (só o texto)
+  const image = usePlan().has('images') ? img : undefined;
+  if (!image && !children) return null;
   return (
     <div className={cx('flex', out ? 'justify-end' : 'justify-start')}>
       <div className={cx('max-w-[85%] overflow-hidden whitespace-pre-wrap rounded-lg text-[13px] leading-snug text-zinc-900 shadow-sm', out ? 'bg-chat-out' : 'bg-chat-in', image ? 'p-1' : 'px-3 py-1.5')}>

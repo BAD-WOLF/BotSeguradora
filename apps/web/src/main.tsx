@@ -3,24 +3,26 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { UpsellProvider } from './components/upsell/Upsell';
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider } from './lib/theme';
 import './index.css';
-import AdminPage from './pages/Admin';
-import AgendaPage from './pages/Agenda';
-import CatalogPage from './pages/Catalog';
-import ConnectionsPage from './pages/Connections';
 import DashboardPage from './pages/Dashboard';
-import InboxPage from './pages/Inbox';
 import { LoginPage, RegisterPage } from './pages/Auth';
-import SettingsPage from './pages/Settings';
-import SubmissionsPage from './pages/Submissions';
 import LandingPage from './pages/Landing';
 import GuidePage from './pages/Guide';
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, VerifyEmailPending } from './pages/EmailFlows';
 
 // editor de código é pesado: carrega sob demanda
 const FlowsPage = lazy(() => import('./pages/Flows'));
+const PlansPage = lazy(() => import('./pages/Plans'));
+const SubmissionsPage = lazy(() => import('./pages/Submissions'));
+const SettingsPage = lazy(() => import('./pages/Settings'));
+const InboxPage = lazy(() => import('./pages/Inbox'));
+const ConnectionsPage = lazy(() => import('./pages/Connections'));
+const CatalogPage = lazy(() => import('./pages/Catalog'));
+const AgendaPage = lazy(() => import('./pages/Agenda'));
+const AdminPage = lazy(() => import('./pages/Admin'));
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1, staleTime: 10_000 } } });
 
@@ -41,7 +43,11 @@ function Shell() {
   // e-mail ainda não confirmado: nada do painel funciona até confirmar
   if (!user.emailVerifiedAt) return <VerifyEmailPending />;
   if (!user.guideSeenAt && pathname !== '/como-usar') return <Navigate to="/como-usar" replace />;
-  return <Layout />;
+  return (
+    <UpsellProvider>
+      <Layout />
+    </UpsellProvider>
+  );
 }
 
 function Home() {
@@ -77,6 +83,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="catalog" element={<CatalogPage />} />
               <Route path="submissions" element={<SubmissionsPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="planos" element={<PlansPage />} />
               <Route path="admin" element={<AdminPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

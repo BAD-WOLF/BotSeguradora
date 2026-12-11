@@ -52,7 +52,7 @@ export interface BuilderFlow {
   greeting: string;
   menu: { type: 'menu'; id: string; text: string; image?: string; options: BuilderOption[] };
   closingText?: string;
-  /** números do menu: "plain" (negrito, padrão) ou "emoji" (1️⃣) */
+  /** números do menu: "plain" (negrito, padrão) ou "emoji" (números em quadradinhos coloridos) */
   numberStyle?: 'plain' | 'emoji';
 }
 

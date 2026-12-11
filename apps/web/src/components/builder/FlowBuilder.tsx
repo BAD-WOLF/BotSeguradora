@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { usePlan } from '../../lib/plans';
+import { LockedFeature, PlanBadge, useUpsell } from '../upsell/Upsell';
 import { actionCards, findProblems, menuAt, pathLabels, stepInfo, type BuilderFlow, type MenuOption, type MenuStep, type Step } from '../../lib/builder';
 import { Icon } from '../icons';
 import { Button, Card, cx, Field, Input, Modal } from '../ui';
@@ -30,7 +32,12 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
   const menu = menuAt(flow, path);
   const crumbs = pathLabels(flow, path);
   const cards = useMemo(() => actionCards(segment, resourceLabel), [segment, resourceLabel]);
-  const problems = useMemo(() => findProblems(flow), [flow]);
+  const { has } = usePlan();
+  const { items: upsell, open: openUpsell } = useUpsell();
+  const canImages = has('images');
+  const canForms = has('forms');
+  const upTo = upsell.find((it) => it.id === 'images' || it.id === 'forms')?.plan.name;
+  const problems = useMemo(() => findProblems(flow, { images: canImages, forms: canForms, plan: upTo }), [flow, canImages, canForms, upTo]);
 
   // se o caminho deixou de existir (opção apagada), volta para um nível válido
   useEffect(() => {
@@ -121,17 +128,23 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
             </div>
           )}
           <div className="mt-4">
-            <ImagePicker
-              label="Imagem de capa do menu (opcional)"
-              hint="O menu chega como legenda da foto. Ex.: seu logo, a fachada, o cardápio."
-              value={menu.image}
-              onChange={(image) => edit((_, m) => void (m.image = image))}
-            />
+            {canImages || menu.image ? (
+              <ImagePicker
+                label="Imagem de capa do menu (opcional)"
+                hint="O menu chega como legenda da foto. Ex.: seu logo, a fachada, o cardápio."
+                value={menu.image}
+                onChange={(image) => edit((_, m) => void (m.image = image))}
+              />
+            ) : (
+              <LockedFeature feature="images" />
+            )}
           </div>
-          <p className="mt-4 flex items-start gap-2 rounded-lg bg-zinc-100 p-2.5 text-xs text-zinc-600">
-            <Icon name="camera" className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>Toque no quadradinho ao lado de uma opção para colocar uma foto nela (ex.: foto de cada pizza, de cada corte). As fotos chegam antes do menu, cada uma com o número da opção na legenda.</span>
-          </p>
+          {canImages && (
+            <p className="mt-4 flex items-start gap-2 rounded-lg bg-zinc-100 p-2.5 text-xs text-zinc-600">
+              <Icon name="camera" className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>Toque no quadradinho ao lado de uma opção para colocar uma foto nela (ex.: foto de cada pizza, de cada corte). As fotos chegam antes do menu, cada uma com o número da opção na legenda.</span>
+            </p>
+          )}
 
           <div className="mt-5 space-y-2">
             {menu.options.length === 0 && (
@@ -144,7 +157,14 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
                 <div key={o.id} className={cx('rounded-xl border transition', isOpen ? 'border-brand-500 shadow-sm' : 'border-zinc-200')}>
                   <div className="flex flex-wrap items-center gap-2 p-2 sm:flex-nowrap">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700" title={`O cliente digita ${i + 1}`}>{i + 1}</span>
-                    <ImagePicker variant="thumb" value={o.image} onChange={(image) => setOption(o.id, { image })} />
+                    {canImages || o.image ? (
+                      <ImagePicker variant="thumb" value={o.image} onChange={(image) => setOption(o.id, { image })} />
+                    ) : (
+                      <button type="button" onClick={() => openUpsell('images')} className="relative grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-dashed border-accent-500/60 text-accent-600 hover:bg-accent-50" title={`Fotos nas opções: plano ${upTo ?? 'Profissional'}`} aria-label="Foto na opção (outro plano)">
+                        <Icon name="camera" className="h-4 w-4" />
+                        <Icon name="lock" className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-surface" />
+                      </button>
+                    )}
                     <Input value={o.label} onChange={(e) => setOption(o.id, { label: e.target.value })} placeholder="Nome da opção" className="min-w-40 flex-1 font-medium" maxLength={60} />
                     <button onClick={() => (o.step.type === 'menu' ? setPath([...path, o.id]) : setOpen(isOpen ? null : o.id))} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 py-2 text-xs text-zinc-700 hover:bg-zinc-200" title="O que acontece quando o cliente escolhe">
                       <Icon name={info.icon} className="h-3.5 w-3.5" />
@@ -220,12 +240,23 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
       <Modal open={!!picking} onClose={() => setPicking(null)} title="O que acontece quando o cliente escolher esta opção?" wide>
         <div className="grid gap-3 sm:grid-cols-2">
           {cards.map((c) => (
-            <button key={c.type} onClick={() => pick(c.type)} className="flex gap-3 rounded-xl border border-zinc-200 p-4 text-left transition hover:border-brand-500 hover:bg-brand-50">
+            <button
+              key={c.type}
+              onClick={() => {
+                if (c.type === 'form' && !canForms) {
+                  setPicking(null);
+                  openUpsell('forms');
+                  return;
+                }
+                pick(c.type);
+              }}
+              className="flex gap-3 rounded-xl border border-zinc-200 p-4 text-left transition hover:border-brand-500 hover:bg-brand-50"
+            >
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700">
                 <Icon name={c.icon} className="h-5 w-5" />
               </span>
               <span>
-                <span className="block font-medium text-zinc-800">{c.title}</span>
+                <span className="flex flex-wrap items-center gap-2 font-medium text-zinc-800">{c.title}{c.type === 'form' && !canForms && <PlanBadge plan={upTo} />}</span>
                 <span className="mt-0.5 block text-sm text-zinc-500">{c.description}</span>
               </span>
             </button>

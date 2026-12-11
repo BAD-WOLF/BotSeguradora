@@ -6,7 +6,7 @@ VPS Linux com Docker e Docker Compose (ex.: 2 vCPU / 4 GB para começar). Aponte
 para o IP e libere as portas 80 e 443.
 
 ```bash
-git clone <seu-repo> /opt/marcai && cd /opt/marcai
+git clone <seu-repo> /opt/vagalu && cd /opt/vagalu
 cp .env.example .env
 openssl rand -base64 48   # → JWT_SECRET
 openssl rand -base64 32   # → ENCRYPTION_KEY  (guarde! sem ela as sessões do WhatsApp não abrem)
@@ -35,9 +35,9 @@ confirmação. "Esqueci minha senha" também é por e-mail. Por isso o envio pre
 
 **Com o seu Gmail** (bom para começar, limite do Google de ~500 e-mails/dia):
 1. Em myaccount.google.com → Segurança, ative a **verificação em duas etapas**.
-2. Abra myaccount.google.com/apppasswords, crie uma senha de app chamada "Marcaí" e copie as 16 letras.
+2. Abra myaccount.google.com/apppasswords, crie uma senha de app chamada "Vagalu" e copie as 16 letras.
 3. No `.env`: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=seuemail@gmail.com`, `SMTP_PASS=<as 16 letras>`,
-   `MAIL_FROM=Marcaí <seuemail@gmail.com>`.
+   `MAIL_FROM=Vagalu <seuemail@gmail.com>`.
 4. Teste o envio real (na sua máquina, com o mesmo `.env`): `cd apps/api && npx tsx scripts/test-email.ts seuemail@gmail.com`.
 
 **Ao crescer**, use um provedor de e-mail transacional (Brevo, Amazon SES, Resend, SendGrid) com domínio próprio
@@ -63,7 +63,7 @@ docker compose -f infra/docker-compose.yml --env-file .env --profile monitoring 
 ```
 
 Grafana em `https://SEU_DOMINIO/grafana` (admin / `GRAFANA_PASSWORD`), com o Prometheus já configurado como fonte.
-Alertas sugeridos: `marcai_wa_instances{status="connected"}` caindo, taxa de 5xx, fila `webhooks` crescendo.
+Alertas sugeridos: `vagalu_wa_instances{status="connected"}` caindo, taxa de 5xx, fila `webhooks` crescendo.
 Com `METRICS_TOKEN` definido, configure `authorization` no job `api` do Prometheus.
 
 ## 6. Imagens (fotos dos menus)
@@ -82,7 +82,7 @@ do servidor (S3/Backblaze com `rclone`, por exemplo). Guarde a `ENCRYPTION_KEY` 
 
 ```bash
 make backup-now
-make restore FILE=backups/daily/marcai-20261210.sql.gz
+make restore FILE=backups/daily/vagalu-20261210.sql.gz
 ```
 
 ## 8. CI/CD
@@ -94,4 +94,4 @@ make restore FILE=backups/daily/marcai-20261210.sql.gz
 ## 9. Atualizar o Baileys
 
 O WhatsApp muda o protocolo com frequência; mantenha `baileys` atualizado (o Dependabot abre PR semanal).
-Teste em um número de homologação antes de liberar: `npm i baileys@latest -w @marcai/api`.
+Teste em um número de homologação antes de liberar: `npm i baileys@latest -w @vagalu/api`.

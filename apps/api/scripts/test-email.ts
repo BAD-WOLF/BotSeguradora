@@ -16,6 +16,6 @@ if (emailTransport !== 'smtp') {
   process.exit(1);
 }
 await verifySmtp();
-await sendMail({ to, subject: 'Teste de e-mail do Marcaí', text: 'Se você recebeu este e-mail, o envio está funcionando.', html: '<p>Se você recebeu este e-mail, o envio está <b>funcionando</b>.</p>' });
+await sendMail({ to, subject: 'Teste de e-mail do Vagalu', text: 'Se você recebeu este e-mail, o envio está funcionando.', html: '<p>Se você recebeu este e-mail, o envio está <b>funcionando</b>.</p>' });
 console.log(`enviado para ${to}`);
 process.exit(0);

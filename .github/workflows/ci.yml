@@ -19,11 +19,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run build -w @marcai/flow-engine
+      - run: npm run build -w @vagalu/flow-engine
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build -w @marcai/api
-      - run: npm run build -w @marcai/web
+      - run: npm run build -w @vagalu/api
+      - run: npm run build -w @vagalu/web
 
   integration:
     name: Integração (Postgres + Redis + painel)
@@ -32,27 +32,28 @@ jobs:
     services:
       postgres:
         image: postgres:16-alpine
-        env: { POSTGRES_DB: marcai, POSTGRES_USER: marcai, POSTGRES_PASSWORD: marcai }
+        env: { POSTGRES_DB: vagalu, POSTGRES_USER: vagalu, POSTGRES_PASSWORD: vagalu }
         ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U marcai" --health-interval 5s --health-retries 10
+        options: --health-cmd "pg_isready -U vagalu" --health-interval 5s --health-retries 10
       redis:
         image: redis:7-alpine
         ports: ["6379:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://marcai:marcai@localhost:5432/marcai
+      DATABASE_URL: postgres://vagalu:vagalu@localhost:5432/vagalu
       REDIS_URL: redis://localhost:6379
       LOG_LEVEL: warn
       AUTH_RATE_LIMIT: 500
       UPLOADS_DIR: /tmp/uploads
       # testes automáticos não mandam e-mail de verdade: o link fica na caixa de saída de testes
       EMAIL_TRANSPORT: outbox
+      BILLING_SELF_SERVE: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run build -w @marcai/flow-engine && npm run build -w @marcai/api && npm run build -w @marcai/web
+      - run: npm run build -w @vagalu/flow-engine && npm run build -w @vagalu/api && npm run build -w @vagalu/web
       - name: Migrações do zero + seed
         run: npm run seed
       - name: Mensagem recebida de ponta a ponta (WhatsApp simulado)
