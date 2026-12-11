@@ -25,6 +25,9 @@ COPY --from=build --chown=node:node /app/apps/api/package.json ./apps/api/packag
 COPY --from=build --chown=node:node /app/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=node:node /app/apps/api/drizzle ./apps/api/drizzle
 COPY --chown=node:node examples/flows ./examples/flows
+# imagens enviadas (quando STORAGE_DRIVER=local); em produção é um volume compartilhado api/gateway
+RUN mkdir -p /app/uploads && chown node:node /app/uploads
+ENV UPLOADS_DIR=/app/uploads
 USER node
 WORKDIR /app/apps/api
 EXPOSE 3000 9101 9102

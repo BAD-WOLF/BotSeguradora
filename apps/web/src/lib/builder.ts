@@ -5,10 +5,10 @@
 export type QuestionKind = 'text' | 'name' | 'phone' | 'email' | 'cpf' | 'cnpj' | 'date' | 'time' | 'number' | 'yesno';
 export interface Question { id: string; label: string; kind: QuestionKind }
 
-export interface MenuStep { type: 'menu'; id: string; text: string; options: MenuOption[] }
+export interface MenuStep { type: 'menu'; id: string; text: string; image?: string; options: MenuOption[] }
 export type Step =
   | MenuStep
-  | { type: 'message'; id: string; text: string; then: 'back' | 'main' | 'end' }
+  | { type: 'message'; id: string; text: string; image?: string; then: 'back' | 'main' | 'end' }
   | { type: 'schedule'; id: string; serviceId?: string | null; askResource: boolean; askPartySize?: boolean; askNotes?: boolean; doneText?: string }
   | { type: 'appointments'; id: string }
   | { type: 'form'; id: string; intro?: string; questions: Question[]; doneText: string; notifyTeam?: boolean; sendTo?: string | null }
@@ -16,7 +16,7 @@ export type Step =
   | { type: 'end'; id: string; text: string };
 export type StepType = Step['type'];
 
-export interface MenuOption { id: string; label: string; emoji?: string; step: Step }
+export interface MenuOption { id: string; label: string; emoji?: string; image?: string; step: Step }
 
 export interface BuilderFlow {
   kind: 'menu-tree';

@@ -18,6 +18,7 @@ Vendável em duas frentes:
 | Área | Recursos |
 |---|---|
 | WhatsApp | Vários números por empresa, QR Code em tempo real ou **código de pareamento**, reconexão automática, sessão criptografada no Postgres, simulação de "digitando…", ignora grupos/status/canais |
+| Imagens | Foto em cada opção do menu, capa do menu, foto nas mensagens, fotos de serviços e profissionais; o atendente também envia fotos. Upload com ajuste automático para o WhatsApp, armazenamento local ou S3/R2 |
 | Construtor visual | Menus dentro de menus, cartões "o que acontece" (agendar, submenu, mensagem, perguntas, atendente...), vocabulário adaptado ao ramo (barbeiro, mesa, consulta), prévia e teste sem salvar, avisos em linguagem simples |
 | Fluxos (API) | Formatos `menu-tree`, YAML/JSON de nós e legado; nós `message, menu, question, list, action, condition, handoff, end, goto`; validações (CPF, CNPJ, e-mail, data…); palavras-chave globais (menu, voltar, sair, atendente, parar); importa o formato em árvore do BotSeguradora; **simulador** no painel |
 | Agenda | Serviços, profissionais/mesas/salas, expediente por dia, folgas/feriados, "qualquer profissional", buffer, antecedência mínima, **trava contra horário duplicado no banco**, lembretes com confirmação (1/2) |

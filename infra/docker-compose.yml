@@ -16,6 +16,8 @@ x-app: &app
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
+  # fotos dos menus/serviços (STORAGE_DRIVER=local). Com S3/R2 este volume não é usado.
+  volumes: [uploads:/app/uploads]
   logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
 
 services:
@@ -81,6 +83,7 @@ services:
       GATEWAY_SHARD_INDEX: 0
       GATEWAY_SHARD_COUNT: 1
       MIGRATE_ON_START: "false"
+      UPLOADS_DIR: /app/uploads
     stop_grace_period: 20s
 
   # Filas: lembretes, Google Agenda, webhooks
@@ -138,4 +141,4 @@ services:
       - traefik.http.routers.grafana.tls.certresolver=le
       - traefik.http.services.grafana.loadbalancer.server.port=3000
 
-volumes: { pgdata: {}, redisdata: {}, letsencrypt: {}, promdata: {}, grafanadata: {} }
+volumes: { pgdata: {}, redisdata: {}, letsencrypt: {}, promdata: {}, grafanadata: {}, uploads: {} }

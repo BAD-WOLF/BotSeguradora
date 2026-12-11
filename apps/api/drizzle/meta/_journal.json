@@ -15,6 +15,13 @@
       "when": 1796952056517,
       "tag": "0001_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796999653045,
+      "tag": "0002_media",
+      "breakpoints": true
     }
   ]
 }

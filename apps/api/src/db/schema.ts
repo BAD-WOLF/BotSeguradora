@@ -196,6 +196,24 @@ export const conversations = pgTable(
   (t) => [uniqueIndex('conv_instance_contact_uq').on(t.instanceId, t.contactId), index('conv_tenant_idx').on(t.tenantId, t.status)],
 );
 
+/** Imagens enviadas pelo painel/API (fotos de opções, capas de menu, serviços, profissionais). */
+export const media = pgTable(
+  'media',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    /** chave no armazenamento (disco local ou S3) */
+    storageKey: text('storage_key').notNull(),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    originalName: text('original_name'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('media_tenant_idx').on(t.tenantId, t.createdAt)],
+);
+
 export const messages = pgTable(
   'messages',
   {
@@ -207,6 +225,8 @@ export const messages = pgTable(
     direction: directionEnum('direction').notNull(),
     body: text('body').notNull(),
     waMessageId: text('wa_message_id'),
+    /** imagem enviada junto (referência "media:<id>" ou URL) */
+    image: text('image'),
     fromBot: boolean('from_bot').notNull().default(false),
     userId: uuid('user_id'),
     createdAt: createdAt(),
@@ -236,6 +256,8 @@ export const services = pgTable(
     key: text('key'),
     name: text('name').notNull(),
     description: text('description'),
+    /** foto mostrada na lista de serviços do robô */
+    image: text('image'),
     durationMin: integer('duration_min').notNull().default(30),
     bufferMin: integer('buffer_min').notNull().default(0),
     priceCents: integer('price_cents'),
@@ -253,6 +275,8 @@ export const resources = pgTable('resources', {
   name: text('name').notNull(),
   kind: text('kind').notNull().default('professional'),
   capacity: integer('capacity'),
+  /** foto do profissional / da mesa */
+  image: text('image'),
   googleCalendarId: text('google_calendar_id'),
   active: boolean('active').notNull().default(true),
   sort: integer('sort').notNull().default(0),

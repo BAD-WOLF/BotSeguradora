@@ -8,6 +8,7 @@ import { audit } from '../../lib/audit.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { sendWaCommand } from '../../lib/queues.js';
 import { emitToTenant } from '../../realtime/events.js';
+import { assertMediaOwned } from '../media/service.js';
 
 export default async function contactRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate);
@@ -102,7 +103,9 @@ export default async function contactRoutes(app: FastifyInstance) {
     return setHandoff(req.auth.tenantId, id, false);
   });
 
-  const Reply = z.object({ text: z.string().min(1).max(4096) });
+  const Reply = z
+    .object({ text: z.string().max(4096).default(''), image: z.string().regex(/^media:[0-9a-fA-F-]{36}$/).optional() })
+    .refine((b) => b.text.trim() || b.image, 'Escreva uma mensagem ou escolha uma foto');
   app.post('/conversations/:id/reply', docs({ tags: ['atendimento'], summary: 'Responder como atendente', params: IdParams, body: Reply }), async (req) => {
     const { id } = parse(IdParams, req.params);
     const b = parse(Reply, req.body);
@@ -115,7 +118,8 @@ export default async function contactRoutes(app: FastifyInstance) {
     if (!row) throw notFound('Conversa');
     if (row.inst.status !== 'connected') throw badRequest('WhatsApp desta conversa está desconectado');
     if (row.c.status !== 'human') await setHandoff(req.auth.tenantId, id, true, req.auth.userId);
-    await sendWaCommand({ type: 'send', instanceId: row.inst.id, to: row.contact.jid, text: b.text, userId: req.auth.userId });
+    await assertMediaOwned(req.auth.tenantId, b.image);
+    await sendWaCommand({ type: 'send', instanceId: row.inst.id, to: row.contact.jid, text: b.text, image: b.image, userId: req.auth.userId });
     return { queued: true };
   });
 

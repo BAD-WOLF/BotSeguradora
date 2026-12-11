@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../../lib/api';
 import { keycap, previewText, type BuilderFlow, type MenuStep } from '../../lib/builder';
+import { imageUrl } from '../../lib/media';
 import { cx } from '../ui';
 
 /** *negrito* do WhatsApp -> <b> */
@@ -14,10 +15,13 @@ function WaText({ text }: { text: string }) {
   );
 }
 
-function Bubble({ out, children }: { out?: boolean; children: ReactNode }) {
+function Bubble({ out, children, image }: { out?: boolean; children?: ReactNode; image?: string }) {
   return (
     <div className={cx('flex', out ? 'justify-end' : 'justify-start')}>
-      <div className={cx('max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-1.5 text-[13px] leading-snug text-zinc-900 shadow-sm', out ? 'bg-chat-out' : 'bg-chat-in')}>{children}</div>
+      <div className={cx('max-w-[85%] overflow-hidden whitespace-pre-wrap rounded-lg text-[13px] leading-snug text-zinc-900 shadow-sm', out ? 'bg-chat-out' : 'bg-chat-in', image ? 'p-1' : 'px-3 py-1.5')}>
+        {image && <img src={imageUrl(image)} alt="" className="max-h-56 w-56 rounded-md object-cover" />}
+        {children && <div className={image ? 'px-2 pb-1 pt-1.5' : ''}>{children}</div>}
+      </div>
     </div>
   );
 }
@@ -50,7 +54,14 @@ export function MenuPreview({ flow, menu, depth, business }: { flow: BuilderFlow
           <WaText text={previewText(flow.greeting)} />
         </Bubble>
       )}
-      <Bubble>
+      {menu.options.map((o, i) =>
+        o.image ? (
+          <Bubble key={o.id} image={o.image}>
+            {`${keycap(i + 1)} ${o.label || '(sem nome)'}${o.emoji ? ` ${o.emoji}` : ''}`}
+          </Bubble>
+        ) : null,
+      )}
+      <Bubble image={menu.image}>
         <WaText text={previewText(menu.text || '…')} />
         {'\n\n'}
         {lines.join('\n') || 'Adicione opções ao lado 👈'}
@@ -63,19 +74,19 @@ export function MenuPreview({ flow, menu, depth, business }: { flow: BuilderFlow
 /** Teste de verdade: conversa com o robô atual (mesmo sem salvar). Agendamentos não são criados. */
 export function TestChat({ flow, business, version, blocker }: { flow: BuilderFlow; business: string; version: number; blocker?: string | null }) {
   const [session, setSession] = useState<unknown>(null);
-  const [log, setLog] = useState<{ out: boolean; text: string }[]>([]);
+  const [log, setLog] = useState<{ out: boolean; text: string; image?: string }[]>([]);
   const [text, setText] = useState('');
   const bottom = useRef<HTMLDivElement>(null);
   const changedRef = useRef(version);
 
   const send = useMutation({
-    mutationFn: (t: string) => api<{ session: unknown; messages: { text: string }[]; effects: { type: string }[] }>('/flows/simulate', { body: { source: JSON.stringify(flow), text: t, session } }),
+    mutationFn: (t: string) => api<{ session: unknown; messages: { type: 'text' | 'image'; text?: string; image?: string; caption?: string }[]; effects: { type: string }[] }>('/flows/simulate', { body: { source: JSON.stringify(flow), text: t, session } }),
     onSuccess: (r) => {
       setSession(r.session);
       const extra = r.effects.flatMap((e) =>
         e.type === 'handoff' ? ['ℹ️ Aqui a conversa iria para a tela "Conversas".'] : e.type === 'submission' ? ['ℹ️ As respostas iriam para "Respostas recebidas".'] : [],
       );
-      setLog((l) => [...l, ...r.messages.map((m) => ({ out: false, text: m.text })), ...extra.map((t) => ({ out: false, text: t }))]);
+      setLog((l) => [...l, ...r.messages.map((m) => (m.type === 'image' ? { out: false, text: m.caption ?? '', image: m.image } : { out: false, text: m.text ?? '' })), ...extra.map((t) => ({ out: false, text: t }))]);
     },
     onError: (e: Error) => setLog((l) => [...l, { out: false, text: `⚠️ ${e.message}. Corrija os avisos e tente de novo.` }]),
   });
@@ -133,8 +144,8 @@ export function TestChat({ flow, business, version, blocker }: { flow: BuilderFl
           </div>
         )}
         {log.map((m, i) => (
-          <Bubble key={i} out={m.out}>
-            <WaText text={m.text} />
+          <Bubble key={i} out={m.out} image={m.image}>
+            {m.text ? <WaText text={m.text} /> : null}
           </Bubble>
         ))}
         {send.isPending && <Bubble>digitando…</Bubble>}

@@ -6,3 +6,7 @@ coverage
 backups/
 test-results
 playwright-report
+
+# imagens enviadas em desenvolvimento
+uploads/
+apps/api/uploads/

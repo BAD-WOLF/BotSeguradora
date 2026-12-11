@@ -5,6 +5,8 @@ import { validate } from './validators.js';
 export interface ListItem {
   id: string;
   label: string;
+  /** foto do item (ex.: foto do serviço ou do profissional) */
+  image?: string;
   meta?: Record<string, unknown>;
 }
 
@@ -28,7 +30,12 @@ export interface ContactInfo {
   phone?: string;
 }
 
-export type OutMessage = { type: 'text'; text: string };
+export type OutMessage =
+  | { type: 'text'; text: string }
+  /** image: "media:<id>" ou URL https; caption opcional (WhatsApp aceita até ~1024 caracteres) */
+  | { type: 'image'; image: string; caption?: string };
+
+const CAPTION_MAX = 1000;
 
 export type Effect =
   | { type: 'handoff'; queue?: string }
@@ -138,13 +145,34 @@ class Runner {
     return `*${i}* -`;
   }
 
-  renderOptions(text: string, labels: string[]) {
+  /** foto com legenda; legenda longa demais vai como texto separado */
+  sayImage(image: string, caption?: string) {
+    const c = caption ? render(caption, this.scope()).trim() : '';
+    if (c.length > CAPTION_MAX) {
+      this.messages.push({ type: 'image', image });
+      this.messages.push({ type: 'text', text: c });
+    } else {
+      this.messages.push({ type: 'image', image, ...(c ? { caption: c } : {}) });
+    }
+  }
+
+  /**
+   * Menu numerado. Opções com foto são enviadas antes, uma foto por opção com "1️⃣ Nome" na legenda
+   * (o cliente vê as fotos e responde com o número). Com capa, o menu inteiro vai na legenda da capa.
+   */
+  renderOptions(text: string, labels: string[], images: (string | undefined)[] = [], cover?: string) {
     const total = labels.length;
-    const lines = labels.map((l, i) => `${this.num(i + 1, total)} ${render(l, this.scope())}`);
+    const named = labels.map((l, i) => `${this.num(i + 1, total)} ${render(l, this.scope())}`);
+    images.forEach((img, i) => {
+      if (img) this.sayImage(img, named[i]);
+    });
+    const lines = [...named];
     if (this.settings.showBackOption && this.session.stack.length > 0) {
       lines.push(`${this.num(0, total)} ${this.settings.backLabel}`);
     }
-    this.say(`${text.trimEnd()}\n\n${lines.join('\n')}`);
+    const body = `${text.trimEnd()}\n\n${lines.join('\n')}`;
+    if (cover) this.sayImage(cover, body);
+    else this.say(body);
   }
 
   end(reason: 'end' | 'exit' | 'timeout' | 'error') {
@@ -170,7 +198,8 @@ class Runner {
 
       switch (n.type) {
         case 'message':
-          this.say(n.text);
+          if (n.image) this.sayImage(n.image, n.text);
+          else this.say(n.text);
           if (!n.next) return this.end('end');
           current = n.next;
           continue;
@@ -182,7 +211,7 @@ class Runner {
         case 'menu':
           // voltar a um menu que já está no topo da pilha não deve duplicá-lo
           if (this.session.stack[this.session.stack.length - 1] === current) this.session.stack.pop();
-          this.renderOptions(n.text, n.options.map((o) => o.label));
+          this.renderOptions(n.text, n.options.map((o) => o.label), n.options.map((o) => o.image), n.image);
           this.session.awaiting = 'menu';
           return;
 
@@ -214,7 +243,7 @@ class Runner {
           }
           if (this.session.stack[this.session.stack.length - 1] === current) this.session.stack.pop();
           this.session.listItems = items;
-          this.renderOptions(n.text, items.map((i) => i.label));
+          this.renderOptions(n.text, items.map((i) => i.label), items.map((i) => i.image));
           this.session.awaiting = 'list';
           return;
         }

@@ -44,6 +44,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
       LOG_LEVEL: warn
       AUTH_RATE_LIMIT: 500
+      UPLOADS_DIR: /tmp/uploads
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

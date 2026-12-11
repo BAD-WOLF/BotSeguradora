@@ -239,22 +239,31 @@ export class SessionManager {
     if (inst) await this.setStatus({ instanceId, tenantId: inst.tenantId }, 'logged_out', { enabled: false, phone: null });
   }
 
-  /** Envia texto simulando digitação (reduz cara de robô e risco de bloqueio). */
-  async sendText(instanceId: string, to: string, text: string): Promise<string | undefined> {
+  /** Envia texto ou foto simulando digitação (reduz cara de robô e risco de bloqueio). */
+  async send(instanceId: string, to: string, content: { text: string } | { image: Buffer; caption?: string }): Promise<string | undefined> {
     const m = this.sessions.get(instanceId);
     if (!m || m.status !== 'connected') throw new Error('Instância não conectada');
     const jid = to.includes('@') ? to : `${to.replace(/\D/g, '')}@s.whatsapp.net`;
+    const len = 'text' in content ? content.text.length : (content.caption?.length ?? 0) + 200;
     try {
       await m.sock.presenceSubscribe(jid).catch(() => {});
       await m.sock.sendPresenceUpdate('composing', jid);
-      await new Promise((r) => setTimeout(r, Math.min(2500, 400 + text.length * 15)));
+      await new Promise((r) => setTimeout(r, Math.min(2500, 400 + len * 15)));
       await m.sock.sendPresenceUpdate('paused', jid);
     } catch {
       /* presença é opcional */
     }
-    const sent = await m.sock.sendMessage(jid, { text });
+    const sent = await m.sock.sendMessage(jid, 'text' in content ? { text: content.text } : { image: content.image, caption: content.caption, mimetype: 'image/jpeg' });
     waMessagesCounter.inc({ direction: 'out' });
     return sent?.key.id ?? undefined;
+  }
+
+  sendText(instanceId: string, to: string, text: string) {
+    return this.send(instanceId, to, { text });
+  }
+
+  sendImage(instanceId: string, to: string, image: Buffer, caption?: string) {
+    return this.send(instanceId, to, { image, caption });
   }
 
   async shutdown() {

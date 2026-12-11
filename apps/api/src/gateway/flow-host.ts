@@ -44,6 +44,7 @@ export function createFlowHost(o: HostOptions): FlowHost {
             .map((s) => ({
               id: s.id,
               label: [s.name, money(s.priceCents), `${s.durationMin} min`].filter(Boolean).join(' — '),
+              ...(s.image ? { image: s.image } : {}),
               meta: { name: s.name, durationMin: s.durationMin, priceCents: s.priceCents },
             }));
         }
@@ -51,7 +52,7 @@ export function createFlowHost(o: HostOptions): FlowHost {
           const svcId = str(params.serviceId) ?? null;
           const minCap = params.minCapacity ? Number(params.minCapacity) : undefined;
           const list = await resourcesForService(o.tenantId, svcId, minCap);
-          const items: ListItem[] = list.map((r) => ({ id: r.id, label: r.name, meta: { kind: r.kind } }));
+          const items: ListItem[] = list.map((r) => ({ id: r.id, label: r.name, ...(r.image ? { image: r.image } : {}), meta: { kind: r.kind } }));
           if (params.allowAny && items.length > 1) items.unshift({ id: 'any', label: str(params.anyLabel) ?? 'Qualquer um' });
           return items;
         }

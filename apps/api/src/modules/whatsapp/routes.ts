@@ -8,11 +8,14 @@ import { audit } from '../../lib/audit.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { sendWaCommand } from '../../lib/queues.js';
 import { assertWithinLimit, canSendMessages, incrementMessageUsage } from '../billing/plans.js';
+import { assertMediaOwned } from '../media/service.js';
 
 const Create = z.object({ name: z.string().min(1).max(60), flowId: z.string().uuid().nullable().optional() });
 const Update = z.object({ name: z.string().min(1).max(60).optional(), flowId: z.string().uuid().nullable().optional() });
 const Connect = z.object({ pairingPhone: z.string().regex(/^\+?\d{10,15}$/).optional() });
-const Send = z.object({ to: z.string().min(8).max(80), text: z.string().min(1).max(4096) });
+const Send = z
+  .object({ to: z.string().min(8).max(80), text: z.string().max(4096).default(''), image: z.string().regex(/^(media:[0-9a-fA-F-]{36}|https:\/\/\S+)$/).optional() })
+  .refine((b) => b.text.trim() || b.image, 'Envie um texto ou uma imagem');
 
 export default async function whatsappRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate);
@@ -83,13 +86,14 @@ export default async function whatsappRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post('/instances/:id/messages', docs({ tags: ['whatsapp'], summary: 'Enviar mensagem de texto (API)', params: IdParams, body: Send }), async (req) => {
+  app.post('/instances/:id/messages', docs({ tags: ['whatsapp'], summary: 'Enviar texto ou imagem (image: media:<id> ou URL https; text vira legenda)', params: IdParams, body: Send }), async (req) => {
     const { id } = parse(IdParams, req.params);
     const b = parse(Send, req.body);
     const i = await own(req.auth.tenantId, id);
     if (i.status !== 'connected') throw badRequest('WhatsApp não está conectado');
     if (!(await canSendMessages(req.auth.tenantId))) throw badRequest('Limite mensal de mensagens do plano atingido');
-    await sendWaCommand({ type: 'send', instanceId: id, to: b.to, text: b.text, userId: req.auth.userId });
+    await assertMediaOwned(req.auth.tenantId, b.image);
+    await sendWaCommand({ type: 'send', instanceId: id, to: b.to, text: b.text, image: b.image, userId: req.auth.userId });
     await incrementMessageUsage(req.auth.tenantId);
     return { queued: true };
   });

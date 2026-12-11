@@ -23,6 +23,15 @@ export const ValidationSchema = z.object({
 });
 export type Validation = z.infer<typeof ValidationSchema>;
 
+/**
+ * Referência de imagem: "media:<uuid>" (imagem enviada pelo painel/API, guardada pela plataforma)
+ * ou uma URL https pública.
+ */
+export const ImageRef = z
+  .string()
+  .max(2000)
+  .regex(/^(media:[0-9a-fA-F-]{36}|https:\/\/\S+)$/, 'imagem deve ser "media:<id>" ou uma URL https');
+
 const Base = {
   /** texto livre de comentário, ignorado pelo motor */
   description: z.string().optional(),
@@ -32,12 +41,16 @@ export const MessageNode = z.object({
   ...Base,
   type: z.literal('message'),
   text: z.string(),
+  /** envia como foto, com o texto na legenda */
+  image: ImageRef.optional(),
   next: NodeId.optional(),
 });
 
 export const MenuOption = z.object({
   label: z.string(),
   next: NodeId,
+  /** foto da opção: enviada antes do menu, com "1️⃣ Nome" na legenda */
+  image: ImageRef.optional(),
   /** palavras alternativas que também selecionam esta opção */
   aliases: z.array(z.string()).optional(),
   /** grava valores em vars ao escolher a opção */
@@ -48,6 +61,8 @@ export const MenuNode = z.object({
   ...Base,
   type: z.literal('menu'),
   text: z.string(),
+  /** imagem de capa: o menu inteiro vai na legenda dela */
+  image: ImageRef.optional(),
   options: z.array(MenuOption).min(1),
   /** variável que recebe o label escolhido */
   var: z.string().optional(),

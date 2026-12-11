@@ -10,7 +10,7 @@ export type WaCommand =
   | { type: 'connect'; instanceId: string; pairingPhone?: string }
   | { type: 'disconnect'; instanceId: string }
   | { type: 'logout'; instanceId: string }
-  | { type: 'send'; instanceId: string; to: string; text: string; userId?: string; fromBot?: boolean };
+  | { type: 'send'; instanceId: string; to: string; text: string; image?: string; userId?: string; fromBot?: boolean };
 
 export function shardOf(instanceId: string, count = env.GATEWAY_SHARD_COUNT): number {
   const h = createHash('md5').update(instanceId).digest();
