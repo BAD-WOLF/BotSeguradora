@@ -45,6 +45,8 @@ jobs:
       LOG_LEVEL: warn
       AUTH_RATE_LIMIT: 500
       UPLOADS_DIR: /tmp/uploads
+      # testes automáticos não mandam e-mail de verdade: o link fica na caixa de saída de testes
+      EMAIL_TRANSPORT: outbox
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

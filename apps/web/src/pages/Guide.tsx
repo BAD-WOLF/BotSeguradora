@@ -23,8 +23,18 @@ export const GUIDE_STEPS: Step[] = [
     title: 'Crie sua conta',
     image: '01-cadastro.webp',
     text: [
-      'Toque em “Testar grátis”, preencha o nome da empresa, o seu nome, e-mail e uma senha.',
+      'Toque em “Testar grátis”, preencha o nome da empresa, o seu nome, o seu e-mail do Gmail (@gmail.com) e uma senha.',
       'Escolha o tipo do seu negócio (barbearia, salão, restaurante...). Com isso o robô já vem pronto, com as opções mais comuns do seu ramo.',
+    ],
+    tip: 'Só aceitamos e-mail @gmail.com: é por ele que você confirma a conta e recupera a senha se esquecer.',
+  },
+  {
+    id: 'confirmar',
+    title: 'Confirme o seu e-mail',
+    image: '01b-confirmar-email.webp',
+    text: [
+      'Logo depois do cadastro, enviamos um e-mail para você. Abra o Gmail e toque em “Confirmar meu e-mail”.',
+      'Não chegou? Olhe em “Promoções” e “Spam”, ou toque em “Reenviar o e-mail”. Esqueceu a senha algum dia? Na tela de entrar, toque em “Esqueci minha senha”.',
     ],
   },
   {

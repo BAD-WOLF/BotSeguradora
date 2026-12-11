@@ -1,18 +1,20 @@
 import bcrypt from 'bcryptjs';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db, schema } from '../../db/client.js';
 import { authenticate, requireRole } from '../../http/auth.js';
 import { docs, IdParams, parse } from '../../http/zod.js';
-import { conflict, forbidden, notFound } from '../../lib/errors.js';
+import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { checkEmail } from '../../lib/email-address.js';
+import { sendVerification } from '../auth/email-flows.js';
 import { assertWithinLimit } from '../billing/plans.js';
 
 const cols = { id: schema.users.id, name: schema.users.name, email: schema.users.email, role: schema.users.role, active: schema.users.active, lastLoginAt: schema.users.lastLoginAt, createdAt: schema.users.createdAt };
 
 const Create = z.object({
   name: z.string().min(2),
-  email: z.string().email(),
+  email: z.string().max(200),
   password: z.string().min(8),
   role: z.enum(['admin', 'agent']).default('agent'),
 });
@@ -28,12 +30,16 @@ export default async function userRoutes(app: FastifyInstance) {
   app.post('/users', { preHandler: requireRole('owner', 'admin'), ...docs({ tags: ['users'], summary: 'Adicionar membro', body: Create }) }, async (req, reply) => {
     const b = parse(Create, req.body);
     await assertWithinLimit(req.auth.tenantId, 'users');
-    const [exists] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, b.email.toLowerCase()));
+    const check = checkEmail(b.email);
+    if (!check.ok) throw new AppError(400, check.message, 'email_not_allowed');
+    const [exists] = await db.select({ id: schema.users.id }).from(schema.users).where(or(eq(schema.users.email, check.email), eq(schema.users.emailCanonical, check.canonical)));
     if (exists) throw conflict('E-mail já cadastrado');
     const [u] = await db
       .insert(schema.users)
-      .values({ tenantId: req.auth.tenantId, name: b.name, email: b.email.toLowerCase(), role: b.role, passwordHash: await bcrypt.hash(b.password, 11) })
+      .values({ tenantId: req.auth.tenantId, name: b.name, email: check.email, emailCanonical: check.canonical, role: b.role, passwordHash: await bcrypt.hash(b.password, 11) })
       .returning(cols);
+    // a pessoa da equipe também confirma o próprio e-mail antes de usar
+    await sendVerification({ id: u!.id, name: u!.name, email: u!.email });
     reply.code(201);
     return u;
   });

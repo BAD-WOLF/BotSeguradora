@@ -2,6 +2,8 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 
+// Rode num banco recém-criado com seed (o cadastro de exemplo usa barbeariadoze@gmail.com).
+
 const OUT = new URL('../public/como-usar/', import.meta.url).pathname;
 const FIX = (f: string) => new URL(`../e2e/fixtures/${f}`, import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
@@ -17,9 +19,15 @@ test('gera os prints do guia', async ({ page, request }) => {
   await page.goto('/register');
   await page.getByLabel('Nome da empresa').fill('Barbearia do Zé');
   await page.getByLabel('Seu nome').fill('José Silva');
-  await page.getByLabel('E-mail').fill('ze@barbeariadoze.com.br');
+  await page.getByLabel('E-mail').fill('barbeariadoze@gmail.com');
   await page.getByLabel(/Senha/).fill('minhasenha123');
   await shot(page, '01-cadastro');
+
+  // 1b. confirmar e-mail (conta nova de verdade)
+  await page.getByRole('button', { name: /Começar teste grátis/ }).click();
+  await expect(page.getByRole('heading', { name: /Confirme o seu e-mail/ })).toBeVisible();
+  await shot(page, '01b-confirmar-email');
+  await page.getByRole('button', { name: /Sair e criar a conta de novo/ }).click();
 
   // login do demo
   await page.goto('/login');
@@ -27,8 +35,11 @@ test('gera os prints do guia', async ({ page, request }) => {
   await page.getByLabel('Senha').fill('admin12345');
   await page.getByRole('button', { name: 'Entrar' }).click();
   // primeiro acesso: o painel leva para o guia; conclui para seguir
-  await page.getByRole('button', { name: /Entendi, vamos começar/ }).click();
-  await expect(page.getByRole('heading', { name: /Olá/ })).toBeVisible();
+  const home = page.getByRole('heading', { name: /Olá/ });
+  const guide = page.getByRole('button', { name: /Entendi, vamos começar/ });
+  await expect(home.or(guide)).toBeVisible();
+  if (await guide.isVisible()) await guide.click();
+  await expect(home).toBeVisible();
 
   // token para preparar dados pela API
   const token = await page.evaluate(async () => (await (await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })).json()).accessToken as string);

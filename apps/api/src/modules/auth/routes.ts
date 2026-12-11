@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { env, isProd } from '../../config/env.js';
@@ -10,6 +10,8 @@ import { docs, parse } from '../../http/zod.js';
 import { randomToken, sha256 } from '../../lib/crypto.js';
 import { AppError, conflict, forbidden } from '../../lib/errors.js';
 import { audit } from '../../lib/audit.js';
+import { checkEmail } from '../../lib/email-address.js';
+import { consumeToken, sendPasswordReset, sendVerification } from './email-flows.js';
 import { parseFlow } from '@marcai/flow-engine';
 import { builderTemplateFor } from '../flows/templates.js';
 
@@ -28,12 +30,12 @@ const COOKIE = 'ab_refresh';
 const Register = z.object({
   company: z.string().min(2).max(80),
   name: z.string().min(2).max(80),
-  email: z.string().email(),
+  email: z.string().max(200),
   password: z.string().min(8).max(128),
   timezone: z.string().default('America/Sao_Paulo'),
   segment: z.string().optional(),
 });
-const Login = z.object({ email: z.string().email(), password: z.string().min(1) });
+const Login = z.object({ email: z.string().max(200), password: z.string().min(1) });
 
 function slugify(s: string) {
   return (
@@ -48,7 +50,7 @@ function slugify(s: string) {
 }
 
 async function issueSession(reply: FastifyReply, user: typeof schema.users.$inferSelect) {
-  const accessToken = await signAccessToken({ sub: user.id, tid: user.tenantId, role: user.role, sa: user.isSuperAdmin });
+  const accessToken = await signAccessToken({ sub: user.id, tid: user.tenantId, role: user.role, sa: user.isSuperAdmin, ev: !!user.emailVerifiedAt });
   const refresh = randomToken(48);
   await db.insert(schema.refreshTokens).values({
     userId: user.id,
@@ -64,7 +66,7 @@ async function issueSession(reply: FastifyReply, user: typeof schema.users.$infe
   });
   return {
     accessToken,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role, tenantId: user.tenantId, isSuperAdmin: user.isSuperAdmin },
+    user: { id: user.id, name: user.name, email: user.email, role: user.role, tenantId: user.tenantId, isSuperAdmin: user.isSuperAdmin, emailVerifiedAt: user.emailVerifiedAt, guideSeenAt: user.guideSeenAt },
   };
 }
 
@@ -74,9 +76,11 @@ export default async function authRoutes(app: FastifyInstance) {
   app.post('/auth/register', { ...strict, ...docs({ tags: ['auth'], summary: 'Cadastro de nova empresa (self-service)', body: Register, security: false }) }, async (req, reply) => {
     if (!env.ALLOW_SIGNUP) throw forbidden('Cadastro desabilitado');
     const b = parse(Register, req.body);
-    const email = b.email.toLowerCase();
-    const [exists] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, email));
-    if (exists) throw conflict('E-mail já cadastrado');
+    const check = checkEmail(b.email);
+    if (!check.ok) throw new AppError(400, check.message, 'email_not_allowed');
+    const { email, canonical } = check;
+    const [exists] = await db.select({ id: schema.users.id }).from(schema.users).where(or(eq(schema.users.email, email), eq(schema.users.emailCanonical, canonical)));
+    if (exists) throw conflict('Este e-mail já tem conta. Use “Entrar” ou “Esqueci minha senha”.');
 
     const user = await db.transaction(async (tx) => {
       const [tenant] = await tx
@@ -92,7 +96,7 @@ export default async function authRoutes(app: FastifyInstance) {
         .returning();
       const [u] = await tx
         .insert(schema.users)
-        .values({ tenantId: tenant!.id, name: b.name, email, passwordHash: await bcrypt.hash(b.password, 11), role: 'owner' })
+        .values({ tenantId: tenant!.id, name: b.name, email, emailCanonical: canonical, passwordHash: await bcrypt.hash(b.password, 11), role: 'owner' })
         .returning();
       // já entrega o robô pronto: modelo visual do segmento + uma conexão de WhatsApp ligada a ele
       const tpl = builderTemplateFor(b.segment);
@@ -107,13 +111,16 @@ export default async function authRoutes(app: FastifyInstance) {
       return u!;
     });
     await audit(user.tenantId, user.id, 'tenant.register', { company: b.company });
+    await sendVerification(user);
     reply.code(201);
     return issueSession(reply, user);
   });
 
   app.post('/auth/login', { ...strict, ...docs({ tags: ['auth'], summary: 'Login', body: Login, security: false }) }, async (req, reply) => {
     const b = parse(Login, req.body);
-    const [user] = await db.select().from(schema.users).where(eq(schema.users.email, b.email.toLowerCase()));
+    const login = b.email.trim().toLowerCase();
+    const canon = checkEmail(login);
+    const [user] = await db.select().from(schema.users).where(canon.ok ? or(eq(schema.users.email, login), eq(schema.users.emailCanonical, canon.canonical)) : eq(schema.users.email, login));
     // compara mesmo sem usuário para não vazar quais e-mails existem via tempo de resposta
     const ok = await bcrypt.compare(b.password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || !ok || !user.active) throw new AppError(401, 'E-mail ou senha inválidos', 'invalid_credentials');
@@ -146,9 +153,55 @@ export default async function authRoutes(app: FastifyInstance) {
   app.get('/auth/me', { preHandler: authenticate, ...docs({ tags: ['auth'], summary: 'Usuário e empresa atuais' }) }, async (req) => {
     const [tenant] = await db.select().from(schema.tenants).where(eq(schema.tenants.id, req.auth.tenantId));
     const user = req.auth.userId
-      ? (await db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, role: schema.users.role, isSuperAdmin: schema.users.isSuperAdmin, guideSeenAt: schema.users.guideSeenAt }).from(schema.users).where(eq(schema.users.id, req.auth.userId)))[0]
+      ? (await db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, role: schema.users.role, isSuperAdmin: schema.users.isSuperAdmin, guideSeenAt: schema.users.guideSeenAt, emailVerifiedAt: schema.users.emailVerifiedAt }).from(schema.users).where(eq(schema.users.id, req.auth.userId)))[0]
       : null;
     return { user, tenant };
+  });
+
+  // ---------- confirmação de e-mail ----------
+  const TokenBody = z.object({ token: z.string().min(10).max(200) });
+  app.post('/auth/verify-email', { ...strict, ...docs({ tags: ['auth'], summary: 'Confirma o e-mail pelo link recebido (devolve sessão atualizada)', body: TokenBody, security: false }) }, async (req, reply) => {
+    const { token } = parse(TokenBody, req.body);
+    const userId = await consumeToken(token, 'verify');
+    const [user] = await db.update(schema.users).set({ emailVerifiedAt: new Date() }).where(eq(schema.users.id, userId)).returning();
+    await audit(user!.tenantId, user!.id, 'user.email_verified');
+    return issueSession(reply, user!);
+  });
+
+  app.post('/auth/resend-verification', { preHandler: authenticate, config: { rateLimit: { max: 3, timeWindow: '10 minutes' } }, ...docs({ tags: ['auth'], summary: 'Reenvia o e-mail de confirmação' }) }, async (req) => {
+    if (!req.auth.userId) throw forbidden();
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.id, req.auth.userId));
+    if (!u) throw forbidden();
+    if (u.emailVerifiedAt) return { ok: true, alreadyVerified: true };
+    await sendVerification(u);
+    return { ok: true };
+  });
+
+  // ---------- esqueci minha senha ----------
+  const Forgot = z.object({ email: z.string().max(200) });
+  app.post('/auth/forgot-password', { config: { rateLimit: { max: 5, timeWindow: '15 minutes' } }, ...docs({ tags: ['auth'], summary: 'Envia link para redefinir a senha (resposta igual exista ou não a conta)', body: Forgot, security: false }) }, async (req) => {
+    const { email } = parse(Forgot, req.body);
+    const login = email.trim().toLowerCase();
+    const canon = checkEmail(login);
+    const [u] = await db.select().from(schema.users).where(canon.ok ? or(eq(schema.users.email, login), eq(schema.users.emailCanonical, canon.canonical)) : eq(schema.users.email, login));
+    if (u?.active) await sendPasswordReset(u);
+    // mesma resposta sempre: não revela quais e-mails têm conta
+    return { ok: true };
+  });
+
+  const Reset = z.object({ token: z.string().min(10).max(200), password: z.string().min(8).max(128) });
+  app.post('/auth/reset-password', { ...strict, ...docs({ tags: ['auth'], summary: 'Define a senha nova pelo link recebido', body: Reset, security: false }) }, async (req, reply) => {
+    const b = parse(Reset, req.body);
+    const userId = await consumeToken(b.token, 'reset');
+    // quem recebeu o link no e-mail também comprovou que o e-mail é seu
+    const [user] = await db
+      .update(schema.users)
+      .set({ passwordHash: await bcrypt.hash(b.password, 11), emailVerifiedAt: sql`coalesce(${schema.users.emailVerifiedAt}, now())` })
+      .where(eq(schema.users.id, userId))
+      .returning();
+    await db.update(schema.refreshTokens).set({ revokedAt: new Date() }).where(eq(schema.refreshTokens.userId, userId));
+    await audit(user!.tenantId, user!.id, 'user.password_reset');
+    return issueSession(reply, user!);
   });
 
   app.post('/auth/guide-seen', { preHandler: authenticate, ...docs({ tags: ['auth'], summary: 'Marca o guia "Como usar" como concluído (some o redirecionamento do primeiro acesso)' }) }, async (req) => {

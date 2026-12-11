@@ -26,6 +26,7 @@ import userRoutes from '../modules/users/routes.js';
 import webhookRoutes from '../modules/webhooks/routes.js';
 import whatsappRoutes from '../modules/whatsapp/routes.js';
 import mediaRoutes from '../modules/media/routes.js';
+import devOutboxRoutes from '../modules/auth/dev-outbox.js';
 
 export async function buildServer() {
   const app = Fastify({
@@ -99,7 +100,7 @@ export async function buildServer() {
 
   await app.register(
     async (api) => {
-      for (const r of [authRoutes, tenantRoutes, userRoutes, apiKeyRoutes, whatsappRoutes, flowRoutes, catalogRoutes, schedulingRoutes, contactRoutes, googleRoutes, webhookRoutes, billingRoutes, adminRoutes, mediaRoutes]) {
+      for (const r of [authRoutes, tenantRoutes, userRoutes, apiKeyRoutes, whatsappRoutes, flowRoutes, catalogRoutes, schedulingRoutes, contactRoutes, googleRoutes, webhookRoutes, billingRoutes, adminRoutes, mediaRoutes, devOutboxRoutes]) {
         await api.register(r);
       }
     },

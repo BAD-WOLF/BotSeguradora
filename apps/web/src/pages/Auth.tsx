@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, ErrorText, Field, Input, Select } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { Logo } from '../components/Logo';
+import { GMAIL_HINT, gmailProblem } from './EmailFlows';
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -44,6 +45,7 @@ export function LoginPage() {
       <form onSubmit={submit} className="space-y-4">
         <Field label="E-mail"><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></Field>
         <Field label="Senha"><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <div className="-mt-2 text-right"><Link to="/esqueci-senha" className="text-sm text-brand-700 hover:underline">Esqueci minha senha</Link></div>
         <ErrorText error={error} />
         <Button className="w-full" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</Button>
         <p className="text-center text-sm text-zinc-500">Ainda não tem conta? <Link to="/register" className="text-brand-700 hover:underline">Teste grátis</Link></p>
@@ -85,10 +87,12 @@ export function RegisterPage() {
           </Select>
         </Field>
         <Field label="Seu nome"><Input required value={f.name} onChange={set('name')} /></Field>
-        <Field label="E-mail"><Input type="email" required value={f.email} onChange={set('email')} /></Field>
+        <Field label="E-mail" hint={gmailProblem(f.email) ?? GMAIL_HINT}>
+          <Input type="email" required value={f.email} onChange={set('email')} placeholder="seunome@gmail.com" className={gmailProblem(f.email) ? 'border-red-400' : ''} />
+        </Field>
         <Field label="Senha" hint="Mínimo de 8 caracteres"><Input type="password" required minLength={8} value={f.password} onChange={set('password')} /></Field>
         <ErrorText error={error} />
-        <Button className="w-full" disabled={busy}>{busy ? 'Criando…' : 'Começar teste grátis'}</Button>
+        <Button className="w-full" disabled={busy || !!gmailProblem(f.email)}>{busy ? 'Criando…' : 'Começar teste grátis'}</Button>
         <p className="text-center text-sm text-zinc-500">Já tem conta? <Link to="/login" className="text-brand-700 hover:underline">Entrar</Link></p>
       </form>
     </Shell>

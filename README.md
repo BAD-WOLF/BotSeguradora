@@ -30,6 +30,7 @@ Vendável em duas frentes:
 | Agenda | Serviços, profissionais/mesas/salas, expediente por dia, folgas/feriados, "qualquer profissional", buffer, antecedência mínima, **trava contra horário duplicado no banco**, lembretes com confirmação (1/2) |
 | Google Agenda | OAuth por empresa, cria/atualiza/cancela eventos, eventos externos bloqueiam horários |
 | Atendimento | Caixa de entrada em tempo real, assumir/devolver conversa ao bot, alerta de "pediu atendente" |
+| Contas | Cadastro só com @gmail.com (barra e-mails temporários; "+" e pontos do Gmail não geram contas repetidas), confirmação de e-mail obrigatória, "esqueci minha senha" — por SMTP real (seu Gmail com senha de app ou Brevo/SES/Resend/SendGrid) |
 | SaaS | Cadastro self-service com teste grátis, planos e limites, papéis (dono/admin/atendente), painel de super admin, webhook de cobrança, auditoria |
 | Integrações | API key, webhooks HMAC com retentativas, ação `http.request` nos fluxos (com proteção SSRF) |
 | LGPD | Exportar e eliminar dados do contato, opt-out ("parar"), segredos criptografados (AES-256-GCM) |

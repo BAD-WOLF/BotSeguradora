@@ -12,6 +12,7 @@ export interface AuthContext {
   role: 'owner' | 'admin' | 'agent';
   isSuperAdmin: boolean;
   via: 'jwt' | 'apikey';
+  emailVerified: boolean;
 }
 
 declare module 'fastify' {
@@ -41,7 +42,7 @@ export async function authenticate(req: FastifyRequest, _reply: FastifyReply) {
       .from(schema.apiKeys)
       .where(and(eq(schema.apiKeys.keyHash, sha256(apiKey)), isNull(schema.apiKeys.revokedAt)));
     if (!k) throw new AppError(401, 'API key inválida', 'unauthorized');
-    req.auth = { tenantId: k.tenantId, role: 'admin', isSuperAdmin: false, via: 'apikey' };
+    req.auth = { tenantId: k.tenantId, role: 'admin', isSuperAdmin: false, via: 'apikey', emailVerified: true };
     void db.update(schema.apiKeys).set({ lastUsedAt: new Date() }).where(eq(schema.apiKeys.id, k.id)).catch(() => {});
   } else {
     const h = req.headers.authorization ?? '';
@@ -49,10 +50,15 @@ export async function authenticate(req: FastifyRequest, _reply: FastifyReply) {
     if (!token) throw new AppError(401, 'Não autenticado', 'unauthorized');
     try {
       const c = await verifyAccessToken(token);
-      req.auth = { tenantId: c.tid, userId: c.sub, role: c.role, isSuperAdmin: !!c.sa, via: 'jwt' };
+      req.auth = { tenantId: c.tid, userId: c.sub, role: c.role, isSuperAdmin: !!c.sa, via: 'jwt', emailVerified: !!c.ev };
     } catch {
       throw new AppError(401, 'Sessão expirada', 'token_expired');
     }
+  }
+
+  // sem e-mail confirmado, só as rotas de conta funcionam (confirmar, reenviar, sair)
+  if (!req.auth.emailVerified && !req.url.startsWith('/api/auth')) {
+    throw new AppError(403, 'Confirme seu e-mail para continuar. Enviamos um link para a sua caixa de entrada.', 'email_not_verified');
   }
 
   const status = await tenantStatus(req.auth.tenantId);

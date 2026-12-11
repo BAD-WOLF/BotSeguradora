@@ -27,7 +27,26 @@ O Traefik emite o certificado HTTPS sozinho. As migrações rodam quando a `api`
 3. Credenciais → ID do cliente OAuth (aplicativo da Web) → URI de redirecionamento: `https://SEU_DOMINIO/api/google/callback`.
 4. Preencha `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` e reinicie `api` e `worker`.
 
-## 3. Escalar
+## 3. E-mail (obrigatório)
+
+O cadastro só aceita **@gmail.com** (barra e-mails temporários) e a conta só funciona depois que a pessoa toca no link de
+confirmação. "Esqueci minha senha" também é por e-mail. Por isso o envio precisa estar configurado: em produção a API
+**não sobe** sem SMTP.
+
+**Com o seu Gmail** (bom para começar, limite do Google de ~500 e-mails/dia):
+1. Em myaccount.google.com → Segurança, ative a **verificação em duas etapas**.
+2. Abra myaccount.google.com/apppasswords, crie uma senha de app chamada "Marcaí" e copie as 16 letras.
+3. No `.env`: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=seuemail@gmail.com`, `SMTP_PASS=<as 16 letras>`,
+   `MAIL_FROM=Marcaí <seuemail@gmail.com>`.
+4. Teste o envio real (na sua máquina, com o mesmo `.env`): `cd apps/api && npx tsx scripts/test-email.ts seuemail@gmail.com`.
+
+**Ao crescer**, use um provedor de e-mail transacional (Brevo, Amazon SES, Resend, SendGrid) com domínio próprio
+(configure SPF/DKIM no DNS para não cair no spam). Só mudam as variáveis `SMTP_*`.
+
+O envio passa pela fila `emails` (worker), com 5 tentativas. No log do worker aparece "SMTP ok" ao iniciar, ou o motivo
+do erro (ex.: senha de app errada).
+
+## 4. Escalar
 
 - **API / worker**: aumente `deploy.replicas` no compose.
 - **Gateway**: cada réplica é um shard. Para 3 shards, duplique o serviço `gateway` como `gateway-0`, `gateway-1`,
@@ -37,7 +56,7 @@ O Traefik emite o certificado HTTPS sozinho. As migrações rodam quando a `api`
 - Postgres e Redis gerenciados (RDS, Cloud SQL, Upstash, etc.) são o próximo passo quando sair de uma VPS.
 - Kubernetes: api/worker como Deployment + HPA; gateway como StatefulSet (índice do pod = shard).
 
-## 4. Monitoramento
+## 5. Monitoramento
 
 ```bash
 docker compose -f infra/docker-compose.yml --env-file .env --profile monitoring up -d
@@ -47,7 +66,7 @@ Grafana em `https://SEU_DOMINIO/grafana` (admin / `GRAFANA_PASSWORD`), com o Pro
 Alertas sugeridos: `marcai_wa_instances{status="connected"}` caindo, taxa de 5xx, fila `webhooks` crescendo.
 Com `METRICS_TOKEN` definido, configure `authorization` no job `api` do Prometheus.
 
-## 5. Imagens (fotos dos menus)
+## 6. Imagens (fotos dos menus)
 
 - `STORAGE_DRIVER=local` (padrão): ficam no volume Docker `uploads`, compartilhado entre `api` e `gateway`. Simples, mas só
   funciona com todos os containers no mesmo servidor. Faça backup com `make backup-uploads`.
@@ -56,7 +75,7 @@ Com `METRICS_TOKEN` definido, configure `authorization` no job `api` do Promethe
 - Toda imagem é validada pelo conteúdo, tem a rotação corrigida, perde os metadados (GPS, câmera), é reduzida a 1600px e
   convertida para JPEG. Limite por arquivo: `MEDIA_MAX_MB`. Espaço total por plano: `storageMb` em `billing/plans.ts`.
 
-## 6. Backup e restauração
+## 7. Backup e restauração
 
 O serviço `backup` faz `pg_dump` diário em `./backups` (7 diários, 4 semanais, 6 mensais). Copie essa pasta para fora
 do servidor (S3/Backblaze com `rclone`, por exemplo). Guarde a `ENCRYPTION_KEY` junto, em local seguro e separado.
@@ -66,13 +85,13 @@ make backup-now
 make restore FILE=backups/daily/marcai-20261210.sql.gz
 ```
 
-## 7. CI/CD
+## 8. CI/CD
 
 - `ci.yml`: a cada PR roda typecheck, testes, migrações do zero e build.
 - `deploy.yml`: ao criar uma tag `v*`, publica as imagens no GHCR e faz deploy via SSH.
   Secrets: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`. No servidor, faça `docker login ghcr.io` uma vez.
 
-## 8. Atualizar o Baileys
+## 9. Atualizar o Baileys
 
 O WhatsApp muda o protocolo com frequência; mantenha `baileys` atualizado (o Dependabot abre PR semanal).
 Teste em um número de homologação antes de liberar: `npm i baileys@latest -w @marcai/api`.

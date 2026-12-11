@@ -72,6 +72,10 @@ export const users = pgTable('users', {
   tenantId: tenantId(),
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
+  /** forma canônica do Gmail (sem pontos, minúsculas): impede contas repetidas com o mesmo e-mail */
+  emailCanonical: text('email_canonical').unique(),
+  /** só depois de confirmar o e-mail a pessoa usa o painel */
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   passwordHash: text('password_hash').notNull(),
   role: roleEnum('role').notNull().default('agent'),
   isSuperAdmin: boolean('is_super_admin').notNull().default(false),
@@ -81,6 +85,23 @@ export const users = pgTable('users', {
   guideSeenAt: timestamp('guide_seen_at', { withTimezone: true }),
   createdAt: createdAt(),
 });
+
+/** Links enviados por e-mail: confirmação de e-mail e redefinição de senha (guardamos só o hash). */
+export const emailTokens = pgTable(
+  'email_tokens',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<'verify' | 'reset'>().notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('email_tokens_user_idx').on(t.userId, t.kind)],
+);
 
 export const refreshTokens = pgTable(
   'refresh_tokens',

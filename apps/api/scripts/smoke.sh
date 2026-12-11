@@ -68,6 +68,43 @@ code=$(json -o /dev/null -w '%{http_code}' -X POST "$BASE/flows" -d "$(jq -nc --
 [ "$code" = 400 ] || fail "fluxo com imagem de outra empresa aceito ($code)"
 echo "ok imagens nos menus"
 
+# cadastro só com Gmail, confirmação obrigatória e redefinição de senha (link pego da caixa de saída de testes)
+reg() { curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/register" -H 'content-type: application/json' -d "{\"company\":\"Teste CI\",\"name\":\"Ana\",\"email\":\"$1\",\"password\":\"senhaforte123\"}"; }
+for bad in ana@hotmail.com x@mailinator.com joao+trial@gmail.com; do
+  [ "$(reg "$bad")" = 400 ] || fail "cadastro aceitou $bad"
+done
+GM="ci.teste$(date +%s)@gmail.com"
+REG=$(curl -sS -c /tmp/cj -X POST "$BASE/auth/register" -H 'content-type: application/json' -d "{\"company\":\"Teste CI\",\"name\":\"Ana\",\"email\":\"$GM\",\"password\":\"senhaforte123\"}")
+T2=$(jq -r .accessToken <<<"$REG")
+[ "$(jq -r .user.emailVerifiedAt <<<"$REG")" = null ] || fail "conta nova já veio confirmada"
+SAME=$(echo "$GM" | sed 's/ci.teste/ci.tes.te/')
+[ "$(reg "$SAME")" = 409 ] || fail "Gmail com pontos diferentes virou outra conta"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/services" -H "authorization: Bearer $T2")
+[ "$code" = 403 ] || fail "conta sem e-mail confirmado acessou o painel ($code)"
+sleep 2
+LINK=$(curl -sS "$BASE/dev/outbox?to=$GM" | jq -r '.[0].text' | grep -o 'https\?://[^ ]*verificar-email?token=[^ ]*' | head -1)
+[ -n "$LINK" ] || fail "e-mail de confirmação não foi gerado"
+TOKV=${LINK##*token=}
+V=$(curl -sS -X POST "$BASE/auth/verify-email" -H 'content-type: application/json' -d "{\"token\":\"$TOKV\"}")
+T3=$(jq -r .accessToken <<<"$V")
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/services" -H "authorization: Bearer $T3")
+[ "$code" = 200 ] || fail "após confirmar ainda bloqueado ($code)"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/verify-email" -H 'content-type: application/json' -d "{\"token\":\"$TOKV\"}")
+[ "$code" = 400 ] || fail "link de confirmação usado duas vezes ($code)"
+echo "ok cadastro só Gmail + confirmação de e-mail"
+
+curl -sS -X POST "$BASE/auth/forgot-password" -H 'content-type: application/json' -d "{\"email\":\"$GM\"}" | jq -e .ok >/dev/null || fail "esqueci senha"
+curl -sS -X POST "$BASE/auth/forgot-password" -H 'content-type: application/json' -d '{"email":"naoexiste123@gmail.com"}' | jq -e .ok >/dev/null || fail "esqueci senha revela conta"
+sleep 2
+LINKR=$(curl -sS "$BASE/dev/outbox?to=$GM" | jq -r '[.[] | select(.subject | test("Redefinir"))][0].text' | grep -o 'redefinir-senha?token=[^ ]*' | head -1)
+[ -n "$LINKR" ] || fail "e-mail de redefinição não foi gerado"
+curl -sS -X POST "$BASE/auth/reset-password" -H 'content-type: application/json' -d "{\"token\":\"${LINKR##*token=}\",\"password\":\"novasenha456\"}" | jq -e .accessToken >/dev/null || fail "redefinir senha"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/login" -H 'content-type: application/json' -d "{\"email\":\"$GM\",\"password\":\"senhaforte123\"}")
+[ "$code" = 401 ] || fail "senha antiga ainda entra ($code)"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/login" -H 'content-type: application/json' -d "{\"email\":\"$GM\",\"password\":\"novasenha456\"}")
+[ "$code" = 200 ] || fail "senha nova não entra ($code)"
+echo "ok esqueci/redefinir senha"
+
 curl -sf "$BASE/docs/json" | jq -e '.paths | length > 30' >/dev/null || fail swagger
 echo "ok swagger"
 echo "SMOKE OK"

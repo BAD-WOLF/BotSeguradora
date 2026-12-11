@@ -10,6 +10,8 @@ interface AuthState {
   register: (data: Record<string, string>) => Promise<void>;
   logout: () => Promise<void>;
   reload: () => Promise<void>;
+  /** entra com a sessão devolvida pela API (confirmar e-mail, redefinir senha) */
+  acceptSession: (accessToken: string) => Promise<void>;
 }
 
 const Ctx = createContext<AuthState>(null as unknown as AuthState);
@@ -46,6 +48,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tenant,
     loading,
     reload,
+    async acceptSession(accessToken) {
+      setToken(accessToken);
+      await reload();
+    },
     async login(email, password) {
       const r = await api<{ accessToken: string }>('/auth/login', { body: { email, password } });
       setToken(r.accessToken);
