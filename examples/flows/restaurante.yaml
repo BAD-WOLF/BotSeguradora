@@ -1,0 +1,86 @@
+# Fluxo de exemplo: Restaurante com reserva de mesa (mesas/áreas = "recursos")
+version: 1
+name: Restaurante - Reservas
+segment: restaurante
+variables:
+  empresa: Cantina Bella
+  cardapio: https://exemplo.com/cardapio.pdf
+start: inicio
+nodes:
+  inicio:
+    type: menu
+    text: "🍝 Olá! Aqui é a *{{empresa}}*. O que deseja?"
+    options:
+      - { label: "Reservar mesa", next: pessoas }
+      - { label: "Ver cardápio", next: cardapio }
+      - { label: "Minhas reservas", next: minhas }
+      - { label: "Falar com a equipe", next: equipe }
+  pessoas:
+    type: question
+    text: "Para quantas pessoas?"
+    var: pessoas
+    validate: { type: integer, min: 1, max: 20, errorText: "Informe um número de 1 a 20." }
+    next: area
+  area:
+    type: list
+    text: "Qual área você prefere?"
+    source: resources
+    params: { minCapacity: "{{vars.pessoas}}", allowAny: true, anyLabel: "Sem preferência" }
+    var: area
+    next: dia
+  dia:
+    type: list
+    text: "Qual dia?"
+    source: dates
+    params: { serviceKey: reserva, resourceId: "{{vars.area.id}}", days: 14 }
+    var: dia
+    next: hora
+  hora:
+    type: list
+    text: "Horários livres em {{vars.dia.label}}:"
+    source: slots
+    params: { serviceKey: reserva, resourceId: "{{vars.area.id}}", date: "{{vars.dia.id}}" }
+    var: hora
+    next: obs
+    onEmpty: dia
+  obs:
+    type: question
+    text: "Alguma observação? (aniversário, cadeirinha... ou digite *não*)"
+    var: obs
+    validate: { type: text, maxLength: 200 }
+    next: reservar
+  reservar:
+    type: action
+    action: appointment.create
+    params:
+      serviceKey: reserva
+      resourceId: "{{vars.hora.meta.resourceId}}"
+      start: "{{vars.hora.id}}"
+      partySize: "{{vars.pessoas}}"
+      notes: "{{vars.obs}}"
+    successText: "Reserva confirmada para {{vars.pessoas}} pessoa(s) em {{vars.dia.label}} às {{vars.hora.label}}. 🍷"
+    onSuccess: fim
+    onError: hora
+  cardapio:
+    type: message
+    text: "📖 Nosso cardápio: {{cardapio}}"
+    next: inicio
+  minhas:
+    type: list
+    text: "Suas reservas (escolha para cancelar):"
+    source: my_appointments
+    var: r
+    next: cancelar
+    emptyText: "Nenhuma reserva futura."
+    onEmpty: inicio
+  cancelar:
+    type: action
+    action: appointment.cancel
+    params: { appointmentId: "{{vars.r.id}}" }
+    successText: "Reserva cancelada."
+    onSuccess: inicio
+  equipe:
+    type: handoff
+  fim:
+    type: end
+    text: "Até logo! 👋"

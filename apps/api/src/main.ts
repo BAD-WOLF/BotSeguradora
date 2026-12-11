@@ -1,0 +1,59 @@
+import { env } from './config/env.js';
+import { runMigrations } from './db/migrate.js';
+import { sqlClient } from './db/client.js';
+import { logger } from './lib/logger.js';
+
+/**
+ * Um único artefato (imagem Docker) com três papéis:
+ *   api     -> HTTP + Socket.IO (stateless, escala horizontal)
+ *   gateway -> conexões Baileys (stateful, escala por shard)
+ *   worker  -> filas: lembretes, Google Agenda, webhooks
+ *   all     -> tudo junto (desenvolvimento / VPS pequena)
+ */
+const role = (process.argv[2] ?? process.env.ROLE ?? 'all') as 'api' | 'gateway' | 'worker' | 'all';
+
+async function main() {
+  const stops: (() => Promise<void>)[] = [];
+
+  if (role === 'api' || role === 'all') {
+    if (process.env.MIGRATE_ON_START !== 'false') await runMigrations();
+    const { buildServer } = await import('./http/server.js');
+    const { attachSocket } = await import('./realtime/socket.js');
+    const app = await buildServer();
+    await app.ready();
+    const io = attachSocket(app.server);
+    await app.listen({ port: env.PORT, host: env.HOST });
+    stops.push(async () => {
+      io.close();
+      await app.close();
+    });
+  }
+  if (role === 'gateway' || role === 'all') {
+    const { startGateway } = await import('./gateway/index.js');
+    stops.push(await startGateway());
+  }
+  if (role === 'worker' || role === 'all') {
+    const { startWorkers } = await import('./workers/index.js');
+    stops.push(await startWorkers());
+  }
+
+  let closing = false;
+  const shutdown = async (sig: string) => {
+    if (closing) return;
+    closing = true;
+    logger.info({ sig }, 'encerrando...');
+    const timer = setTimeout(() => process.exit(1), 15_000);
+    for (const s of stops.reverse()) await s().catch((err) => logger.error({ err }, 'erro ao encerrar'));
+    await sqlClient.end({ timeout: 5 });
+    clearTimeout(timer);
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('unhandledRejection', (err) => logger.error({ err }, 'unhandledRejection'));
+}
+
+main().catch((err) => {
+  logger.fatal({ err }, `falha ao iniciar (${role})`);
+  process.exit(1);
+});

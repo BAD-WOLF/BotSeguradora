@@ -1,0 +1,95 @@
+# Fluxo de exemplo: Corretora de seguros (cotação), inspirado no BotSeguradora original
+version: 1
+name: Seguradora - Cotação
+segment: seguradora
+variables:
+  empresa: Proteja Seguros
+start: menu
+nodes:
+  menu:
+    type: menu
+    text: "🛡️ *{{empresa}}* — como podemos ajudar?"
+    options:
+      - { label: "Cotação de seguro auto 🚗", next: auto_nome, set: { tipo: auto } }
+      - { label: "Cotação de seguro residencial 🏠", next: res_nome, set: { tipo: residencial } }
+      - { label: "Acionar sinistro 🚨", next: sinistro }
+      - { label: "Agendar vistoria 📅", next: vistoria_dia }
+      - { label: "Falar com corretor 🙋", next: corretor }
+  auto_nome:
+    type: question
+    text: "Qual o seu nome completo?"
+    var: nome
+    next: auto_cpf
+  auto_cpf:
+    type: question
+    text: "Informe seu CPF:"
+    var: cpf
+    validate: { type: cpf }
+    next: auto_modelo
+  auto_modelo:
+    type: question
+    text: "Marca, modelo e ano do veículo?"
+    var: veiculo
+    next: auto_cep
+  auto_cep:
+    type: question
+    text: "CEP de pernoite do veículo:"
+    var: cep
+    validate: { type: regex, pattern: "^\\d{5}-?\\d{3}$", errorText: "CEP inválido. Ex.: 01001-000" }
+    next: enviar
+  res_nome:
+    type: question
+    text: "Qual o seu nome completo?"
+    var: nome
+    next: res_valor
+  res_valor:
+    type: question
+    text: "Valor aproximado do imóvel (R$)?"
+    var: valor_imovel
+    validate: { type: number, min: 10000 }
+    next: enviar
+  enviar:
+    type: action
+    action: http.request
+    description: Envia a cotação para o sistema da corretora (configure a URL)
+    params:
+      method: POST
+      url: "https://exemplo.com/api/cotacoes"
+      body: { tipo: "{{vars.tipo}}", nome: "{{vars.nome}}", dados: "{{vars}}" }
+    onSuccess: obrigado
+    onError: obrigado
+  obrigado:
+    type: end
+    text: "Recebemos sua solicitação de cotação, {{vars.nome}}! Um corretor retornará em até 1 dia útil. ✅"
+    saveSubmission: true
+  sinistro:
+    type: question
+    text: "Descreva brevemente o ocorrido:"
+    var: sinistro
+    next: sinistro_fim
+  sinistro_fim:
+    type: handoff
+    text: "Registramos seu relato. Um especialista vai assumir o atendimento agora. 🚨"
+  vistoria_dia:
+    type: list
+    text: "Escolha o dia da vistoria:"
+    source: dates
+    params: { serviceKey: vistoria, days: 10 }
+    var: dia
+    next: vistoria_hora
+  vistoria_hora:
+    type: list
+    text: "Horários em {{vars.dia.label}}:"
+    source: slots
+    params: { serviceKey: vistoria, date: "{{vars.dia.id}}" }
+    var: hora
+    next: vistoria_ok
+  vistoria_ok:
+    type: action
+    action: appointment.create
+    params: { serviceKey: vistoria, resourceId: "{{vars.hora.meta.resourceId}}", start: "{{vars.hora.id}}" }
+    successText: "Vistoria agendada para {{vars.dia.label}} às {{vars.hora.label}}. ✅"
+    onSuccess: menu
+    onError: vistoria_hora
+  corretor:
+    type: handoff

@@ -1,0 +1,69 @@
+# Deploy
+
+## 1. Servidor
+
+VPS Linux com Docker e Docker Compose (ex.: 2 vCPU / 4 GB para começar). Aponte o DNS `app.seudominio.com.br`
+para o IP e libere as portas 80 e 443.
+
+```bash
+git clone <seu-repo> /opt/agendabot && cd /opt/agendabot
+cp .env.example .env
+openssl rand -base64 48   # → JWT_SECRET
+openssl rand -base64 32   # → ENCRYPTION_KEY  (guarde! sem ela as sessões do WhatsApp não abrem)
+nano .env
+docker compose -f infra/docker-compose.yml --env-file .env up -d --build
+docker compose -f infra/docker-compose.yml --env-file .env exec api node dist/db/seed.js   # opcional: super admin + demo
+```
+
+O Traefik emite o certificado HTTPS sozinho. As migrações rodam quando a `api` sobe.
+
+> Defina `SUPERADMIN_EMAIL` e `SUPERADMIN_PASSWORD` no `.env` antes de rodar o seed; troque a senha no primeiro acesso.
+
+## 2. Google Agenda
+
+1. console.cloud.google.com → novo projeto → ative **Google Calendar API**.
+2. Tela de consentimento OAuth (externo), escopos `calendar.events` e `calendar.readonly`. Para clientes fora da sua
+   organização, o Google exige **verificação do app** (prazo de algumas semanas): comece cedo.
+3. Credenciais → ID do cliente OAuth (aplicativo da Web) → URI de redirecionamento: `https://SEU_DOMINIO/api/google/callback`.
+4. Preencha `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` e reinicie `api` e `worker`.
+
+## 3. Escalar
+
+- **API / worker**: aumente `deploy.replicas` no compose.
+- **Gateway**: cada réplica é um shard. Para 3 shards, duplique o serviço `gateway` como `gateway-0`, `gateway-1`,
+  `gateway-2` com `GATEWAY_SHARD_INDEX=0/1/2` e `GATEWAY_SHARD_COUNT=3` em **todos** os serviços (api e worker também
+  precisam saber o total para rotear comandos). Mudar o total redistribui os números entre os shards: faça numa janela de
+  manutenção (`docker compose up -d` em todos de uma vez). Referência: ~300–500 números por shard com 1 vCPU / 1,5 GB.
+- Postgres e Redis gerenciados (RDS, Cloud SQL, Upstash, etc.) são o próximo passo quando sair de uma VPS.
+- Kubernetes: api/worker como Deployment + HPA; gateway como StatefulSet (índice do pod = shard).
+
+## 4. Monitoramento
+
+```bash
+docker compose -f infra/docker-compose.yml --env-file .env --profile monitoring up -d
+```
+
+Grafana em `https://SEU_DOMINIO/grafana` (admin / `GRAFANA_PASSWORD`), com o Prometheus já configurado como fonte.
+Alertas sugeridos: `agendabot_wa_instances{status="connected"}` caindo, taxa de 5xx, fila `webhooks` crescendo.
+Com `METRICS_TOKEN` definido, configure `authorization` no job `api` do Prometheus.
+
+## 5. Backup e restauração
+
+O serviço `backup` faz `pg_dump` diário em `./backups` (7 diários, 4 semanais, 6 mensais). Copie essa pasta para fora
+do servidor (S3/Backblaze com `rclone`, por exemplo). Guarde a `ENCRYPTION_KEY` junto, em local seguro e separado.
+
+```bash
+make backup-now
+make restore FILE=backups/daily/agendabot-20261210.sql.gz
+```
+
+## 6. CI/CD
+
+- `ci.yml`: a cada PR roda typecheck, testes, migrações do zero e build.
+- `deploy.yml`: ao criar uma tag `v*`, publica as imagens no GHCR e faz deploy via SSH.
+  Secrets: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`. No servidor, faça `docker login ghcr.io` uma vez.
+
+## 7. Atualizar o Baileys
+
+O WhatsApp muda o protocolo com frequência; mantenha `baileys` atualizado (o Dependabot abre PR semanal).
+Teste em um número de homologação antes de liberar: `npm i baileys@latest -w @agendabot/api`.

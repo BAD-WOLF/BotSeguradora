@@ -1,0 +1,141 @@
+# Produção em uma VPS (ex.: 4 vCPU / 8 GB atende centenas de números).
+#   cp .env.example .env && editar
+#   docker compose -f infra/docker-compose.yml --env-file .env up -d
+#   docker compose -f infra/docker-compose.yml --env-file .env --profile monitoring up -d   (com Prometheus + Grafana)
+name: agendabot
+
+x-app: &app
+  image: ${REGISTRY:-ghcr.io/seu-usuario}/agendabot-api:${TAG:-latest}
+  build: { context: .., dockerfile: apps/api/Dockerfile }
+  restart: unless-stopped
+  env_file: ../.env
+  environment:
+    NODE_ENV: production
+    DATABASE_URL: postgres://agendabot:${POSTGRES_PASSWORD}@postgres:5432/agendabot
+    REDIS_URL: redis://redis:6379
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
+services:
+  traefik:
+    image: traefik:v3.3
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --accesslog=true
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: agendabot
+      POSTGRES_USER: agendabot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U agendabot"], interval: 5s, retries: 10 }
+    shm_size: 256mb
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }
+
+  # HTTP + Socket.IO (stateless). Aumente "replicas" para escalar.
+  api:
+    <<: *app
+    command: ["api"]
+    deploy: { replicas: 2 }
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)
+      - traefik.http.routers.api.entrypoints=websecure
+      - traefik.http.routers.api.tls.certresolver=le
+      - traefik.http.services.api.loadbalancer.server.port=3000
+      # sticky para o fallback de long-polling do Socket.IO
+      - traefik.http.services.api.loadbalancer.sticky.cookie=true
+      - traefik.http.services.api.loadbalancer.healthcheck.path=/api/health
+
+  # Conexões WhatsApp (Baileys). Stateful: 1 réplica por shard (gateway-1, gateway-2... ver docs/DEPLOY.md)
+  gateway:
+    <<: *app
+    command: ["gateway"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://agendabot:${POSTGRES_PASSWORD}@postgres:5432/agendabot
+      REDIS_URL: redis://redis:6379
+      GATEWAY_SHARD_INDEX: 0
+      GATEWAY_SHARD_COUNT: 1
+      MIGRATE_ON_START: "false"
+    stop_grace_period: 20s
+
+  # Filas: lembretes, Google Agenda, webhooks
+  worker:
+    <<: *app
+    command: ["worker"]
+
+  web:
+    image: ${REGISTRY:-ghcr.io/seu-usuario}/agendabot-web:${TAG:-latest}
+    build: { context: .., dockerfile: apps/web/Dockerfile }
+    restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.web.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.web.entrypoints=websecure
+      - traefik.http.routers.web.tls.certresolver=le
+      - traefik.http.routers.web.priority=1
+      - traefik.http.services.web.loadbalancer.server.port=80
+
+  # Backup diário do Postgres (inclui as sessões do WhatsApp, criptografadas). Retém 7 dias, 4 semanas, 6 meses.
+  backup:
+    image: prodrigestivill/postgres-backup-local:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: agendabot
+      POSTGRES_USER: agendabot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SCHEDULE: "@daily"
+      BACKUP_KEEP_DAYS: 7
+      BACKUP_KEEP_WEEKS: 4
+      BACKUP_KEEP_MONTHS: 6
+    volumes: [../backups:/backups]
+    depends_on: [postgres]
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    volumes: [./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro, promdata:/prometheus]
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_SERVER_ROOT_URL: https://${DOMAIN}/grafana
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes: [./grafana/provisioning:/etc/grafana/provisioning:ro, grafanadata:/var/lib/grafana]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.grafana.rule=Host(`${DOMAIN}`) && PathPrefix(`/grafana`)
+      - traefik.http.routers.grafana.entrypoints=websecure
+      - traefik.http.routers.grafana.tls.certresolver=le
+      - traefik.http.services.grafana.loadbalancer.server.port=3000
+
+volumes: { pgdata: {}, redisdata: {}, letsencrypt: {}, promdata: {}, grafanadata: {} }

@@ -1,0 +1,355 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`);
+const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () =>
+  timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date());
+const tenantId = () =>
+  uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id, { onDelete: 'cascade' });
+
+export const planEnum = pgEnum('plan', ['trial', 'starter', 'pro', 'business', 'enterprise']);
+export const tenantStatusEnum = pgEnum('tenant_status', ['active', 'past_due', 'suspended', 'cancelled']);
+export const roleEnum = pgEnum('role', ['owner', 'admin', 'agent']);
+export const waStatusEnum = pgEnum('wa_status', ['disconnected', 'connecting', 'qr', 'connected', 'logged_out', 'replaced']);
+export const convStatusEnum = pgEnum('conversation_status', ['bot', 'human', 'closed']);
+export const apptStatusEnum = pgEnum('appointment_status', ['pending', 'confirmed', 'cancelled', 'completed', 'no_show']);
+export const apptSourceEnum = pgEnum('appointment_source', ['whatsapp', 'panel', 'api']);
+export const directionEnum = pgEnum('direction', ['in', 'out']);
+
+export interface TenantSettings {
+  /** rótulo do recurso no painel/bot: "Profissional", "Mesa", "Sala"... */
+  resourceLabel?: string;
+  slotStepMin?: number;
+  minNoticeMin?: number;
+  maxDaysAhead?: number;
+  /** minutos antes do horário para enviar lembretes */
+  reminderOffsetsMin?: number[];
+  reminderTemplate?: string;
+  /** agendamento criado pelo bot já nasce confirmado? */
+  autoConfirm?: boolean;
+  /** número que recebe alertas (handoff, novos agendamentos) */
+  notifyPhone?: string;
+}
+
+export const tenants = pgTable('tenants', {
+  id: id(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull().unique(),
+  plan: planEnum('plan').notNull().default('trial'),
+  status: tenantStatusEnum('status').notNull().default('active'),
+  timezone: text('timezone').notNull().default('America/Sao_Paulo'),
+  settings: jsonb('settings').$type<TenantSettings>().notNull().default({}),
+  trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
+  billingCustomerId: text('billing_customer_id'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const users = pgTable('users', {
+  id: id(),
+  tenantId: tenantId(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  role: roleEnum('role').notNull().default('agent'),
+  isSuperAdmin: boolean('is_super_admin').notNull().default(false),
+  active: boolean('active').notNull().default(true),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const refreshTokens = pgTable(
+  'refresh_tokens',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('refresh_user_idx').on(t.userId)],
+);
+
+export const apiKeys = pgTable('api_keys', {
+  id: id(),
+  tenantId: tenantId(),
+  name: text('name').notNull(),
+  prefix: text('prefix').notNull(),
+  keyHash: text('key_hash').notNull().unique(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const flows = pgTable(
+  'flows',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    format: text('format').$type<'yaml' | 'json'>().notNull().default('yaml'),
+    source: text('source').notNull(),
+    compiled: jsonb('compiled').notNull(),
+    version: integer('version').notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('flows_tenant_idx').on(t.tenantId)],
+);
+
+export const waInstances = pgTable(
+  'wa_instances',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    phone: text('phone'),
+    status: waStatusEnum('status').notNull().default('disconnected'),
+    /** se o gateway deve manter a conexão ativa (false após logout/desligar) */
+    enabled: boolean('enabled').notNull().default(true),
+    flowId: uuid('flow_id').references(() => flows.id, { onDelete: 'set null' }),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('wa_instances_tenant_idx').on(t.tenantId)],
+);
+
+/** Estado de autenticação do Baileys (creds + chaves Signal), criptografado. */
+export const waAuth = pgTable(
+  'wa_auth',
+  {
+    instanceId: uuid('instance_id')
+      .notNull()
+      .references(() => waInstances.id, { onDelete: 'cascade' }),
+    category: text('category').notNull(),
+    keyId: text('key_id').notNull(),
+    value: text('value').notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.instanceId, t.category, t.keyId] })],
+);
+
+export const contacts = pgTable(
+  'contacts',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    jid: text('jid').notNull(),
+    phone: text('phone'),
+    name: text('name'),
+    email: text('email'),
+    optOut: boolean('opt_out').notNull().default(false),
+    tags: jsonb('tags').$type<string[]>().notNull().default([]),
+    fields: jsonb('fields').$type<Record<string, unknown>>().notNull().default({}),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('contacts_tenant_jid_uq').on(t.tenantId, t.jid), index('contacts_phone_idx').on(t.tenantId, t.phone)],
+);
+
+export const conversations = pgTable(
+  'conversations',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    instanceId: uuid('instance_id')
+      .notNull()
+      .references(() => waInstances.id, { onDelete: 'cascade' }),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    status: convStatusEnum('status').notNull().default('bot'),
+    /** estado da sessão do motor de fluxos */
+    state: jsonb('state'),
+    /** agendamento aguardando confirmação via lembrete */
+    pendingConfirmationId: uuid('pending_confirmation_id'),
+    assignedUserId: uuid('assigned_user_id').references(() => users.id, { onDelete: 'set null' }),
+    unread: integer('unread').notNull().default(0),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('conv_instance_contact_uq').on(t.instanceId, t.contactId), index('conv_tenant_idx').on(t.tenantId, t.status)],
+);
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    direction: directionEnum('direction').notNull(),
+    body: text('body').notNull(),
+    waMessageId: text('wa_message_id'),
+    fromBot: boolean('from_bot').notNull().default(false),
+    userId: uuid('user_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('messages_conv_idx').on(t.conversationId, t.createdAt)],
+);
+
+export const submissions = pgTable(
+  'submissions',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    flowId: uuid('flow_id').references(() => flows.id, { onDelete: 'set null' }),
+    contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
+    data: jsonb('data').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('submissions_tenant_idx').on(t.tenantId, t.createdAt)],
+);
+
+export const services = pgTable(
+  'services',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    /** chave estável usada nos fluxos (ex.: "reserva", "vistoria") */
+    key: text('key'),
+    name: text('name').notNull(),
+    description: text('description'),
+    durationMin: integer('duration_min').notNull().default(30),
+    bufferMin: integer('buffer_min').notNull().default(0),
+    priceCents: integer('price_cents'),
+    active: boolean('active').notNull().default(true),
+    sort: integer('sort').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('services_tenant_key_uq').on(t.tenantId, t.key)],
+);
+
+/** Recurso agendável: profissional, mesa/área, sala, veículo, vistoriador... */
+export const resources = pgTable('resources', {
+  id: id(),
+  tenantId: tenantId(),
+  name: text('name').notNull(),
+  kind: text('kind').notNull().default('professional'),
+  capacity: integer('capacity'),
+  googleCalendarId: text('google_calendar_id'),
+  active: boolean('active').notNull().default(true),
+  sort: integer('sort').notNull().default(0),
+  createdAt: createdAt(),
+});
+
+export const resourceServices = pgTable(
+  'resource_services',
+  {
+    resourceId: uuid('resource_id')
+      .notNull()
+      .references(() => resources.id, { onDelete: 'cascade' }),
+    serviceId: uuid('service_id')
+      .notNull()
+      .references(() => services.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.resourceId, t.serviceId] })],
+);
+
+export const availabilityRules = pgTable(
+  'availability_rules',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    resourceId: uuid('resource_id')
+      .notNull()
+      .references(() => resources.id, { onDelete: 'cascade' }),
+    /** 0 = domingo ... 6 = sábado */
+    weekday: integer('weekday').notNull(),
+    start: text('start').notNull(),
+    end: text('end').notNull(),
+  },
+  (t) => [index('avail_resource_idx').on(t.resourceId)],
+);
+
+export const timeOff = pgTable('time_off', {
+  id: id(),
+  tenantId: tenantId(),
+  /** null = vale para todos os recursos (feriado, empresa fechada) */
+  resourceId: uuid('resource_id').references(() => resources.id, { onDelete: 'cascade' }),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+  reason: text('reason'),
+});
+
+export const appointments = pgTable(
+  'appointments',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    resourceId: uuid('resource_id')
+      .notNull()
+      .references(() => resources.id, { onDelete: 'restrict' }),
+    serviceId: uuid('service_id')
+      .notNull()
+      .references(() => services.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
+    instanceId: uuid('instance_id').references(() => waInstances.id, { onDelete: 'set null' }),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    status: apptStatusEnum('status').notNull().default('confirmed'),
+    source: apptSourceEnum('source').notNull().default('whatsapp'),
+    partySize: integer('party_size'),
+    customerName: text('customer_name'),
+    notes: text('notes'),
+    googleEventId: text('google_event_id'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('appt_tenant_start_idx').on(t.tenantId, t.startsAt), index('appt_resource_idx').on(t.resourceId, t.startsAt)],
+);
+
+export const googleIntegrations = pgTable('google_integrations', {
+  tenantId: uuid('tenant_id')
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  email: text('email'),
+  refreshTokenEnc: text('refresh_token_enc').notNull(),
+  defaultCalendarId: text('default_calendar_id').notNull().default('primary'),
+  createdAt: createdAt(),
+});
+
+export const webhooks = pgTable('webhooks', {
+  id: id(),
+  tenantId: tenantId(),
+  url: text('url').notNull(),
+  secret: text('secret').notNull(),
+  events: jsonb('events').$type<string[]>().notNull().default([]),
+  active: boolean('active').notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: id(),
+    tenantId: uuid('tenant_id'),
+    userId: uuid('user_id'),
+    action: text('action').notNull(),
+    meta: jsonb('meta'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('audit_tenant_idx').on(t.tenantId, t.createdAt)],
+);

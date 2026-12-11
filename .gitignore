@@ -1,4 +1,6 @@
 node_modules
-tokens
-screenshot/screenshot.png
-questions/
+dist
+.env
+*.log
+coverage
+backups/

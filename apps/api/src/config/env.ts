@@ -1,0 +1,47 @@
+import { z } from 'zod';
+
+const Env = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  LOG_LEVEL: z.string().default('info'),
+  PORT: z.coerce.number().default(3000),
+  HOST: z.string().default('0.0.0.0'),
+  /** URL pública do painel (redirects do Google, links) */
+  WEB_URL: z.string().url().default('http://localhost:5173'),
+  /** URL pública da API (callback OAuth) */
+  API_URL: z.string().url().default('http://localhost:3000'),
+  CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  DATABASE_URL: z.string().default('postgres://agendabot:agendabot@localhost:5432/agendabot'),
+  DATABASE_POOL: z.coerce.number().default(10),
+  REDIS_URL: z.string().default('redis://localhost:6379'),
+  /** segredo HS256 dos JWT (>= 32 chars) */
+  JWT_SECRET: z.string().min(32).default('dev-secret-change-me-dev-secret-change-me'),
+  /** chave AES-256 em base64 (32 bytes) para criptografar sessões do WhatsApp e tokens do Google */
+  ENCRYPTION_KEY: z.string().default('ZGV2LWtleS1kZXYta2V5LWRldi1rZXktZGV2LWtleSE='),
+  /** sharding do gateway Baileys: cada réplica atende instâncias cujo hash % COUNT == INDEX */
+  GATEWAY_SHARD_INDEX: z.coerce.number().default(0),
+  GATEWAY_SHARD_COUNT: z.coerce.number().default(1),
+  WA_BROWSER_NAME: z.string().default('AgendaBot'),
+  WA_MAX_QR_ATTEMPTS: z.coerce.number().default(5),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  /** e-mail do super admin criado no seed */
+  SUPERADMIN_EMAIL: z.string().email().optional(),
+  SUPERADMIN_PASSWORD: z.string().optional(),
+  /** permite cadastro público de novas empresas (self-service) */
+  ALLOW_SIGNUP: z
+    .string()
+    .default('true')
+    .transform((v) => v === 'true'),
+  TRIAL_DAYS: z.coerce.number().default(14),
+  METRICS_TOKEN: z.string().optional(),
+});
+
+export const env = Env.parse(process.env);
+export const isProd = env.NODE_ENV === 'production';
+
+if (isProd && env.JWT_SECRET.startsWith('dev-secret')) {
+  throw new Error('Defina JWT_SECRET em produção');
+}
+if (isProd && env.ENCRYPTION_KEY === 'ZGV2LWtleS1kZXYta2V5LWRldi1rZXktZGV2LWtleSE=') {
+  throw new Error('Defina ENCRYPTION_KEY em produção (openssl rand -base64 32)');
+}
