@@ -8,6 +8,16 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+  # Imagens Docker: só versões LTS (pares) do Node. As ímpares têm suporte de poucos meses e não servem para produção.
   - package-ecosystem: docker
     directory: /apps/api
     schedule: { interval: monthly }
+    ignore:
+      - dependency-name: node
+        versions: [">=23 <24", ">=25 <26", ">=27 <28", ">=29 <30"]
+  - package-ecosystem: docker
+    directory: /apps/web
+    schedule: { interval: monthly }
+    ignore:
+      - dependency-name: node
+        versions: [">=23 <24", ">=25 <26", ">=27 <28", ">=29 <30"]
