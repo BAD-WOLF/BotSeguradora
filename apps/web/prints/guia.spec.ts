@@ -23,7 +23,8 @@ test('gera os prints do guia', async ({ page, request }) => {
   await page.getByLabel('Nome da empresa').fill('Barbearia do Zé');
   await page.getByLabel('Seu nome').fill('José Silva');
   await page.getByLabel('E-mail').fill('barbeariadoze@gmail.com');
-  await page.getByLabel(/Senha/).fill('minhasenha123');
+  await page.getByLabel(/^Senha/).fill('minhasenha123');
+  await page.getByLabel('Confirme a senha').fill('minhasenha123');
   await shot(page, '01-cadastro');
 
   // 1b. confirmar e-mail (conta nova de verdade)

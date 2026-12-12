@@ -6,7 +6,7 @@ import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import Fastify, { type FastifyError } from 'fastify';
 import { sql } from 'drizzle-orm';
-import { env } from '../config/env.js';
+import { devMailbox, env } from '../config/env.js';
 import { db } from '../db/client.js';
 import { safeEqual } from '../lib/crypto.js';
 import { AppError } from '../lib/errors.js';
@@ -101,6 +101,9 @@ export async function buildServer() {
     req.log.error({ err }, 'erro não tratado');
     return reply.code(500).send({ error: 'internal', message: 'Erro interno' });
   });
+
+  // configuração pública do painel (sem segredos). devMailbox só existe no ambiente de desenvolvimento com Mailpit
+  app.get('/api/app-config', { schema: { hide: true } }, async () => ({ devMailbox }));
 
   app.get('/api/health', { schema: { hide: true } }, async () => {
     await db.execute(sql`select 1`);

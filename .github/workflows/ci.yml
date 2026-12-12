@@ -142,6 +142,10 @@ jobs:
           case "$code" in 2??) ;; *) echo "cadastro respondeu $code: $(cat /tmp/cadastro.json)"; exit 1 ;; esac
           for i in $(seq 1 30); do curl -sf localhost:8025/api/v1/messages | grep -q cidevteste@gmail.com && break; sleep 1; done
           curl -sf localhost:8025/api/v1/messages | grep -q cidevteste@gmail.com
+          # o painel manda abrir o Mailpit (não o Gmail) e o log da API traz onde ver e o link de confirmação
+          curl -sf localhost:5173/api/app-config | grep -q '"devMailbox":"http://localhost:8025"'
+          make -s dev-logs-ci | grep -q "entregue no Mailpit"
+          make -s dev-logs-ci | grep -q "verificar-email?token="
       - name: A API recarrega ao salvar um arquivo
         run: |
           echo "// ci" >> apps/api/src/main.ts

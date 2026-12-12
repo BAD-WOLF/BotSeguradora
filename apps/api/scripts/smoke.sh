@@ -250,6 +250,10 @@ json -X DELETE "$BASE/admin/google" >/dev/null
 json "$BASE/admin/google" | jq -e '.configured == (.source == "env")' >/dev/null || fail "remover Google"
 echo "ok Google Agenda configurável pelo painel"
 
+# a caixa de e-mails de teste (Mailpit) nunca aparece fora do desenvolvimento
+curl -sf "$BASE/app-config" | jq -e '.devMailbox == null' >/dev/null || fail "app-config expôs a caixa de teste fora do desenvolvimento"
+echo "ok caixa de e-mails de teste só no desenvolvimento"
+
 curl -sf "$BASE/docs/json" | jq -e '.paths | length > 30' >/dev/null || fail swagger
 echo "ok swagger"
 echo "SMOKE OK"

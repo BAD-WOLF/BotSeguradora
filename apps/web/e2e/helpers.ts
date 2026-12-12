@@ -20,7 +20,8 @@ export async function newAccount(page: Page, company = 'Barbearia Plano') {
   await page.getByLabel('Nome da empresa').fill(company);
   await page.getByLabel('Seu nome').fill('Dono');
   await page.getByLabel('E-mail').fill(email);
-  await page.getByLabel(/Senha/).fill('senhaforte123');
+  await page.getByLabel(/^Senha/).fill('senhaforte123');
+  await page.getByLabel('Confirme a senha').fill('senhaforte123');
   await page.getByRole('button', { name: /Começar teste grátis/ }).click();
   await expect(page.getByRole('heading', { name: /Confirme o seu e-mail/ })).toBeVisible();
   let link = '';

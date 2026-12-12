@@ -40,7 +40,8 @@ test('primeiro acesso: confirma o e-mail, vai ao guia e só sai ao concluir', as
   await page.getByLabel('Nome da empresa').fill('Salão Teste');
   await page.getByLabel('Seu nome').fill('Ana');
   await page.getByLabel('E-mail').fill(email);
-  await page.getByLabel(/Senha/).fill('senhaforte123');
+  await page.getByLabel(/^Senha/).fill('senhaforte123');
+  await page.getByLabel('Confirme a senha').fill('senhaforte123');
   await page.getByRole('button', { name: /Começar teste grátis/ }).click();
 
   // antes de tudo: confirmar o e-mail (o link chega por e-mail; nos testes vem da caixa de saída)
@@ -102,4 +103,18 @@ test('"Como usar" muda conforme o plano escolhido', async ({ page }) => {
   await page.getByRole('tab', { name: 'Equipe' }).click();
   await expect(steps.getByRole('heading', { name: 'Ligue ao seu sistema (para programadores)' })).toBeVisible();
   await expect(locked).toHaveCount(0);
+});
+
+test('cadastro exige a senha confirmada', async ({ page }) => {
+  await page.goto('/register');
+  await page.getByLabel('Nome da empresa').fill('Salão Confere');
+  await page.getByLabel('Seu nome').fill('Ana');
+  await page.getByLabel('E-mail').fill('salao.confere@gmail.com');
+  await page.getByLabel(/^Senha/).fill('senhaforte123');
+  await page.getByLabel('Confirme a senha').fill('senhaforte124');
+  await expect(page.getByText('As senhas não são iguais.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Começar teste grátis/ })).toBeDisabled();
+  await page.getByLabel('Confirme a senha').fill('senhaforte123');
+  await expect(page.getByText('As senhas não são iguais.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Começar teste grátis/ })).toBeEnabled();
 });

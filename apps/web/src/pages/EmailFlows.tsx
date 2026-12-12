@@ -5,6 +5,7 @@ import { Logo } from '../components/Logo';
 import { Icon } from '../components/icons';
 import { Button, ErrorText, Field, Input } from '../components/ui';
 import { api } from '../lib/api';
+import { useAppConfig } from '../lib/appConfig';
 import { useAuth } from '../lib/auth';
 
 export const GMAIL_HINT = 'Use o seu e-mail do Gmail (termina com @gmail.com). Vamos mandar um link para confirmar.';
@@ -16,6 +17,32 @@ export function gmailProblem(email: string): string | null {
   if (!e.endsWith('@gmail.com')) return 'Use um e-mail @gmail.com. Outros e-mails não são aceitos.';
   if (e.split('@')[0]!.includes('+')) return 'Use o seu e-mail do Gmail sem o “+”.';
   return null;
+}
+
+/**
+ * Botão para abrir a caixa de e-mail. No desenvolvimento (make dev) nada sai de verdade: os e-mails ficam no Mailpit,
+ * e o botão abre ele. Fora do desenvolvimento, abre o Gmail.
+ */
+function MailboxButton({ gmail }: { gmail: string }) {
+  const devMailbox = useAppConfig().data?.devMailbox;
+  const cls = 'flex w-full items-center justify-center rounded-lg bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-solid-hover';
+  if (devMailbox) {
+    return (
+      <div className="space-y-2" data-testid="dev-mailbox">
+        <a href={devMailbox} target="_blank" rel="noreferrer" className={cls}>
+          Abrir a caixa de e-mails de teste (Mailpit)
+        </a>
+        <p className="text-center text-xs text-zinc-500">
+          Ambiente de desenvolvimento: nenhum e-mail sai de verdade. Todos chegam em <a href={devMailbox} target="_blank" rel="noreferrer" className="underline">{devMailbox}</a>.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <a href={gmail} target="_blank" rel="noreferrer" className={cls}>
+      Abrir o Gmail
+    </a>
+  );
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -38,6 +65,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 /** Tela que aparece para quem entrou mas ainda não confirmou o e-mail. Não dá para usar o painel antes. */
 export function VerifyEmailPending() {
   const { user, logout } = useAuth();
+  const devMailbox = useAppConfig().data?.devMailbox;
   const [cooldown, setCooldown] = useState(0);
   const timer = useRef<number>(undefined);
   useEffect(() => () => window.clearInterval(timer.current), []);
@@ -54,10 +82,8 @@ export function VerifyEmailPending() {
         <p>
           Enviamos um link para <b>{user?.email}</b>. Abra o e-mail e toque em <b>“Confirmar meu e-mail”</b>.
         </p>
-        <p className="text-sm text-zinc-500">Não achou? Olhe também em “Promoções” e “Spam”. O link vale por 48 horas.</p>
-        <a href="https://mail.google.com/mail/u/0/#search/Sempraberto" target="_blank" rel="noreferrer" className="flex w-full items-center justify-center rounded-lg bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-solid-hover">
-          Abrir o Gmail
-        </a>
+        {!devMailbox && <p className="text-sm text-zinc-500">Não achou? Olhe também em “Promoções” e “Spam”. O link vale por 48 horas.</p>}
+        <MailboxButton gmail="https://mail.google.com/mail/u/0/#search/Sempraberto" />
         <Button variant="secondary" className="w-full" onClick={() => resend.mutate()} disabled={resend.isPending || cooldown > 0}>
           {cooldown > 0 ? `Reenviar em ${cooldown}s` : resend.isSuccess ? 'Reenviado. Reenviar de novo' : 'Reenviar o e-mail'}
         </Button>
@@ -118,7 +144,7 @@ export function ForgotPasswordPage() {
       {m.isSuccess ? (
         <div className="space-y-3 text-zinc-700">
           <p>Se existir uma conta com <b>{email}</b>, você vai receber um e-mail com um link para criar uma senha nova. O link vale por 1 hora.</p>
-          <a href="https://mail.google.com" target="_blank" rel="noreferrer" className="flex w-full items-center justify-center rounded-lg bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white">Abrir o Gmail</a>
+          <MailboxButton gmail="https://mail.google.com" />
           <Link to="/login" className="block text-center text-sm text-brand-700 underline">Voltar para entrar</Link>
         </div>
       ) : (

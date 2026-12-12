@@ -88,6 +88,8 @@ const Env = z.object({
   MAIL_FROM: z.string().optional(),
   /** "smtp" envia de verdade; "outbox" só guarda (desenvolvimento e testes automáticos, nunca em produção) */
   EMAIL_TRANSPORT: z.enum(['smtp', 'outbox']).optional(),
+  /** só no desenvolvimento: endereço da caixa de e-mails de teste (Mailpit), mostrado no painel e nos logs */
+  DEV_MAILBOX_URL: z.string().url().optional(),
   /** domínios aceitos no cadastro (separados por vírgula). Padrão: só Gmail, para barrar e-mails temporários */
   ALLOWED_EMAIL_DOMAINS: z.string().default('gmail.com'),
   /** armazenamento de imagens: "local" (pasta/volume compartilhado) ou "s3" (AWS S3, Cloudflare R2, MinIO, Backblaze B2...) */
@@ -118,6 +120,14 @@ const Env = z.object({
 export const env = Env.parse(process.env);
 export const isProd = env.NODE_ENV === 'production';
 export const emailTransport: 'smtp' | 'outbox' = env.EMAIL_TRANSPORT ?? (env.SMTP_HOST ? 'smtp' : 'outbox');
+/**
+ * Caixa de e-mails de teste (Mailpit) do make dev: só fora de produção e só quando o SMTP é o local. Com um SMTP de
+ * verdade no .env.dev, os e-mails saem de verdade e o painel volta a mandar abrir o Gmail.
+ */
+export const devMailbox: string | null =
+  !isProd && env.DEV_MAILBOX_URL && emailTransport === 'smtp' && /^(mailpit|localhost|127\.0\.0\.1)$/.test(env.SMTP_HOST ?? '')
+    ? env.DEV_MAILBOX_URL.replace(/\/$/, '')
+    : null;
 
 if (isProd && emailTransport === 'outbox' && process.env.CI !== 'true') {
   throw new Error('Configure o envio de e-mails (SMTP_HOST, SMTP_USER, SMTP_PASS, MAIL_FROM) para produção');

@@ -31,6 +31,8 @@ x-node: &node
     SMTP_HOST: ${SMTP_HOST:-mailpit}
     SMTP_PORT: ${SMTP_PORT:-1025}
     MAIL_FROM: ${MAIL_FROM:-Sempraberto <nao-responda@sempraberto.local>}
+    # onde o painel e os logs mandam ver os e-mails (só vale enquanto o SMTP for o Mailpit)
+    DEV_MAILBOX_URL: http://localhost:${DEV_MAIL_PORT:-8025}
     UPLOADS_DIR: /data/uploads
     BILLING_ALLOW_SIMULATED_PAYMENTS: ${BILLING_ALLOW_SIMULATED_PAYMENTS:-true}
     # Efí de teste (serviço "efi"): Pix e boleto funcionam sem conta. Para a homologação real da Efí, no .env.dev:
@@ -61,7 +63,8 @@ services:
 
   mailpit:
     image: axllent/mailpit:latest
-    ports: ["${DEV_MAIL_PORT:-8025}:8025"]
+    # 8025: a caixa de e-mails no navegador. 1025: o SMTP, aberto para o make dev-local (API fora do container)
+    ports: ["${DEV_MAIL_PORT:-8025}:8025", "${DEV_SMTP_PORT:-1025}:1025"]
     environment: { MP_SMTP_AUTH_ACCEPT_ANY: "1", MP_SMTP_AUTH_ALLOW_INSECURE: "1" }
 
   # prepara node_modules, motor de fluxos, migrações e dados de exemplo; termina e libera os outros serviços
