@@ -46,6 +46,8 @@ jobs:
       REDIS_URL: redis://localhost:6379
       LOG_LEVEL: warn
       AUTH_RATE_LIMIT: 500
+      # smoke e testes do painel saem todos do mesmo IP, na mesma janela de 1 minuto
+      RATE_LIMIT_MAX: 5000
       UPLOADS_DIR: /tmp/uploads
       # testes automáticos não mandam e-mail de verdade: o link fica na caixa de saída de testes
       EMAIL_TRANSPORT: outbox

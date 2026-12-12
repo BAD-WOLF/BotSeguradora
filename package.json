@@ -24,5 +24,11 @@
     "seed": "npm run seed -w @sempraberto/api",
     "prepare": "node -e \"process.exit(require('fs').existsSync('scripts/git/install-hooks.sh')?0:1)\" && sh scripts/git/install-hooks.sh || true",
     "test:git": "sh scripts/git/test-wiki-sync.sh"
+  },
+  "overrides": {
+    "ws": "^8.23.0",
+    "@esbuild-kit/core-utils": {
+      "esbuild": ">=0.25.0"
+    }
   }
 }

@@ -58,7 +58,7 @@ export async function buildServer() {
   await app.register(cors, { origin: env.CORS_ORIGINS.split(','), credentials: true });
   await app.register(cookie);
   await app.register(rateLimit, {
-    max: 300,
+    max: env.RATE_LIMIT_MAX,
     timeWindow: '1 minute',
     redis,
     // por IP. (Antes usava o começo do X-Api-Key: qualquer valor inventado ganhava uma cota nova.)
