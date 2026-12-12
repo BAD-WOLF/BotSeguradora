@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { FlowDocumentInput } from './schema.js';
+import { ImageRef, type FlowDocumentInput } from './schema.js';
 
 /**
  * Formato "menu-tree": a forma visual e recursiva que o painel usa para pessoas sem conhecimento técnico.
@@ -18,8 +18,8 @@ export interface BuilderQuestion {
 }
 
 export type BuilderStep =
-  | { type: 'menu'; id: string; text: string; options: BuilderOption[] }
-  | { type: 'message'; id: string; text: string; then: 'back' | 'main' | 'end' }
+  | { type: 'menu'; id: string; text: string; image?: string; options: BuilderOption[] }
+  | { type: 'message'; id: string; text: string; image?: string; then: 'back' | 'main' | 'end' }
   | {
       type: 'schedule';
       id: string;
@@ -39,6 +39,8 @@ export interface BuilderOption {
   id: string;
   label: string;
   emoji?: string;
+  /** foto da opção ("media:<id>" ou URL https) */
+  image?: string;
   step: BuilderStep;
 }
 
@@ -48,7 +50,7 @@ export interface BuilderFlow {
   name: string;
   segment?: string;
   greeting: string;
-  menu: { type: 'menu'; id: string; text: string; options: BuilderOption[] };
+  menu: { type: 'menu'; id: string; text: string; image?: string; options: BuilderOption[] };
   closingText?: string;
 }
 
@@ -59,7 +61,7 @@ const Question = z.object({ id: Id, label: z.string().min(1).max(200), kind: z.e
 const Step: z.ZodType<BuilderStep> = z.lazy(() =>
   z.discriminatedUnion('type', [
     MenuStep,
-    z.object({ type: z.literal('message'), id: Id, text: z.string().min(1).max(4000), then: z.enum(['back', 'main', 'end']).default('back') }),
+    z.object({ type: z.literal('message'), id: Id, text: z.string().min(1).max(4000), image: ImageRef.optional(), then: z.enum(['back', 'main', 'end']).default('back') }),
     z.object({
       type: z.literal('schedule'),
       id: Id,
@@ -85,13 +87,14 @@ const Step: z.ZodType<BuilderStep> = z.lazy(() =>
 ) as z.ZodType<BuilderStep>;
 
 const Option: z.ZodType<BuilderOption> = z.lazy(() =>
-  z.object({ id: Id, label: z.string().min(1, 'Opção sem nome').max(60), emoji: z.string().max(8).optional(), step: Step }),
+  z.object({ id: Id, label: z.string().min(1, 'Opção sem nome').max(60), emoji: z.string().max(8).optional(), image: ImageRef.optional(), step: Step }),
 ) as z.ZodType<BuilderOption>;
 
 const MenuStep = z.object({
   type: z.literal('menu'),
   id: Id,
   text: z.string().min(1, 'Escreva o texto do menu').max(1000),
+  image: ImageRef.optional(),
   options: z.array(Option).min(1, 'O menu precisa de pelo menos uma opção').max(10, 'Use no máximo 10 opções por menu'),
 });
 
@@ -149,11 +152,12 @@ export function compileBuilder(flow: BuilderFlow): FlowDocumentInput {
   const MAIN = nid('m_main');
   const label = (o: BuilderOption) => (o.emoji ? `${o.label} ${o.emoji}` : o.label);
 
-  const compileMenu = (m: { id: string; text: string; options: BuilderOption[] }, id: string) => {
+  const compileMenu = (m: { id: string; text: string; image?: string; options: BuilderOption[] }, id: string) => {
     nodes[id] = {
       type: 'menu',
       text: m.text,
-      options: m.options.map((o) => ({ label: label(o), next: compileStep(o.step, id) })),
+      ...(m.image ? { image: m.image } : {}),
+      options: m.options.map((o) => ({ label: label(o), next: compileStep(o.step, id), ...(o.image ? { image: o.image } : {}) })),
     };
   };
 
@@ -168,10 +172,15 @@ export function compileBuilder(flow: BuilderFlow): FlowDocumentInput {
       }
       case 'message': {
         const id = nid(p);
-        if (s.then === 'end') {
+        if (s.then === 'end' && s.image) {
+          // foto + despedida: mensagem com imagem seguida do fim da conversa
+          const end = nid(`${p}_fim`);
+          nodes[id] = { type: 'message', text: s.text, image: s.image, next: end };
+          nodes[end] = { type: 'end' };
+        } else if (s.then === 'end') {
           nodes[id] = { type: 'end', text: s.text };
         } else {
-          nodes[id] = { type: 'message', text: s.text, next: s.then === 'main' ? MAIN : parent };
+          nodes[id] = { type: 'message', text: s.text, ...(s.image ? { image: s.image } : {}), next: s.then === 'main' ? MAIN : parent };
         }
         return id;
       }

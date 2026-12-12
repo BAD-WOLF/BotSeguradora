@@ -6,6 +6,7 @@ import type { Resource, Service } from '../../lib/types';
 import { Icon } from '../icons';
 import { Button, cx, Field, Input, Select, Textarea } from '../ui';
 import { FriendlyText } from './FriendlyText';
+import { ImagePicker } from '../ImagePicker';
 
 type Props<T extends Step['type']> = { step: Extract<Step, { type: T }>; onChange: (s: Step) => void; segment?: string; resourceLabel: string };
 
@@ -30,6 +31,7 @@ export function MessageEditor({ step, onChange }: Props<'message'>) {
       <Field label="O que o robô vai responder">
         <FriendlyText rows={4} value={step.text} onChange={(text) => onChange({ ...step, text })} placeholder="Ex.: Ficamos na Rua das Flores, 123. Abrimos de segunda a sábado, das 9h às 19h." />
       </Field>
+      <ImagePicker label="Foto (opcional)" hint="Vai como foto, com o texto acima na legenda. Ex.: cardápio, tabela de preços, mapa." value={step.image} onChange={(image) => onChange({ ...step, image })} />
       <div>
         <div className="mb-1.5 text-sm font-medium text-zinc-700">E depois?</div>
         <div className="grid gap-2 sm:grid-cols-3">

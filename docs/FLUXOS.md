@@ -34,13 +34,25 @@ implementação de referência; qualquer front pode gerar este JSON e usar `POST
 
 | Passo (`step.type`) | Campos | O que faz |
 |---|---|---|
-| `menu` | `text`, `options[]` (1 a 10) | submenu; "0 Voltar" aparece sozinho |
-| `message` | `text`, `then`: `back` \| `main` \| `end` | responde e volta ao menu, ao principal ou encerra |
+| `menu` | `text`, `image?`, `options[]` (1 a 10) | submenu; "0 Voltar" aparece sozinho |
+| `message` | `text`, `image?`, `then`: `back` \| `main` \| `end` | responde (com foto, se houver) e volta ao menu, ao principal ou encerra |
 | `schedule` | `serviceId?` (fixo), `askResource`, `askPartySize?`, `askNotes?`, `doneText?` | agendamento completo com confirmação; lista com 1 item é escolhida sozinha |
 | `appointments` | — | lista e cancela agendamentos do cliente |
 | `form` | `intro?`, `questions[{label, kind}]`, `doneText`, `notifyTeam?`, `sendTo?` (URL) | perguntas validadas; salva em Respostas |
 | `human` | `text?` | transfere para atendimento humano |
 | `end` | `text` | despedida |
+
+### Imagens
+
+Qualquer opção (`options[].image`), menu (`menu.image`, capa) e mensagem (`step.image`) aceita uma imagem:
+`"media:<id>"` (enviada por `POST /api/media`) ou uma URL `https://`. Como o WhatsApp mostra:
+
+- **foto na opção**: antes do menu, uma foto por opção com a legenda `1️⃣ Nome da opção`; depois o menu em texto;
+- **capa do menu**: o menu inteiro vai como legenda da foto (legendas acima de ~1000 caracteres vão como texto separado);
+- **mensagem com foto**: foto com o texto na legenda;
+- **serviços e profissionais** com foto (`image` em `/services` e `/resources`) aparecem com foto nas listas do agendamento.
+
+Imagens de outra empresa são recusadas ao salvar. Se uma imagem for apagada depois, o robô envia só o texto.
 
 Tipos de pergunta (`kind`): `text, name, phone, email, cpf, cnpj, date, time, number, yesno`.
 `id`s: letras, números, `_` e `-` (o painel gera aleatórios). Erros de validação voltam com o caminho
@@ -94,8 +106,8 @@ Nas ações, `"{{vars}}"` sozinho passa o objeto inteiro (não vira texto).
 
 | Tipo | Campos | Comportamento |
 |---|---|---|
-| `message` | `text`, `next?` | Envia e segue. Sem `next`, encerra. |
-| `menu` | `text`, `options[{label, next, aliases?, set?}]`, `var?`, `invalidText?` | Opções numeradas. Aceita o número, o texto da opção ou um alias. `set` grava valores em `vars`. |
+| `message` | `text`, `image?`, `next?` | Envia (como foto com legenda, se houver `image`) e segue. Sem `next`, encerra. |
+| `menu` | `text`, `image?` (capa), `options[{label, next, image?, aliases?, set?}]`, `var?`, `invalidText?` | Opções numeradas. Aceita o número, o texto da opção ou um alias. `set` grava valores em `vars`. |
 | `question` | `text`, `var`, `next`, `validate?`, `maxRetries?`, `onMaxRetries?` | Pergunta livre com validação. |
 | `list` | `text`, `source`, `params?`, `var`, `next`, `emptyText?`, `onEmpty?` | Menu com itens dinâmicos (ver fontes). Guarda `{id, label, meta}` em `var`. |
 | `action` | `action`, `params?`, `var?`, `successText?`, `errorText?`, `onSuccess?`, `onError?` | Executa uma ação. Sem `onError`, volta ao último menu. |

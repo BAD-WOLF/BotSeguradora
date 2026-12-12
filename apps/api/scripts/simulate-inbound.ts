@@ -9,7 +9,16 @@ import { createInboundHandler } from '../src/gateway/inbound.js';
 import type { SessionManager } from '../src/gateway/session-manager.js';
 
 const sent: string[] = [];
-const fakeManager = { sendText: async (_i: string, _to: string, text: string) => { sent.push(text); return `fake-${sent.length}`; } } as unknown as SessionManager;
+const fakeManager = {
+  sendText: async (_i: string, _to: string, text: string) => {
+    sent.push(text);
+    return `fake-${sent.length}`;
+  },
+  sendImage: async (_i: string, _to: string, image: Buffer, caption?: string) => {
+    sent.push(`[foto ${image.length} bytes] ${caption ?? ''}`);
+    return `fake-${sent.length}`;
+  },
+} as unknown as SessionManager;
 const handler = createInboundHandler(() => fakeManager);
 
 const [inst] = await db.select().from(schema.waInstances).limit(1);

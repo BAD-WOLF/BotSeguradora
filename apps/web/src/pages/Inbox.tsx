@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, cx, Empty, ErrorText, PageHeader, Textarea } from '../components/ui';
 import { api } from '../lib/api';
+import { ImagePicker } from '../components/ImagePicker';
+import { imageUrl } from '../lib/media';
 import { useRealtime } from '../lib/socket';
 import type { Conversation, Message } from '../lib/types';
 
@@ -53,6 +55,7 @@ export default function InboxPage() {
 function Chat({ conv }: { conv: Conversation }) {
   const qc = useQueryClient();
   const [text, setText] = useState('');
+  const [photo, setPhoto] = useState<string | undefined>();
   const bottom = useRef<HTMLDivElement>(null);
   const msgs = useQuery({ queryKey: ['messages', conv.id], queryFn: () => api<Message[]>(`/conversations/${conv.id}/messages?limit=100`) });
   useRealtime<Message>('message:new', (m) => {
@@ -62,7 +65,7 @@ function Chat({ conv }: { conv: Conversation }) {
     bottom.current?.scrollIntoView({ behavior: 'smooth' });
   }, [msgs.data?.length]);
 
-  const send = useMutation({ mutationFn: () => api(`/conversations/${conv.id}/reply`, { body: { text } }), onSuccess: () => { setText(''); void qc.invalidateQueries({ queryKey: ['conversations'] }); } });
+  const send = useMutation({ mutationFn: () => api(`/conversations/${conv.id}/reply`, { body: { text, image: photo } }), onSuccess: () => { setText(''); setPhoto(undefined); void qc.invalidateQueries({ queryKey: ['conversations'] }); } });
   const toggle = useMutation({ mutationFn: () => api(`/conversations/${conv.id}/${conv.status === 'human' ? 'release' : 'takeover'}`, { method: 'POST' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['conversations'] }) });
 
   return (
@@ -80,7 +83,8 @@ function Chat({ conv }: { conv: Conversation }) {
         {msgs.data?.map((m) => (
           <div key={m.id} className={cx('flex', m.direction === 'out' ? 'justify-end' : 'justify-start')}>
             <div className={cx('max-w-[75%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm shadow-sm', m.direction === 'out' ? (m.fromBot ? 'bg-brand-100 text-brand-900' : 'bg-brand-solid text-white') : 'bg-surface')}>
-              {m.body}
+              {m.image && <img src={imageUrl(m.image)} alt="" className="mb-1 max-h-60 rounded-lg object-cover" />}
+              {m.body !== '[imagem]' && m.body}
               <div className={cx('mt-1 text-[10px]', m.direction === 'out' && !m.fromBot ? 'text-white/70' : 'text-zinc-400')}>
                 {m.fromBot && '🤖 '}{new Date(m.createdAt).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
               </div>
@@ -89,10 +93,11 @@ function Chat({ conv }: { conv: Conversation }) {
         ))}
         <div ref={bottom} />
       </div>
-      <form className="flex gap-2 border-t border-zinc-100 p-3" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send.mutate(); }}>
+      <form className="flex items-end gap-2 border-t border-zinc-100 p-3" onSubmit={(e) => { e.preventDefault(); if (text.trim() || photo) send.mutate(); }}>
+        <ImagePicker variant="thumb" value={photo} onChange={setPhoto} />
         <Textarea rows={2} className="flex-1 resize-none" placeholder={conv.status === 'human' ? 'Digite sua resposta…' : 'Ao responder, você assume a conversa e o bot pausa'} value={text} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (text.trim()) send.mutate(); } }} />
-        <Button disabled={send.isPending || !text.trim()}>Enviar</Button>
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (text.trim() || photo) send.mutate(); } }} />
+        <Button disabled={send.isPending || (!text.trim() && !photo)}>Enviar</Button>
       </form>
       {send.error && <div className="px-3 pb-3"><ErrorText error={send.error} /></div>}
     </div>

@@ -16,5 +16,7 @@ logs:
 	$(COMPOSE) logs -f --tail=200 api gateway worker
 backup-now:
 	$(COMPOSE) exec backup /backup.sh
+backup-uploads: ## fotos enviadas (só com STORAGE_DRIVER=local)
+	mkdir -p backups/uploads && $(COMPOSE) cp api:/app/uploads/. backups/uploads/
 restore:        ## make restore FILE=backups/daily/agendabot-XXXX.sql.gz
 	gunzip -c $(FILE) | $(COMPOSE) exec -T postgres psql -U agendabot agendabot

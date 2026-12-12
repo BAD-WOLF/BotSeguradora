@@ -6,11 +6,16 @@ import { authenticate, requireRole } from '../../http/auth.js';
 import { docs, IdParams, parse } from '../../http/zod.js';
 import { notFound } from '../../lib/errors.js';
 import { assertWithinLimit } from '../billing/plans.js';
+import { assertMediaOwned } from '../media/service.js';
+
+/** foto: imagem enviada (media:<id>) ou URL https */
+const Image = z.string().regex(/^(media:[0-9a-fA-F-]{36}|https:\/\/\S+)$/).max(2000).nullable().optional();
 
 const Service = z.object({
   key: z.string().regex(/^[a-z0-9_-]+$/).max(40).nullable().optional(),
   name: z.string().min(1).max(80),
   description: z.string().max(500).nullable().optional(),
+  image: Image,
   durationMin: z.number().int().min(5).max(1440),
   bufferMin: z.number().int().min(0).max(240).default(0),
   priceCents: z.number().int().min(0).nullable().optional(),
@@ -22,6 +27,7 @@ const Resource = z.object({
   name: z.string().min(1).max(80),
   kind: z.string().max(30).default('professional'),
   capacity: z.number().int().min(1).nullable().optional(),
+  image: Image,
   googleCalendarId: z.string().max(200).nullable().optional(),
   active: z.boolean().default(true),
   sort: z.number().int().default(0),
@@ -44,13 +50,17 @@ export default async function catalogRoutes(app: FastifyInstance) {
     db.select().from(schema.services).where(eq(schema.services.tenantId, req.auth.tenantId)).orderBy(asc(schema.services.sort), asc(schema.services.name)),
   );
   app.post('/services', { ...admin, ...docs({ tags: ['catálogo'], summary: 'Criar serviço', body: Service }) }, async (req, reply) => {
-    const [s] = await db.insert(schema.services).values({ ...parse(Service, req.body), tenantId: req.auth.tenantId }).returning();
+    const body = parse(Service, req.body);
+    await assertMediaOwned(req.auth.tenantId, body);
+    const [s] = await db.insert(schema.services).values({ ...body, tenantId: req.auth.tenantId }).returning();
     reply.code(201);
     return s;
   });
   app.patch('/services/:id', { ...admin, ...docs({ tags: ['catálogo'], summary: 'Editar serviço', params: IdParams, body: Service.partial() }) }, async (req) => {
     const { id } = parse(IdParams, req.params);
-    const [s] = await db.update(schema.services).set(parse(Service.partial(), req.body)).where(and(eq(schema.services.id, id), eq(schema.services.tenantId, req.auth.tenantId))).returning();
+    const body = parse(Service.partial(), req.body);
+    await assertMediaOwned(req.auth.tenantId, body);
+    const [s] = await db.update(schema.services).set(body).where(and(eq(schema.services.id, id), eq(schema.services.tenantId, req.auth.tenantId))).returning();
     if (!s) throw notFound('Serviço');
     return s;
   });
@@ -94,6 +104,7 @@ export default async function catalogRoutes(app: FastifyInstance) {
 
   app.post('/resources', { ...admin, ...docs({ tags: ['catálogo'], summary: 'Criar recurso', body: Resource }) }, async (req, reply) => {
     const { serviceIds, availability, ...b } = parse(Resource, req.body);
+    await assertMediaOwned(req.auth.tenantId, b);
     await assertWithinLimit(req.auth.tenantId, 'resources');
     const [r] = await db.insert(schema.resources).values({ ...b, tenantId: req.auth.tenantId }).returning();
     await saveRelations(req.auth.tenantId, r!.id, { serviceIds, availability });
@@ -103,6 +114,7 @@ export default async function catalogRoutes(app: FastifyInstance) {
   app.patch('/resources/:id', { ...admin, ...docs({ tags: ['catálogo'], summary: 'Editar recurso', params: IdParams, body: Resource.partial() }) }, async (req) => {
     const { id } = parse(IdParams, req.params);
     const { serviceIds, availability, ...b } = parse(Resource.partial(), req.body);
+    await assertMediaOwned(req.auth.tenantId, b);
     const [r] = Object.keys(b).length
       ? await db.update(schema.resources).set(b).where(and(eq(schema.resources.id, id), eq(schema.resources.tenantId, req.auth.tenantId))).returning()
       : await db.select().from(schema.resources).where(and(eq(schema.resources.id, id), eq(schema.resources.tenantId, req.auth.tenantId)));

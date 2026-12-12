@@ -65,3 +65,27 @@ test('agenda e conexões abrem sem erro', async ({ page }) => {
   await expect(page.getByText('Os horários começam de quanto em quanto tempo?')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('robô: colocar foto numa opção e na capa do menu', async ({ page }) => {
+  await login(page);
+  await page.getByRole('link', { name: 'Robô de atendimento', exact: true }).click();
+  await expect(page.getByText('2. Menu de opções')).toBeVisible();
+
+  // foto da 2ª opção
+  await page.getByRole('button', { name: /Adicionar foto|Trocar foto/ }).nth(1).click();
+  await expect(page.getByText('Escolher foto')).toBeVisible();
+  await page.locator('input[type=file]').setInputFiles(new URL('./fixtures/pizza.jpg', import.meta.url).pathname);
+  await expect(page.getByText('Escolher foto')).toBeHidden();
+
+  // prévia mostra a foto com o número da opção na legenda
+  const phone = page.locator('div.rounded-\\[2rem\\]');
+  await expect(phone.locator('img')).not.toHaveCount(0);
+
+  // teste de conversa: a primeira resposta inclui foto
+  await page.getByRole('button', { name: 'Testar conversa' }).click();
+  await page.getByRole('button', { name: 'Oi', exact: true }).click();
+  await expect(phone.locator('img[src^="/api/media/"]').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
+});

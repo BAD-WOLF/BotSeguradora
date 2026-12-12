@@ -3,6 +3,7 @@ import { actionCards, findProblems, keycap, menuAt, pathLabels, stepInfo, type B
 import { Icon } from '../icons';
 import { Button, Card, cx, Field, Input, Modal } from '../ui';
 import { FriendlyText } from './FriendlyText';
+import { ImagePicker } from '../ImagePicker';
 import { MenuPreview, TestChat } from './Phone';
 import { FormEditor, IconBtn, MessageEditor, ScheduleEditor, TextOnlyEditor } from './StepEditors';
 
@@ -101,6 +102,18 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
           <Field label="Texto que aparece antes das opções">
             <FriendlyText single value={menu.text} onChange={(v) => edit((_, m) => void (m.text = v))} placeholder="Ex.: Como posso te ajudar?" />
           </Field>
+          <div className="mt-4">
+            <ImagePicker
+              label="Imagem de capa do menu (opcional)"
+              hint="O menu chega como legenda da foto. Ex.: seu logo, a fachada, o cardápio."
+              value={menu.image}
+              onChange={(image) => edit((_, m) => void (m.image = image))}
+            />
+          </div>
+          <p className="mt-4 flex items-start gap-2 rounded-lg bg-zinc-100 p-2.5 text-xs text-zinc-600">
+            <span>📷</span>
+            <span>Toque no quadradinho ao lado de uma opção para colocar uma foto nela (ex.: foto de cada pizza, de cada corte). As fotos chegam antes do menu, cada uma com o número da opção na legenda.</span>
+          </p>
 
           <div className="mt-5 space-y-2">
             {menu.options.length === 0 && (
@@ -114,6 +127,7 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
                   <div className="flex flex-wrap items-center gap-2 p-2 sm:flex-nowrap">
                     <span className="w-7 shrink-0 text-center text-lg" title={`O cliente digita ${i + 1}`}>{keycap(i + 1)}</span>
                     <EmojiPicker value={o.emoji} onChange={(emoji) => setOption(o.id, { emoji })} />
+                    <ImagePicker variant="thumb" value={o.image} onChange={(image) => setOption(o.id, { image })} />
                     <Input value={o.label} onChange={(e) => setOption(o.id, { label: e.target.value })} placeholder="Nome da opção" className="min-w-40 flex-1 font-medium" maxLength={60} />
                     <button onClick={() => (o.step.type === 'menu' ? setPath([...path, o.id]) : setOpen(isOpen ? null : o.id))} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 py-2 text-xs text-zinc-700 hover:bg-zinc-200" title="O que acontece quando o cliente escolhe">
                       <span>{info.icon}</span>

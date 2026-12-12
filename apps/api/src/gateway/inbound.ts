@@ -1,4 +1,4 @@
-import { parseFlow, step, type FlowDocument, type Session } from '@agendabot/flow-engine';
+import { parseFlow, step, type FlowDocument, type OutMessage, type Session } from '@agendabot/flow-engine';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
 import { logger } from '../lib/logger.js';
@@ -6,6 +6,7 @@ import { emitToTenant } from '../realtime/events.js';
 import { canSendMessages, incrementMessageUsage } from '../modules/billing/plans.js';
 import { updateAppointment } from '../modules/scheduling/service.js';
 import { emitWebhook } from '../modules/webhooks/dispatch.js';
+import { loadImage } from '../modules/media/service.js';
 import { createFlowHost } from './flow-host.js';
 import type { InboundHandler, SessionManager } from './session-manager.js';
 
@@ -70,10 +71,11 @@ export async function recordMessage(p: {
   waMessageId?: string;
   fromBot?: boolean;
   userId?: string;
+  image?: string;
 }) {
   const [m] = await db
     .insert(schema.messages)
-    .values({ tenantId: p.tenantId, conversationId: p.conversationId, direction: p.direction, body: p.body, waMessageId: p.waMessageId, fromBot: p.fromBot ?? false, userId: p.userId })
+    .values({ tenantId: p.tenantId, conversationId: p.conversationId, direction: p.direction, body: p.body, waMessageId: p.waMessageId, fromBot: p.fromBot ?? false, userId: p.userId, image: p.image ?? null })
     .returning();
   if (p.direction === 'in') {
     await db.update(schema.conversations).set({ unread: sql`${schema.conversations.unread} + 1` }).where(eq(schema.conversations.id, p.conversationId));
@@ -104,14 +106,32 @@ export function createInboundHandler(getManager: () => SessionManager): InboundH
 
       if (!text) return; // áudio/figurinha sem texto: deixa para o humano
       const mgr = getManager();
-      const reply = async (out: string) => {
+      const reply = async (out: string | OutMessage) => {
         if (!(await canSendMessages(tenantId))) {
           log.warn({ tenantId }, 'limite mensal do plano atingido; resposta não enviada');
           return;
         }
-        const waId = await mgr.sendText(instanceId, jid, out);
+        const msg: OutMessage = typeof out === 'string' ? { type: 'text', text: out } : out;
+        let waId: string | undefined;
+        let body: string;
+        let image: string | undefined;
+        if (msg.type === 'image') {
+          body = msg.caption ?? '';
+          try {
+            waId = await mgr.sendImage(instanceId, jid, await loadImage(tenantId, msg.image), msg.caption);
+            image = msg.image;
+          } catch (err) {
+            // imagem apagada ou fora do ar: o atendimento continua com o texto
+            log.warn({ err, tenantId, image: msg.image }, 'imagem não pôde ser enviada; enviando só o texto');
+            if (!body) return;
+            waId = await mgr.sendText(instanceId, jid, body);
+          }
+        } else {
+          body = msg.text;
+          waId = await mgr.sendText(instanceId, jid, body);
+        }
         await incrementMessageUsage(tenantId);
-        await recordMessage({ tenantId, conversationId: conversation.id, direction: 'out', body: out, waMessageId: waId, fromBot: true });
+        await recordMessage({ tenantId, conversationId: conversation.id, direction: 'out', body: body || '[imagem]', waMessageId: waId, fromBot: true, image });
       };
 
       // 1) Resposta a lembrete com confirmação pendente
@@ -141,7 +161,7 @@ export function createInboundHandler(getManager: () => SessionManager): InboundH
         host: createFlowHost({ tenantId, contactId: contact.id, instanceId }),
       });
 
-      for (const m of out.messages) await reply(m.text);
+      for (const m of out.messages) await reply(m);
 
       for (const e of out.effects) {
         if (e.type === 'handoff') {

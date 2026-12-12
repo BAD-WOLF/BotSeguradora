@@ -40,12 +40,33 @@ for t in oi 1; do
   R=$(json -X POST "$BASE/flows/$FLOW/simulate" -d "{\"text\":\"$t\",\"session\":$S}")
   S=$(jq -c .session <<<"$R")
 done
-jq -e '.messages[0].text | contains("Qual serviço")' <<<"$R" >/dev/null || fail "simulador: $R"
+jq -e '[.messages[] | select(.type == "text") | .text] | any(contains("Qual serviço"))' <<<"$R" >/dev/null || fail "simulador: $R"
 echo "ok simulador de fluxo"
 
 json -X POST "$BASE/flows/validate" -d '{"source":"name: x\nstart: a\nnodes:\n  a: {type: message, text: oi, next: zzz}"}' \
   | jq -e '.ok == false and (.errors[0].path == "nodes.a.next")' >/dev/null || fail "validação de fluxo"
 echo "ok validação de fluxo"
+
+# imagens: upload (converte para JPEG), leitura pública, recusa de arquivo que não é imagem
+IMG=${SMOKE_IMAGE:-$(dirname "$0")/../../web/e2e/fixtures/pizza.jpg}
+UP=$(curl -sS -X POST "$BASE/media" -H "authorization: Bearer $TOK" -F "file=@$IMG")
+MREF=$(jq -r .ref <<<"$UP"); MURL=$(jq -r .url <<<"$UP")
+[[ "$MREF" == media:* ]] || fail "upload de imagem: $UP"
+ct=$(curl -s -o /dev/null -w '%{content_type}' "${BASE%/api}$MURL")
+[ "$ct" = image/jpeg ] || fail "imagem servida como $ct"
+printf 'nao sou imagem' > /tmp/naoimagem.png
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/media" -H "authorization: Bearer $TOK" -F "file=@/tmp/naoimagem.png")
+[ "$code" = 400 ] || fail "arquivo inválido aceito ($code)"
+echo "ok upload de imagem"
+
+# fluxo com foto na opção: a foto sai antes do menu com o número na legenda
+SRC=$(jq -nc --arg img "$MREF" '{kind:"menu-tree",name:"Pizzaria",greeting:"",menu:{type:"menu",id:"m",text:"Escolha:",options:[{id:"a",label:"Calabresa",image:$img,step:{type:"end",id:"e",text:"ok"}}]}}')
+R=$(json -X POST "$BASE/flows/simulate" -d "$(jq -nc --arg s "$SRC" '{source:$s,text:"oi",session:null}')")
+jq -e --arg img "$MREF" '.messages[0] == {type:"image",image:$img,caption:"1️⃣ Calabresa"}' <<<"$R" >/dev/null || fail "foto na opção: $R"
+BAD=$(jq -nc '{kind:"menu-tree",name:"x",greeting:"",menu:{type:"menu",id:"m",text:"x",options:[{id:"a",label:"A",image:"media:00000000-0000-4000-8000-000000000000",step:{type:"end",id:"e",text:"ok"}}]}}')
+code=$(json -o /dev/null -w '%{http_code}' -X POST "$BASE/flows" -d "$(jq -nc --arg s "$BAD" '{name:"x",source:$s}')")
+[ "$code" = 400 ] || fail "fluxo com imagem de outra empresa aceito ($code)"
+echo "ok imagens nos menus"
 
 curl -sf "$BASE/docs/json" | jq -e '.paths | length > 30' >/dev/null || fail swagger
 echo "ok swagger"

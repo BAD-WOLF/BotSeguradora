@@ -24,7 +24,7 @@ GET    /instances                      números de WhatsApp
 POST   /instances                      { name, flowId? }
 POST   /instances/:id/connect          { pairingPhone? }  → QR (evento wa:qr) ou código (wa:pairing_code)
 POST   /instances/:id/disconnect | /logout
-POST   /instances/:id/messages         { to, text }  envia texto
+POST   /instances/:id/messages         { to, text?, image? }  envia texto ou foto (text vira legenda)
 
 GET    /flows | /flows/templates
 POST   /flows                          { name, source, format? }  (menu-tree, YAML ou JSON de nós)
@@ -33,7 +33,12 @@ POST   /flows/validate                 { source }
 POST   /flows/:id/simulate             { text, session }  conversa de teste de um fluxo salvo
 POST   /flows/simulate                 { source, text, session }  conversa de teste sem salvar (editores visuais)
 
-GET    /services | /resources | /time-off       (+ POST/PATCH/DELETE)
+POST   /media                          multipart, campo "file" → { id, ref: "media:<id>", url }  (JPG/PNG/WEBP; vira JPEG até 1600px)
+GET    /media                          galeria da empresa
+GET    /media/:id                      imagem (pública, id impossível de adivinhar; cache longo)
+DELETE /media/:id
+
+GET    /services | /resources | /time-off       (+ POST/PATCH/DELETE; aceitam image: "media:<id>")
 GET    /availability/dates?serviceId=&resourceId=&days=
 GET    /availability/slots?serviceId=&resourceId=&date=AAAA-MM-DD
 GET    /appointments?from=&to=&resourceId=&status=
@@ -42,7 +47,7 @@ PATCH  /appointments/:id               { status?, start?, resourceId?, notes? }
 
 GET    /conversations?status=human|bot
 GET    /conversations/:id/messages
-POST   /conversations/:id/takeover | /release | /reply { text }
+POST   /conversations/:id/takeover | /release | /reply { text?, image? }
 GET    /contacts?q=  ·  GET /contacts/:id/export  ·  DELETE /contacts/:id   (LGPD)
 GET    /submissions
 

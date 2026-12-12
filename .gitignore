@@ -7,6 +7,10 @@ backups/
 test-results
 playwright-report
 
+# imagens enviadas em desenvolvimento
+uploads/
+apps/api/uploads/
+
 # snapshots locais do Redis
 dump.rdb
 *.rdb

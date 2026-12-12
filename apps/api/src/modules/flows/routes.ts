@@ -9,6 +9,7 @@ import { badRequest, notFound } from '../../lib/errors.js';
 import { createFlowHost } from '../../gateway/flow-host.js';
 import { assertWithinLimit } from '../billing/plans.js';
 import { detectKind, listTemplates } from './templates.js';
+import { assertMediaOwned } from '../media/service.js';
 
 const Body = z.object({
   name: z.string().min(1).max(80),
@@ -55,6 +56,7 @@ export default async function flowRoutes(app: FastifyInstance) {
     const b = parse(Body, req.body);
     await assertWithinLimit(req.auth.tenantId, 'flows');
     const r = compile(b.source, b.format);
+    await assertMediaOwned(req.auth.tenantId, r.flow);
     const [f] = await db
       .insert(schema.flows)
       .values({ tenantId: req.auth.tenantId, name: b.name, source: b.source, format: b.format ?? detectKind(b.source), compiled: r.flow! })
@@ -67,6 +69,7 @@ export default async function flowRoutes(app: FastifyInstance) {
     const { id } = parse(IdParams, req.params);
     const b = parse(Body, req.body);
     const r = compile(b.source, b.format);
+    await assertMediaOwned(req.auth.tenantId, r.flow);
     const [cur] = await db.select().from(schema.flows).where(and(eq(schema.flows.id, id), eq(schema.flows.tenantId, req.auth.tenantId)));
     if (!cur) throw notFound('Fluxo');
     const [f] = await db

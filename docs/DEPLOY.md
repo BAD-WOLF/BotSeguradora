@@ -47,7 +47,16 @@ Grafana em `https://SEU_DOMINIO/grafana` (admin / `GRAFANA_PASSWORD`), com o Pro
 Alertas sugeridos: `agendabot_wa_instances{status="connected"}` caindo, taxa de 5xx, fila `webhooks` crescendo.
 Com `METRICS_TOKEN` definido, configure `authorization` no job `api` do Prometheus.
 
-## 5. Backup e restauração
+## 5. Imagens (fotos dos menus)
+
+- `STORAGE_DRIVER=local` (padrão): ficam no volume Docker `uploads`, compartilhado entre `api` e `gateway`. Simples, mas só
+  funciona com todos os containers no mesmo servidor. Faça backup com `make backup-uploads`.
+- `STORAGE_DRIVER=s3`: qualquer serviço compatível com S3. Recomendado ao escalar para mais de um servidor.
+  Cloudflare R2 é barato e não cobra saída: `S3_ENDPOINT=https://<conta>.r2.cloudflarestorage.com`, `S3_REGION=auto`.
+- Toda imagem é validada pelo conteúdo, tem a rotação corrigida, perde os metadados (GPS, câmera), é reduzida a 1600px e
+  convertida para JPEG. Limite por arquivo: `MEDIA_MAX_MB`. Espaço total por plano: `storageMb` em `billing/plans.ts`.
+
+## 6. Backup e restauração
 
 O serviço `backup` faz `pg_dump` diário em `./backups` (7 diários, 4 semanais, 6 mensais). Copie essa pasta para fora
 do servidor (S3/Backblaze com `rclone`, por exemplo). Guarde a `ENCRYPTION_KEY` junto, em local seguro e separado.
@@ -57,13 +66,13 @@ make backup-now
 make restore FILE=backups/daily/agendabot-20261210.sql.gz
 ```
 
-## 6. CI/CD
+## 7. CI/CD
 
 - `ci.yml`: a cada PR roda typecheck, testes, migrações do zero e build.
 - `deploy.yml`: ao criar uma tag `v*`, publica as imagens no GHCR e faz deploy via SSH.
   Secrets: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`. No servidor, faça `docker login ghcr.io` uma vez.
 
-## 7. Atualizar o Baileys
+## 8. Atualizar o Baileys
 
 O WhatsApp muda o protocolo com frequência; mantenha `baileys` atualizado (o Dependabot abre PR semanal).
 Teste em um número de homologação antes de liberar: `npm i baileys@latest -w @agendabot/api`.

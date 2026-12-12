@@ -8,6 +8,7 @@ import { newRedis } from '../lib/redis.js';
 import { waQueueName, type WaCommand } from '../lib/queues.js';
 import { eq } from 'drizzle-orm';
 import { createInboundHandler, ensureConversation, recordMessage } from './inbound.js';
+import { loadImage } from '../modules/media/service.js';
 import { SessionManager } from './session-manager.js';
 
 /**
@@ -33,9 +34,11 @@ export async function startGateway() {
           const [inst] = await db.select().from(schema.waInstances).where(eq(schema.waInstances.id, c.instanceId));
           if (!inst) return;
           const jid = c.to.includes('@') ? c.to : `${c.to.replace(/\D/g, '')}@s.whatsapp.net`;
-          const waId = await manager.sendText(c.instanceId, jid, c.text);
+          const waId = c.image
+            ? await manager.sendImage(c.instanceId, jid, await loadImage(inst.tenantId, c.image), c.text || undefined)
+            : await manager.sendText(c.instanceId, jid, c.text);
           const { conversation } = await ensureConversation(inst.tenantId, c.instanceId, jid);
-          await recordMessage({ tenantId: inst.tenantId, conversationId: conversation.id, direction: 'out', body: c.text, waMessageId: waId, fromBot: c.fromBot, userId: c.userId });
+          await recordMessage({ tenantId: inst.tenantId, conversationId: conversation.id, direction: 'out', body: c.text || '[imagem]', waMessageId: waId, fromBot: c.fromBot, userId: c.userId, image: c.image });
           return { waId };
         }
       }

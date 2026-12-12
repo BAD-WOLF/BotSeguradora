@@ -34,6 +34,20 @@ const Env = z.object({
     .transform((v) => v === 'true'),
   TRIAL_DAYS: z.coerce.number().default(14),
   METRICS_TOKEN: z.string().optional(),
+  /** armazenamento de imagens: "local" (pasta/volume compartilhado) ou "s3" (AWS S3, Cloudflare R2, MinIO, Backblaze B2...) */
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  UPLOADS_DIR: z.string().default('./uploads'),
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().default('auto'),
+  S3_ENDPOINT: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  S3_FORCE_PATH_STYLE: z
+    .string()
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** tamanho máximo de cada imagem enviada (MB) */
+  MEDIA_MAX_MB: z.coerce.number().default(8),
   /** tentativas de login/cadastro por minuto por IP (proteção contra força bruta) */
   AUTH_RATE_LIMIT: z.coerce.number().default(10),
 });
