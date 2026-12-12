@@ -20,7 +20,7 @@ jobs:
     name: Publicar páginas na wiki
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Copiar as páginas para a wiki
         if: hashFiles('.github/wiki-publicar/**') != ''
         env:
