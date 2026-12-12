@@ -2,11 +2,11 @@ import { expect, test } from '@playwright/test';
 
 test('visitante vê a apresentação com a marca e o botão "Como usar"', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Seu WhatsApp marcando horário/ })).toBeVisible();
-  await expect(page.getByText('Vagalu').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Seu WhatsApp atendendo sozinho/ })).toBeVisible();
+  await expect(page.getByText('Sempraberto').first()).toBeVisible();
   await page.getByRole('link', { name: /Como usar/ }).first().click();
   await expect(page).toHaveURL(/\/como-usar$/);
-  await expect(page.getByRole('heading', { name: 'Como usar o Vagalu' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Como usar o Sempraberto' })).toBeVisible();
   // prints reais do passo a passo carregam
   const firstShot = page.locator('img[src^="/como-usar/"]').first();
   await expect(firstShot).toBeVisible();
@@ -16,7 +16,7 @@ test('visitante vê a apresentação com a marca e o botão "Como usar"', async 
 test('login também tem o botão "Como usar"', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('link', { name: /Como usar/ }).click();
-  await expect(page.getByRole('heading', { name: 'Como usar o Vagalu' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Como usar o Sempraberto' })).toBeVisible();
 });
 
 test('cadastro recusa e-mail que não é Gmail', async ({ page }) => {
@@ -57,7 +57,7 @@ test('primeiro acesso: confirma o e-mail, vai ao guia e só sai ao concluir', as
   await page.goto(`/${link}`);
   await expect(page.getByText(/E-mail confirmado/)).toBeVisible();
   await expect(page).toHaveURL(/\/como-usar$/);
-  await expect(page.getByText(/Bem-vindo\(a\) ao Vagalu/)).toBeVisible();
+  await expect(page.getByText(/Bem-vindo\(a\) ao Sempraberto/)).toBeVisible();
 
   // tentar fugir para outra tela volta para o guia
   await page.getByRole('link', { name: 'Agenda', exact: true }).click();
@@ -69,5 +69,37 @@ test('primeiro acesso: confirma o e-mail, vai ao guia e só sai ao concluir', as
   await expect(page).toHaveURL(/\/agenda$/);
   // o guia continua acessível pelo menu
   await page.getByRole('link', { name: /Como usar/ }).first().click();
-  await expect(page.getByRole('heading', { name: 'Como usar o Vagalu' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Como usar o Sempraberto' })).toBeVisible();
+});
+
+test('"Como usar" muda conforme o plano escolhido', async ({ page }) => {
+  await page.goto('/como-usar');
+  const steps = page.getByTestId('guia-passos');
+  const locked = page.getByTestId('guia-bloqueados');
+
+  // padrão para quem ainda não assinou: o Profissional, com fotos e lembretes; a API fica para o Equipe
+  await expect(page.getByTestId('guia-plano')).toHaveText('Profissional');
+  await expect(steps.getByRole('heading', { name: 'Coloque fotos nas opções' })).toBeVisible();
+  await expect(steps.getByRole('heading', { name: 'Ligue os lembretes automáticos' })).toBeVisible();
+  await expect(locked).toContainText('API para programadores');
+  await expect(locked).toContainText('Equipe');
+
+  // Essencial: sem os passos de fotos, lembretes, Google Agenda e formulários (aparecem como dos planos de cima)
+  await page.getByRole('tab', { name: 'Essencial' }).click();
+  await expect(page).toHaveURL(/plano=starter/);
+  await expect(page.getByTestId('guia-plano')).toHaveText('Essencial');
+  await expect(steps.getByRole('heading', { name: 'Coloque fotos nas opções' })).toHaveCount(0);
+  await expect(steps.getByRole('heading', { name: 'Ligue os lembretes automáticos' })).toHaveCount(0);
+  await expect(steps.getByText('Se quiser, coloque uma foto')).toHaveCount(0);
+  await expect(steps.getByText('No Essencial: 1 número de WhatsApp.')).toBeVisible();
+  for (const f of ['Fotos no robô', 'Lembretes automáticos', 'Google Agenda', 'Formulários']) await expect(locked).toContainText(f);
+
+  // do cadeado, vai direto para o passo a passo do plano que tem o recurso
+  await locked.getByRole('button', { name: 'Ver o passo a passo do Profissional' }).first().click();
+  await expect(page.getByTestId('guia-plano')).toHaveText('Profissional');
+
+  // Equipe: tudo liberado, inclusive a integração com outros sistemas
+  await page.getByRole('tab', { name: 'Equipe' }).click();
+  await expect(steps.getByRole('heading', { name: 'Ligue ao seu sistema (para programadores)' })).toBeVisible();
+  await expect(locked).toHaveCount(0);
 });

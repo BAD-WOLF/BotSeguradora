@@ -1,5 +1,5 @@
 {
-  "name": "@vagalu/flow-engine",
+  "name": "@sempraberto/flow-engine",
   "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",

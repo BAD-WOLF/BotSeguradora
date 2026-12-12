@@ -123,7 +123,7 @@ export function SceneApi() {
   return (
     <div className="mx-auto w-[280px] space-y-3 text-[12px] sm:w-[300px]">
       <div className="story-step rounded-xl bg-white p-3 text-zinc-900 shadow-xl" style={at(0.2)}>
-        <div className="mb-1 flex items-center gap-2 font-semibold"><LogoMark className="h-5 w-5" /> Vagalu</div>
+        <div className="mb-1 flex items-center gap-2 font-semibold"><LogoMark className="h-5 w-5" /> Sempraberto</div>
         <div className="text-zinc-600">Cliente marcou pelo WhatsApp: <b className="text-zinc-900">Corte · 14:00</b></div>
       </div>
       <div className="flex justify-center gap-1.5">

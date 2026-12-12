@@ -19,11 +19,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run build -w @vagalu/flow-engine
+      - run: npm run build -w @sempraberto/flow-engine
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build -w @vagalu/api
-      - run: npm run build -w @vagalu/web
+      - run: npm run build -w @sempraberto/api
+      - run: npm run build -w @sempraberto/web
 
   integration:
     name: Integração (Postgres + Redis + painel)
@@ -32,15 +32,15 @@ jobs:
     services:
       postgres:
         image: postgres:16-alpine
-        env: { POSTGRES_DB: vagalu, POSTGRES_USER: vagalu, POSTGRES_PASSWORD: vagalu }
+        env: { POSTGRES_DB: sempraberto, POSTGRES_USER: sempraberto, POSTGRES_PASSWORD: sempraberto }
         ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U vagalu" --health-interval 5s --health-retries 10
+        options: --health-cmd "pg_isready -U sempraberto" --health-interval 5s --health-retries 10
       redis:
         image: redis:7-alpine
         ports: ["6379:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://vagalu:vagalu@localhost:5432/vagalu
+      DATABASE_URL: postgres://sempraberto:sempraberto@localhost:5432/sempraberto
       REDIS_URL: redis://localhost:6379
       LOG_LEVEL: warn
       AUTH_RATE_LIMIT: 500
@@ -59,7 +59,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run build -w @vagalu/flow-engine && npm run build -w @vagalu/api && npm run build -w @vagalu/web
+      - run: npm run build -w @sempraberto/flow-engine && npm run build -w @sempraberto/api && npm run build -w @sempraberto/web
       - name: Migrações do zero + seed
         run: npm run seed
       - name: Mensagem recebida de ponta a ponta (WhatsApp simulado)

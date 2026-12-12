@@ -1,5 +1,5 @@
 {
-  "name": "vagalu",
+  "name": "sempraberto",
   "private": true,
   "version": "1.0.0",
   "description": "SaaS de atendimento e agendamento via WhatsApp (Baileys) com fluxos polimórficos em YAML/JSON",
@@ -7,15 +7,15 @@
   "workspaces": ["packages/*", "apps/*"],
   "engines": { "node": ">=22" },
   "scripts": {
-    "build": "npm run build -w @vagalu/flow-engine && npm run build -w @vagalu/api && npm run build -w @vagalu/web",
+    "build": "npm run build -w @sempraberto/flow-engine && npm run build -w @sempraberto/api && npm run build -w @sempraberto/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "dev:api": "npm run dev -w @vagalu/api",
-    "dev:gateway": "npm run dev:gateway -w @vagalu/api",
-    "dev:worker": "npm run dev:worker -w @vagalu/api",
-    "dev:web": "npm run dev -w @vagalu/web",
-    "db:generate": "npm run db:generate -w @vagalu/api",
-    "db:migrate": "npm run db:migrate -w @vagalu/api",
-    "seed": "npm run seed -w @vagalu/api"
+    "dev:api": "npm run dev -w @sempraberto/api",
+    "dev:gateway": "npm run dev:gateway -w @sempraberto/api",
+    "dev:worker": "npm run dev:worker -w @sempraberto/api",
+    "dev:web": "npm run dev -w @sempraberto/web",
+    "db:generate": "npm run db:generate -w @sempraberto/api",
+    "db:migrate": "npm run db:migrate -w @sempraberto/api",
+    "seed": "npm run seed -w @sempraberto/api"
   }
 }

@@ -10,7 +10,7 @@ const Env = z.object({
   /** URL pública da API (callback OAuth) */
   API_URL: z.string().url().default('http://localhost:3000'),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
-  DATABASE_URL: z.string().default('postgres://vagalu:vagalu@localhost:5432/vagalu'),
+  DATABASE_URL: z.string().default('postgres://sempraberto:sempraberto@localhost:5432/sempraberto'),
   DATABASE_POOL: z.coerce.number().default(10),
   REDIS_URL: z.string().default('redis://localhost:6379'),
   /** segredo HS256 dos JWT (>= 32 chars) */
@@ -20,7 +20,7 @@ const Env = z.object({
   /** sharding do gateway Baileys: cada réplica atende instâncias cujo hash % COUNT == INDEX */
   GATEWAY_SHARD_INDEX: z.coerce.number().default(0),
   GATEWAY_SHARD_COUNT: z.coerce.number().default(1),
-  WA_BROWSER_NAME: z.string().default('Vagalu'),
+  WA_BROWSER_NAME: z.string().default('Sempraberto'),
   WA_MAX_QR_ATTEMPTS: z.coerce.number().default(5),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),

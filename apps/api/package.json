@@ -1,5 +1,5 @@
 {
-  "name": "@vagalu/api",
+  "name": "@sempraberto/api",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -28,7 +28,7 @@
     "@fastify/swagger-ui": "^6.1.5",
     "@googleapis/calendar": "^20.2.0",
     "@hapi/boom": "^10.0.1",
-    "@vagalu/flow-engine": "*",
+    "@sempraberto/flow-engine": "*",
     "@socket.io/redis-adapter": "^8.3.0",
     "@socket.io/redis-emitter": "^5.1.0",
     "baileys": "7.2.0",

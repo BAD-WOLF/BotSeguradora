@@ -2,7 +2,7 @@ import { Icon, type IconName } from '../components/icons';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
-const KEY = 'vagalu-theme';
+const KEY = 'sempraberto-theme';
 
 function read(): ThemeChoice {
   try {

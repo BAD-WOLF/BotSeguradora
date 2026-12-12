@@ -1,19 +1,27 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BRAND } from '../brand';
 import { PublicFooter, PublicHeader } from '../components/PublicHeader';
 import { cx, Modal } from '../components/ui';
 import { Icon } from '../components/icons';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { FEATURE_INFO, PLAN_ORDER, usePlan, usePlans, type Feature, type PlanId, type PlanInfo } from '../lib/plans';
+import { useUpsell } from '../components/upsell/Upsell';
+import type { StoryId } from '../components/upsell/StoryViewer';
 
 interface Step {
   id: string;
   title: string;
-  /** imagem em public/como-usar (gerada por "npm run prints -w @vagalu/web") */
+  /** passo de um recurso que depende do plano */
+  feature?: Feature;
+  /** linha "No seu plano" com o limite que importa neste passo */
+  note?: (p: PlanInfo) => string;
+  /** imagem em public/como-usar (gerada por "npm run prints -w @sempraberto/web") */
   image?: string;
-  text: string[];
+  /** frases do passo; as com `if` só aparecem quando o plano tem o recurso */
+  text: (string | { if: Feature; text: string })[];
   tip?: string;
 }
 
@@ -51,12 +59,14 @@ export const GUIDE_STEPS: Step[] = [
     image: '03-servicos.webp',
     text: [
       'Vá em “Serviços e equipe” e toque em “+ Serviço”.',
-      'Coloque o nome (ex.: Corte), quanto tempo leva e o preço. Se quiser, coloque uma foto: ela aparece para o cliente no WhatsApp.',
+      'Coloque o nome (ex.: Corte), quanto tempo leva e o preço.',
+      { if: 'images', text: 'Se quiser, coloque uma foto: ela aparece para o cliente no WhatsApp.' },
     ],
   },
   {
     id: 'equipe',
     title: 'Diga quem atende e em quais horários',
+    note: (p) => `até ${p.resources.toLocaleString('pt-BR')} profissionais na agenda e ${p.users} ${p.users === 1 ? 'acesso' : 'acessos'} ao painel.`,
     image: '04-equipe.webp',
     text: [
       'Ainda em “Serviços e equipe”, toque em “+ Profissional” (ou Barbeiro, Mesa, Sala — o nome muda conforme o seu ramo).',
@@ -67,6 +77,7 @@ export const GUIDE_STEPS: Step[] = [
   {
     id: 'robo',
     title: 'Confira o menu do robô',
+    note: (p) => `${p.flows === 1 ? '1 robô' : `até ${p.flows} robôs`} e ${p.monthlyMessages.toLocaleString('pt-BR')} mensagens do robô por mês.`,
     image: '05-robo.webp',
     text: [
       'Em “Robô de atendimento” você vê a mensagem de boas-vindas e as opções do menu. É só tocar no texto para mudar.',
@@ -78,13 +89,15 @@ export const GUIDE_STEPS: Step[] = [
     title: 'Adicione ou mude uma opção',
     image: '06-nova-opcao.webp',
     text: [
-      'Toque em “Adicionar opção” e escolha o que acontece quando o cliente escolher: agendar, mostrar mais opções, responder uma mensagem, fazer perguntas, falar com uma pessoa...',
+      'Toque em “Adicionar opção” e escolha o que acontece quando o cliente escolher: agendar, mostrar mais opções, responder uma mensagem, falar com uma pessoa...',
+      { if: 'forms', text: 'Também dá para o robô fazer perguntas (um formulário) antes de seguir.' },
       '“Mostrar mais opções” cria um menu dentro do outro, quantos níveis você quiser.',
     ],
   },
   {
     id: 'fotos',
     title: 'Coloque fotos nas opções',
+    feature: 'images',
     image: '07-fotos.webp',
     text: [
       'Toque no quadradinho com o ícone de câmera ao lado de uma opção e escolha uma foto do computador ou do celular.',
@@ -100,6 +113,7 @@ export const GUIDE_STEPS: Step[] = [
   {
     id: 'whatsapp',
     title: 'Conecte o seu WhatsApp',
+    note: (p) => (p.instances === 1 ? '1 número de WhatsApp.' : `até ${p.instances} números de WhatsApp (um por unidade ou setor).`),
     image: '09-whatsapp.webp',
     text: [
       'Em “Meu WhatsApp”, toque em “Conectar” e depois em “Gerar QR Code”.',
@@ -127,13 +141,59 @@ export const GUIDE_STEPS: Step[] = [
     ],
   },
   {
-    id: 'lembretes',
-    title: 'Ajuste lembretes e regras',
+    id: 'regras',
+    title: 'Ajuste as regras da agenda',
     image: '12-configuracoes.webp',
     text: [
-      'Em “Configurações” escolha quando o cliente recebe o lembrete (ex.: 1 dia antes), com quanta antecedência ele pode marcar e até quando.',
-      'Na aba “Google Agenda”, conecte sua conta para ver os horários também no Google.',
+      'Em “Configurações”, na aba “Empresa”, escolha com quanta antecedência o cliente pode marcar, até quando pode desmarcar e o horário de funcionamento.',
     ],
+  },
+  {
+    id: 'lembretes',
+    title: 'Ligue os lembretes automáticos',
+    feature: 'reminders',
+    image: '12-configuracoes.webp',
+    text: [
+      'Ainda em “Configurações”, escolha quando o cliente recebe o lembrete no WhatsApp (ex.: 1 dia antes).',
+      'Ele responde 1 para confirmar ou 2 para cancelar, e a agenda atualiza sozinha. Menos cadeira vazia.',
+    ],
+  },
+  {
+    id: 'google',
+    title: 'Veja tudo no Google Agenda',
+    feature: 'googleCalendar',
+    image: '13-google-agenda.webp',
+    text: ['Na aba “Google Agenda” das Configurações, toque em “Conectar” e entre com a sua conta Google.', 'Cada horário marcado pelo robô aparece sozinho na agenda do seu celular.'],
+  },
+  {
+    id: 'formularios',
+    title: 'Receba respostas de formulários',
+    feature: 'forms',
+    image: '14-respostas.webp',
+    text: [
+      'No robô, adicione um passo de “Formulário” para fazer perguntas ao cliente (nome, CPF, placa do carro, tamanho...).',
+      'As respostas chegam prontas em “Respostas recebidas”, uma linha por cliente.',
+    ],
+  },
+  {
+    id: 'integracoes',
+    title: 'Ligue ao seu sistema (para programadores)',
+    feature: 'apiAccess',
+    image: '15-integracoes.webp',
+    text: [
+      'Na aba “Integrações” das Configurações, crie uma chave de API e cadastre os endereços que recebem avisos (webhooks) de cada agendamento.',
+      'A documentação completa fica em /api/docs.',
+    ],
+  },
+  {
+    id: 'plano',
+    title: 'Assine e pague pelo painel',
+    image: '16-fatura.webp',
+    text: [
+      'Em “Planos”, escolha o plano e informe em nome de quem sai a fatura (uma vez só). Pague com Pix (QR Code ou copia e cola) ou boleto.',
+      'O Pix é confirmado em segundos e a tela libera o plano sozinha. As faturas ficam em Configurações, aba “Plano”.',
+    ],
+    tip: 'Mudou de ideia? Subir de plano cobra só a diferença dos dias que faltam; descer vale a partir da próxima renovação.',
   },
 ];
 
@@ -165,6 +225,34 @@ export default function GuidePage() {
     },
   });
 
+  // o guia segue o plano: o da empresa (no painel) ou o escolhido nas abas (qualquer um pode trocar)
+  const plans = usePlans();
+  const current = usePlan(inApp);
+  const { open: openStory } = useUpsell();
+  const [params, setParams] = useSearchParams();
+  const ownPlan: PlanId | null = inApp ? (current.data ? (current.plan === 'trial' ? 'pro' : current.plan) : null) : null;
+  const fromUrl = params.get('plano') as PlanId | null;
+  const [picked, setPicked] = useState<PlanId | null>(fromUrl && PLAN_ORDER.includes(fromUrl) ? fromUrl : null);
+  useEffect(() => {
+    if (fromUrl && PLAN_ORDER.includes(fromUrl)) setPicked(fromUrl);
+  }, [fromUrl]);
+  const planId: PlanId = picked ?? ownPlan ?? 'pro';
+  const tabs = (plans.data ?? []).filter((p) => p.priceCents > 0);
+  const plan: PlanInfo | undefined = plans.data?.find((p) => p.id === planId);
+  const has = (f: Feature) => !plan || plan[f];
+  const visible = useMemo(() => GUIDE_STEPS.filter((s) => !s.feature || has(s.feature)), [plan]); // eslint-disable-line react-hooks/exhaustive-deps
+  const locked = useMemo(() => GUIDE_STEPS.filter((s) => s.feature && !has(s.feature)), [plan]); // eslint-disable-line react-hooks/exhaustive-deps
+  const minPlan = (f: Feature) => plans.data?.find((p) => p.priceCents > 0 && p[f]);
+  const isOwn = inApp && planId === ownPlan && !picked;
+  const pick = (id: PlanId) => {
+    setPicked(id);
+    setParams((prev) => {
+      const n = new URLSearchParams(prev);
+      n.set('plano', id);
+      return n;
+    }, { replace: true });
+  };
+
   const content = (
     <div className={cx('mx-auto', inApp ? 'max-w-4xl' : 'max-w-4xl px-4 py-10')}>
       {firstTime && (
@@ -174,26 +262,67 @@ export default function GuidePage() {
         </div>
       )}
       <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Como usar o {BRAND.name}</h1>
-      <p className="mt-2 text-lg text-zinc-600">Em poucos minutos o seu WhatsApp está marcando horários sozinho. Siga os passos abaixo.</p>
+      <p className="mt-2 text-lg text-zinc-600">Em poucos minutos o seu WhatsApp está atendendo e marcando horários sozinho. Siga os passos abaixo.</p>
+
+      {tabs.length > 0 && (
+        <div className="mt-6 rounded-2xl border border-zinc-200 bg-surface p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-sm">
+              <span className="text-zinc-500">Passo a passo do plano </span>
+              <b data-testid="guia-plano">{plan?.name ?? ''}</b>
+              {isOwn && <span className="text-zinc-500">{current.plan === 'trial' ? ' (o seu teste grátis tem tudo dele)' : ' (o seu plano)'}</span>}
+            </div>
+            <div role="tablist" aria-label="Plano do guia" className="flex rounded-xl bg-zinc-100 p-1 text-sm">
+              {tabs.map((p) => (
+                <button
+                  key={p.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={p.id === planId}
+                  onClick={() => pick(p.id)}
+                  className={cx('rounded-lg px-3 py-1.5 font-medium', p.id === planId ? 'bg-surface shadow-sm text-zinc-900' : 'text-zinc-600 hover:text-zinc-900')}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          {plan && (
+            <p className="mt-2 text-sm text-zinc-600">
+              {plan.instances === 1 ? '1 número de WhatsApp' : `${plan.instances} números de WhatsApp`} · até {plan.resources} profissionais · {plan.flows === 1 ? '1 robô' : `${plan.flows} robôs`} · {plan.monthlyMessages.toLocaleString('pt-BR')} mensagens/mês
+              {locked.length > 0 && <> · <a href="#outros-planos" className="font-medium text-brand-700 hover:underline">o que fica para os planos de cima</a></>}
+            </p>
+          )}
+        </div>
+      )}
 
       <nav className="mt-6 flex flex-wrap gap-2" aria-label="Passos">
-        {GUIDE_STEPS.map((s, i) => (
+        {visible.map((s, i) => (
           <a key={s.id} href={`#${s.id}`} className="rounded-full border border-zinc-200 bg-surface px-3 py-1 text-sm text-zinc-700 hover:border-brand-500">
             {i + 1}. {s.title}
           </a>
         ))}
       </nav>
 
-      <ol className="mt-10 space-y-12">
-        {GUIDE_STEPS.map((s, i) => (
+      <ol className="mt-10 space-y-12" data-testid="guia-passos">
+        {visible.map((s, i) => (
           <li key={s.id} id={s.id} className="scroll-mt-24">
             <div className="flex items-start gap-4">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-solid text-lg font-bold text-white">{i + 1}</span>
               <div className="min-w-0 flex-1 space-y-3">
                 <h2 className="pt-1 text-xl font-bold">{s.title}</h2>
-                {s.text.map((t) => (
-                  <p key={t} className="text-zinc-700">{t}</p>
-                ))}
+                {s.text
+                  .filter((t) => typeof t === 'string' || has(t.if))
+                  .map((t) => (typeof t === 'string' ? t : t.text))
+                  .map((t) => (
+                    <p key={t} className="text-zinc-700">{t}</p>
+                  ))}
+                {s.note && plan && (
+                  <p className="flex gap-2 text-sm text-zinc-600">
+                    <Icon name="crown" className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
+                    <span>No {plan.name}: {s.note(plan)}</span>
+                  </p>
+                )}
                 {s.tip && (
                   <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
                     <Icon name="tip" className="mt-0.5 h-4 w-4 shrink-0" />
@@ -206,6 +335,36 @@ export default function GuidePage() {
           </li>
         ))}
       </ol>
+
+      {locked.length > 0 && (
+        <section id="outros-planos" className="mt-14 scroll-mt-24" data-testid="guia-bloqueados">
+          <h2 className="text-xl font-bold">Nos planos de cima</h2>
+          <p className="mt-1 text-zinc-600">O {plan?.name} não inclui estes recursos. Veja o que cada um faz e em qual plano ele vem.</p>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {locked.map((s) => {
+              const f = s.feature!;
+              const target = minPlan(f);
+              return (
+                <li key={s.id} className="flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-surface p-4">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <Icon name="lock" className="h-4 w-4 text-zinc-400" /> {FEATURE_INFO[f].label}
+                    {target && <span className="ml-auto rounded-full bg-accent-50 px-2 py-0.5 text-xs font-semibold text-accent-700">{target.name}</span>}
+                  </div>
+                  <p className="text-sm text-zinc-600">{FEATURE_INFO[f].benefit}</p>
+                  <div className="mt-auto flex gap-3 pt-1 text-sm font-semibold">
+                    {target && (
+                      <button type="button" onClick={() => pick(target.id)} className="text-brand-700 hover:underline">Ver o passo a passo do {target.name}</button>
+                    )}
+                    {inApp && (
+                      <button type="button" onClick={() => openStory(f as StoryId)} className="text-accent-600 hover:underline">Ver em ação</button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <div className="mt-14 rounded-3xl bg-gradient-to-br from-brand-solid to-brand-500 p-8 text-center text-white">
         <Icon name="checkCircle" className="mx-auto mb-2 h-10 w-10" />

@@ -1,4 +1,4 @@
-import { parseFlow, step, type FlowDocument, type OutMessage, type Session } from '@vagalu/flow-engine';
+import { parseFlow, step, type FlowDocument, type OutMessage, type Session } from '@sempraberto/flow-engine';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
 import { logger } from '../lib/logger.js';

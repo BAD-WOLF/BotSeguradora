@@ -78,14 +78,14 @@ export default function LandingPage() {
               <span className="h-2 w-2 rounded-full bg-accent-500" /> Atendimento automático no WhatsApp
             </span>
             <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight text-zinc-900 sm:text-5xl">
-              Seu WhatsApp marcando horário{' '}
+              Seu WhatsApp atendendo{' '}
               <span className="relative whitespace-nowrap text-brand-700">
                 sozinho
                 <svg viewBox="0 0 200 12" className="absolute -bottom-2 left-0 w-full" aria-hidden="true">
                   <path d="M2 9C50 3 150 3 198 8" fill="none" stroke="var(--color-accent-500)" strokeWidth="5" strokeLinecap="round" />
                 </svg>
               </span>
-              .
+              , a qualquer hora.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-zinc-600">{BRAND.description}</p>
             <div className="mt-8 flex flex-wrap items-center gap-3">

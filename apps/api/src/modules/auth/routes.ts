@@ -12,7 +12,7 @@ import { AppError, conflict, forbidden } from '../../lib/errors.js';
 import { audit } from '../../lib/audit.js';
 import { checkEmail } from '../../lib/email-address.js';
 import { consumeToken, sendPasswordReset, sendVerification } from './email-flows.js';
-import { parseFlow } from '@vagalu/flow-engine';
+import { parseFlow } from '@sempraberto/flow-engine';
 import { builderTemplateFor } from '../flows/templates.js';
 
 const RESOURCE_LABEL: Record<string, string> = {

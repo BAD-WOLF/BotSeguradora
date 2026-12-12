@@ -37,7 +37,7 @@ beforeAll(async () => {
     SMTP_SECURE: 'false',
     SMTP_USER: 'remetente@gmail.com',
     SMTP_PASS: 'senha-de-app',
-    MAIL_FROM: 'Vagalu <remetente@gmail.com>',
+    MAIL_FROM: 'Sempraberto <remetente@gmail.com>',
     EMAIL_TRANSPORT: 'smtp',
   });
 });
@@ -47,8 +47,8 @@ describe('mailer SMTP', () => {
   it('autentica e entrega o e-mail com HTML e texto pelo sendMail do sistema', async () => {
     const { sendMail, verifySmtp } = await import('./mailer.js');
     await verifySmtp();
-    await sendMail({ to: 'cliente@gmail.com', subject: 'Confirme seu e-mail no Vagalu', text: 'link: https://x/verificar-email?token=abc', html: '<a href="https://x/verificar-email?token=abc">Confirmar</a>' });
-    expect(received.at(-1)).toMatchObject({ from: 'remetente@gmail.com', to: 'cliente@gmail.com', subject: 'Confirme seu e-mail no Vagalu' });
+    await sendMail({ to: 'cliente@gmail.com', subject: 'Confirme seu e-mail no Sempraberto', text: 'link: https://x/verificar-email?token=abc', html: '<a href="https://x/verificar-email?token=abc">Confirmar</a>' });
+    expect(received.at(-1)).toMatchObject({ from: 'remetente@gmail.com', to: 'cliente@gmail.com', subject: 'Confirme seu e-mail no Sempraberto' });
     expect(received.at(-1)!.html).toContain('verificar-email?token=abc');
     expect(received.at(-1)!.text).toContain('verificar-email?token=abc');
   });

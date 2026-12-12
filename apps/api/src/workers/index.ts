@@ -1,7 +1,7 @@
 import { Worker } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
 import { DateTime } from 'luxon';
-import { render } from '@vagalu/flow-engine';
+import { render } from '@sempraberto/flow-engine';
 import { db, schema } from '../db/client.js';
 import { hmacSign } from '../lib/crypto.js';
 import { logger } from '../lib/logger.js';
@@ -97,13 +97,13 @@ async function processCalendar(job: CalendarJob) {
       row.a.partySize ? `Pessoas: ${row.a.partySize}` : null,
       row.a.notes ? `Obs.: ${row.a.notes}` : null,
       `Status: ${row.a.status}`,
-      `Criado via Vagalu (${row.a.source})`,
+      `Criado via Sempraberto (${row.a.source})`,
     ]
       .filter(Boolean)
       .join('\n'),
     start: { dateTime: row.a.startsAt.toISOString(), timeZone: row.t.timezone },
     end: { dateTime: row.a.endsAt.toISOString(), timeZone: row.t.timezone },
-    extendedProperties: { private: { vagaluId: row.a.id } },
+    extendedProperties: { private: { sempraberto_id: row.a.id } },
   };
   if (row.a.googleEventId) {
     await cal.api.events.update({ calendarId, eventId: row.a.googleEventId, requestBody });
@@ -124,11 +124,11 @@ async function processWebhook(job: WebhookJob) {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-vagalu-event': job.event,
-      'x-vagalu-delivery': job.deliveryId,
-      'x-vagalu-timestamp': ts,
+      'x-sempraberto-event': job.event,
+      'x-sempraberto-delivery': job.deliveryId,
+      'x-sempraberto-timestamp': ts,
       // verificação: hmac_sha256(secret, `${timestamp}.${body}`)
-      'x-vagalu-signature': hmacSign(h.secret, `${ts}.${body}`),
+      'x-sempraberto-signature': hmacSign(h.secret, `${ts}.${body}`),
     },
     body,
     signal: AbortSignal.timeout(10_000),

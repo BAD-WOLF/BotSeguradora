@@ -1,4 +1,4 @@
-import { parseFlow, step, toYaml, type Session } from '@vagalu/flow-engine';
+import { parseFlow, step, toYaml, type Session } from '@sempraberto/flow-engine';
 import { and, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';

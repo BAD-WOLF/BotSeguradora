@@ -139,7 +139,7 @@ export async function createInvoice(tenantId: string, type: 'subscription' | 'up
       provider: await provider(),
     })
     .returning();
-  const number = `VG${inv!.seq.toString(36).toUpperCase().padStart(7, '0')}`;
+  const number = `SB${inv!.seq.toString(36).toUpperCase().padStart(7, '0')}`;
   const r = await updateInvoice(inv!.id, { number });
   await audit(tenantId, null, 'billing.invoice.created', { number, type, plan, amountCents: r.amountCents });
   return r;

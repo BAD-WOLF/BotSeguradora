@@ -12,7 +12,7 @@ export const STORIES: Record<StoryId, { title: string; text: string; scene: Comp
   reminders: { title: FEATURE_INFO.reminders.label, text: 'Um dia antes, o robô lembra o cliente. Ele confirma com 1 ou remarca com 2, e você não fica com a cadeira vazia.', scene: SceneReminders, seconds: 7.5 },
   googleCalendar: { title: FEATURE_INFO.googleCalendar.label, text: 'Cada horário marcado pelo WhatsApp aparece sozinho na sua Google Agenda, no celular.', scene: SceneCalendar, seconds: 6.5 },
   forms: { title: FEATURE_INFO.forms.label, text: 'O robô faz as perguntas que você quiser e entrega as respostas prontas. Serve para cotação, ficha ou pedido.', scene: SceneForms, seconds: 7 },
-  apiAccess: { title: 'API e webhooks', text: 'Ligue o Vagalu ao seu sistema: cada agendamento chega na hora no seu caixa, CRM ou app.', scene: SceneApi, seconds: 6.5 },
+  apiAccess: { title: 'API e webhooks', text: 'Ligue o Sempraberto ao seu sistema: cada agendamento chega na hora no seu caixa, CRM ou app.', scene: SceneApi, seconds: 6.5 },
   multiNumbers: { title: 'Vários números de WhatsApp', text: 'Cada unidade ou setor com o seu número, todos respondendo sozinhos e em um painel só.', scene: SceneNumbers, seconds: 6.5 },
 };
 
@@ -95,7 +95,7 @@ export function StoryViewer({ items, start = 0, onClose, onChoose, onSeen }: { i
         <div className="flex items-center gap-3 px-4 pb-2 pt-3">
           <div className="rounded-full bg-gradient-to-tr from-amber-400 to-teal-400 p-[2px]"><div className="rounded-full bg-[#0b2c31] p-[2px]"><LogoMark className="h-8 w-8 rounded-full" /></div></div>
           <div className="min-w-0 flex-1 leading-tight">
-            <div className="text-sm font-semibold">Vagalu</div>
+            <div className="text-sm font-semibold">Sempraberto</div>
             <div className="text-xs text-white/70">Incluso no plano {item.plan.name}</div>
           </div>
           <button type="button" onClick={() => setPaused((p) => !p)} className="rounded-full p-2 text-white/80 hover:bg-white/10" aria-label={paused ? 'Continuar' : 'Pausar'}>

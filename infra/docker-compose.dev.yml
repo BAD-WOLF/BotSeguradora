@@ -1,9 +1,9 @@
 # Só a infraestrutura para desenvolvimento local (API e painel rodam com npm run dev:*)
-name: vagalu-dev
+name: sempraberto-dev
 services:
   postgres:
     image: postgres:16-alpine
-    environment: { POSTGRES_DB: vagalu, POSTGRES_USER: vagalu, POSTGRES_PASSWORD: vagalu }
+    environment: { POSTGRES_DB: sempraberto, POSTGRES_USER: sempraberto, POSTGRES_PASSWORD: sempraberto }
     ports: ["5432:5432"]
     volumes: [pgdev:/var/lib/postgresql/data]
   redis:

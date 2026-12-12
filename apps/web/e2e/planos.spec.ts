@@ -40,6 +40,12 @@ test('plano de entrada: assina o Essencial, vê as histórias do Profissional e 
   await story.getByRole('button', { name: 'Agora não' }).click();
   await expect(story).toBeHidden();
 
+  // o "Como usar" passa a seguir o plano assinado
+  await page.getByRole('link', { name: 'Como usar' }).first().click();
+  await expect(page.getByTestId('guia-plano')).toHaveText('Essencial');
+  await expect(page.getByText('(o seu plano)')).toBeVisible();
+  await expect(page.getByTestId('guia-bloqueados')).toContainText('Fotos no robô');
+
   // cadeado onde o recurso mora: lembretes nas configurações
   await page.getByRole('link', { name: 'Configurações' }).first().click();
   const locked = page.getByRole('button', { name: /Lembretes automáticos/ });
