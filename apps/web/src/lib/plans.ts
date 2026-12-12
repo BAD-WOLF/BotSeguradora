@@ -53,6 +53,16 @@ export function usePlans() {
   });
 }
 
+/** Todos os planos, inclusive o teste grátis (para mostrar o plano da conta mesmo quando ele não está à venda). */
+export function useAllPlans() {
+  return useQuery({
+    queryKey: ['plans'],
+    queryFn: () => api<PlanInfo[]>('/billing/plans'),
+    select: (all) => (['trial', ...PLAN_ORDER] as PlanId[]).map((id) => all.find((p) => p.id === id)).filter((p): p is PlanInfo => !!p),
+    staleTime: 5 * 60_000,
+  });
+}
+
 /** Plano da empresa logada e atalho para checar um recurso. */
 export function usePlan(enabled = true) {
   const q = useQuery({ enabled, queryKey: ['usage'], queryFn: () => api<Usage>('/billing/usage'), staleTime: 30_000 });

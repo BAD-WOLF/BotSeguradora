@@ -7,7 +7,7 @@ import { cx, Modal } from '../components/ui';
 import { Icon } from '../components/icons';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { FEATURE_INFO, PLAN_ORDER, usePlan, usePlans, type Feature, type PlanId, type PlanInfo } from '../lib/plans';
+import { FEATURE_INFO, useAllPlans, usePlan, usePlans, type Feature, type PlanId, type PlanInfo } from '../lib/plans';
 import { useUpsell } from '../components/upsell/Upsell';
 import type { StoryId } from '../components/upsell/StoryViewer';
 
@@ -225,25 +225,32 @@ export default function GuidePage() {
     },
   });
 
-  // o guia segue o plano: o da empresa (no painel) ou o escolhido nas abas (qualquer um pode trocar)
+  // o guia abre no plano da conta (teste grátis, Essencial, Profissional, Equipe ou Rede); as abas mostram os outros.
+  // Sem login (página pública), abre no plano recomendado.
   const plans = usePlans();
+  const allPlans = useAllPlans();
   const current = usePlan(inApp);
   const { open: openStory } = useUpsell();
   const [params, setParams] = useSearchParams();
-  const ownPlan: PlanId | null = inApp ? (current.data ? (current.plan === 'trial' ? 'pro' : current.plan) : null) : null;
+  const ownPlan: PlanId | null = inApp && current.data ? current.plan : null;
   const fromUrl = params.get('plano') as PlanId | null;
-  const [picked, setPicked] = useState<PlanId | null>(fromUrl && PLAN_ORDER.includes(fromUrl) ? fromUrl : null);
+  const validUrl = fromUrl && (allPlans.data ?? []).some((p) => p.id === fromUrl) ? fromUrl : null;
+  const [picked, setPicked] = useState<PlanId | null>(validUrl);
   useEffect(() => {
-    if (fromUrl && PLAN_ORDER.includes(fromUrl)) setPicked(fromUrl);
-  }, [fromUrl]);
-  const planId: PlanId = picked ?? ownPlan ?? 'pro';
-  const tabs = (plans.data ?? []).filter((p) => p.priceCents > 0);
-  const plan: PlanInfo | undefined = plans.data?.find((p) => p.id === planId);
+    if (validUrl) setPicked(validUrl);
+  }, [validUrl]);
+  const recommended = plans.data?.find((p) => p.recommended)?.id ?? 'pro';
+  const planId: PlanId = picked ?? ownPlan ?? recommended;
+  const ownInfo = ownPlan ? allPlans.data?.find((p) => p.id === ownPlan) : undefined;
+  const paid = (plans.data ?? []).filter((p) => p.priceCents > 0);
+  // teste grátis e Rede não estão à venda nas abas: o plano da conta entra como a primeira aba
+  const tabs = ownInfo && !paid.some((p) => p.id === ownInfo.id) ? [ownInfo, ...paid] : paid;
+  const plan: PlanInfo | undefined = allPlans.data?.find((p) => p.id === planId);
   const has = (f: Feature) => !plan || plan[f];
   const visible = useMemo(() => GUIDE_STEPS.filter((s) => !s.feature || has(s.feature)), [plan]); // eslint-disable-line react-hooks/exhaustive-deps
   const locked = useMemo(() => GUIDE_STEPS.filter((s) => s.feature && !has(s.feature)), [plan]); // eslint-disable-line react-hooks/exhaustive-deps
   const minPlan = (f: Feature) => plans.data?.find((p) => p.priceCents > 0 && p[f]);
-  const isOwn = inApp && planId === ownPlan && !picked;
+  const isOwn = !!ownPlan && planId === ownPlan;
   const pick = (id: PlanId) => {
     setPicked(id);
     setParams((prev) => {
@@ -270,7 +277,8 @@ export default function GuidePage() {
             <div className="text-sm">
               <span className="text-zinc-500">Passo a passo do plano </span>
               <b data-testid="guia-plano">{plan?.name ?? ''}</b>
-              {isOwn && <span className="text-zinc-500">{current.plan === 'trial' ? ' (o seu teste grátis tem tudo dele)' : ' (o seu plano)'}</span>}
+              {isOwn && <span className="text-zinc-500">{current.plan === 'trial' ? ' (o seu plano agora: tem os recursos do Profissional)' : ' (o seu plano)'}</span>}
+              {!isOwn && ownInfo && <span className="text-zinc-500"> (o seu é o {ownInfo.name})</span>}
             </div>
             <div role="tablist" aria-label="Plano do guia" className="flex rounded-xl bg-zinc-100 p-1 text-sm">
               {tabs.map((p) => (
@@ -283,6 +291,7 @@ export default function GuidePage() {
                   className={cx('rounded-lg px-3 py-1.5 font-medium', p.id === planId ? 'bg-surface shadow-sm text-zinc-900' : 'text-zinc-600 hover:text-zinc-900')}
                 >
                   {p.name}
+                  {p.id === ownPlan && <span className="ml-1 text-xs font-normal text-brand-700">seu plano</span>}
                 </button>
               ))}
             </div>

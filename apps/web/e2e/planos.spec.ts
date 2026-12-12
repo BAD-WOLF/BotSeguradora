@@ -81,3 +81,16 @@ test('visitante vê os planos com preço, comparação e calculadora', async ({ 
   await page.getByRole('radio', { name: /Anual/ }).click();
   await expect(page.getByTestId('plano-pro')).toContainText('por ano');
 });
+
+test('"Como usar" abre no plano da conta: teste grátis com os limites dele', async ({ page }) => {
+  await newAccount(page, 'Barbearia Guia');
+  await page.goto('/como-usar');
+  await expect(page.getByTestId('guia-plano')).toHaveText('Teste grátis');
+  await expect(page.getByRole('tab', { selected: true })).toContainText('seu plano');
+  await expect(page.getByText(/até 5 profissionais/).first()).toBeVisible();
+  await expect(page.getByText('No Teste grátis: até 5 profissionais', { exact: false })).toBeVisible();
+  // dá para olhar os outros planos, e a tela lembra qual é o seu
+  await page.getByRole('tab', { name: /^Equipe/ }).click();
+  await expect(page.getByTestId('guia-plano')).toHaveText('Equipe');
+  await expect(page.getByText('(o seu é o Teste grátis)')).toBeVisible();
+});
