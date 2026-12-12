@@ -28,26 +28,50 @@ Vendável em duas frentes:
 | Construtor visual | Menus dentro de menus, cartões "o que acontece" (agendar, submenu, mensagem, perguntas, atendente...), vocabulário adaptado ao ramo (barbeiro, mesa, consulta), prévia e teste sem salvar, avisos em linguagem simples |
 | Fluxos (API) | Formatos `menu-tree`, YAML/JSON de nós e legado; nós `message, menu, question, list, action, condition, handoff, end, goto`; validações (CPF, CNPJ, e-mail, data…); palavras-chave globais (menu, voltar, sair, atendente, parar); importa o formato em árvore do BotSeguradora; **simulador** no painel |
 | Agenda | Serviços, profissionais/mesas/salas, expediente por dia, folgas/feriados, "qualquer profissional", buffer, antecedência mínima, **trava contra horário duplicado no banco**, lembretes com confirmação (1/2) |
-| Google Agenda | OAuth por empresa, cria/atualiza/cancela eventos, eventos externos bloqueiam horários |
+| Google Agenda | OAuth por empresa (cliente OAuth configurado no Admin do SaaS, sem reiniciar), cria/atualiza/cancela eventos, eventos externos bloqueiam horários |
 | Atendimento | Caixa de entrada em tempo real, assumir/devolver conversa ao bot, alerta de "pediu atendente" |
 | Contas | Cadastro só com @gmail.com (barra e-mails temporários; "+" e pontos do Gmail não geram contas repetidas), confirmação de e-mail obrigatória, "esqueci minha senha" — por SMTP real (seu Gmail com senha de app ou Brevo/SES/Resend/SendGrid) |
 | SaaS | Cadastro self-service com teste grátis, planos e limites, papéis (dono/admin/atendente), painel de super admin, cobrança pela Efí Bank (Pix e boleto, renovação, atraso e suspensão automáticos), auditoria |
 | Integrações | API key, webhooks HMAC com retentativas, ação `http.request` nos fluxos (com proteção SSRF) |
 | LGPD | Exportar e eliminar dados do contato, opt-out ("parar"), segredos criptografados (AES-256-GCM) |
-| DevOps | Docker multi-stage, Compose com Traefik + HTTPS automático, Postgres, Redis, backups diários, Prometheus + Grafana, CI/CD no GitHub Actions, Dependabot |
+| DevOps | Instalação em um comando (`infra/instalar.sh`, segredos gerados sozinhos), Docker multi-stage, Compose com Traefik + HTTPS automático, backups diários criptografados e enviados para fora sozinhos, Prometheus + Grafana, desenvolvimento 100% em Docker (`make dev`), CI/CD no GitHub Actions, Dependabot |
 
 ## Arquitetura em uma imagem
 
-```
-             ┌──────────── Traefik (HTTPS) ────────────┐
-             │ /           → web (React, nginx)         │
-             │ /api, ws    → api ×N (Fastify+Socket.IO) │
-             └──────────────────────────────────────────┘
-api ──BullMQ (wa-cmd-<shard>)──► gateway ×shards (Baileys) ──► WhatsApp
- │                                   │  motor de fluxos + agenda
- ├── Postgres (dados + sessões WA)   │
- ├── Redis (filas, cache, pub/sub) ◄─┘ eventos em tempo real → painel
- └── worker (lembretes, Google Agenda, webhooks)
+```mermaid
+flowchart LR
+  cliente(["Cliente no WhatsApp"]) <--> wa(("WhatsApp"))
+  dono(["Empresa no painel"]) -->|HTTPS| traefik
+  integrador(["Sistema do integrador"]) -->|"REST + X-Api-Key"| traefik
+
+  subgraph servidor["Servidor (Docker Compose)"]
+    traefik["Traefik<br/>HTTPS automático"]
+    web["web<br/>painel React (nginx)"]
+    api["api ×N<br/>Fastify + Socket.IO"]
+    gateway["gateway ×shards<br/>Baileys + motor de fluxos + agenda"]
+    worker["worker<br/>lembretes, Google, webhooks,<br/>e-mails, cobrança"]
+    redis[("Redis<br/>filas, cache, pub/sub")]
+    pg[("Postgres<br/>dados + sessões do WhatsApp")]
+    backup["backup + backup-cripto"]
+
+    traefik -->|"/"| web
+    traefik -->|"/api e websocket"| api
+    api -->|"comandos (fila do shard)"| redis
+    redis -->|comandos| gateway
+    gateway -->|"eventos (QR, mensagens)"| redis
+    redis -->|"tempo real"| api
+    redis -->|jobs| worker
+    api --- pg
+    gateway --- pg
+    worker --- pg
+    pg --> backup
+  end
+
+  gateway <--> wa
+  worker --> google["Google Agenda"]
+  worker --> efi["Efí Bank<br/>Pix e boleto"]
+  worker -->|"webhooks assinados"| integrador
+  backup -->|"só criptografado (rclone)"| nuvem["armazenamento externo"]
 ```
 
 Detalhes na wiki: [Arquitetura](https://github.com/BAD-WOLF/BotSeguradora/wiki/Arquitetura).
@@ -110,24 +134,29 @@ Fica na **[wiki](https://github.com/BAD-WOLF/BotSeguradora/wiki)**, que também 
 ou pelo repositório: os scripts de git instalados no primeiro `make dev` juntam as duas edições a cada pull, commit e push
 (ver [Contribuindo](https://github.com/BAD-WOLF/BotSeguradora/wiki/Contribuindo)).
 
-- [Primeiros passos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Primeiros-passos): rodar localmente, contas de teste, testes, prints do guia
+- [Primeiros passos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Primeiros-passos): `make dev` (tudo em Docker), node_modules de fora ou de dentro, testes, prints do guia
 - [Arquitetura](https://github.com/BAD-WOLF/BotSeguradora/wiki/Arquitetura): processos, caminho de uma mensagem, agenda, filas, observabilidade
 - [Fluxos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Fluxos): formato visual `menu-tree` e YAML/JSON de nós, com exemplos
 - [API](https://github.com/BAD-WOLF/BotSeguradora/wiki/API): autenticação, endpoints, tempo real, webhooks e verificação de assinatura
 - [Planos e cobrança](https://github.com/BAD-WOLF/BotSeguradora/wiki/Planos-e-cobranca): planos, limites, Efí Bank (Pix e boleto), renovação e atraso
-- [Deploy](https://github.com/BAD-WOLF/BotSeguradora/wiki/Deploy): servidor, `.env`, e-mail, Google, escala, monitoramento, backup
+- [Deploy](https://github.com/BAD-WOLF/BotSeguradora/wiki/Deploy): instalação em um comando, atualização, e-mail, Google, escala, monitoramento, backup automático, CI/CD
 - [Segurança](https://github.com/BAD-WOLF/BotSeguradora/wiki/Seguranca): isolamento entre empresas, sessões, SSRF, criptografia, checklist do servidor
 - [Comercial e LGPD](https://github.com/BAD-WOLF/BotSeguradora/wiki/Comercial-e-LGPD): WhatsApp não oficial, LGPD, revenda, checklist de lançamento
+- [Contribuindo](https://github.com/BAD-WOLF/BotSeguradora/wiki/Contribuindo): PRs, diagramas em Mermaid, a wiki como submódulo e os scripts que a sincronizam
 
 ## Estrutura
 
-```
-packages/flow-engine   motor de fluxos puro (sem I/O), testado; reutilizável em outros produtos
-apps/api               API REST + gateway Baileys + workers (mesma imagem, papéis diferentes)
-apps/web               painel React (Vite, Tailwind, React Query, Socket.IO)
-examples/flows         modelos: barbearia, restaurante, seguradora, formato legado
-infra                  docker-compose, Prometheus, Grafana
-scripts/git            scripts de git que mantêm a wiki (docs/) sincronizada, com testes
-docs                   a wiki do GitHub, como submódulo
-.github/workflows      CI (testes/typecheck/build) e CD (imagens no GHCR + deploy via SSH)
+```mermaid
+flowchart LR
+  repo["repositório"]
+  repo --> engine["packages/flow-engine<br/>motor de fluxos puro (sem I/O), testado"]
+  repo --> apiapp["apps/api<br/>API REST + gateway Baileys + workers<br/>(mesma imagem, papéis diferentes)"]
+  repo --> webapp["apps/web<br/>painel e site público<br/>(React, Vite, Tailwind, React Query, Socket.IO)"]
+  repo --> examples["examples/flows<br/>modelos: barbearia, salão, restaurante,<br/>clínica, seguradora, genérico e legado"]
+  repo --> infra["infra<br/>compose de produção e de desenvolvimento,<br/>instalar.sh, Prometheus, Grafana, backup"]
+  repo --> git["scripts/git<br/>sincronização desta wiki"]
+  repo --> docs["docs<br/>esta wiki (submódulo)"]
+  repo --> gh[".github<br/>CI, deploy, publicação da wiki, Dependabot"]
+  apiapp -. "usa" .-> engine
+  webapp -. "REST + Socket.IO" .-> apiapp
 ```
