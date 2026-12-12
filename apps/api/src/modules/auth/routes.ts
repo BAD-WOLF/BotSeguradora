@@ -10,7 +10,7 @@ import { docs, parse } from '../../http/zod.js';
 import { randomToken, sha256 } from '../../lib/crypto.js';
 import { AppError, conflict, forbidden } from '../../lib/errors.js';
 import { audit } from '../../lib/audit.js';
-import { parseFlow } from '@agendabot/flow-engine';
+import { parseFlow } from '@marcai/flow-engine';
 import { builderTemplateFor } from '../flows/templates.js';
 
 const RESOURCE_LABEL: Record<string, string> = {
@@ -146,9 +146,15 @@ export default async function authRoutes(app: FastifyInstance) {
   app.get('/auth/me', { preHandler: authenticate, ...docs({ tags: ['auth'], summary: 'Usuário e empresa atuais' }) }, async (req) => {
     const [tenant] = await db.select().from(schema.tenants).where(eq(schema.tenants.id, req.auth.tenantId));
     const user = req.auth.userId
-      ? (await db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, role: schema.users.role, isSuperAdmin: schema.users.isSuperAdmin }).from(schema.users).where(eq(schema.users.id, req.auth.userId)))[0]
+      ? (await db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, role: schema.users.role, isSuperAdmin: schema.users.isSuperAdmin, guideSeenAt: schema.users.guideSeenAt }).from(schema.users).where(eq(schema.users.id, req.auth.userId)))[0]
       : null;
     return { user, tenant };
+  });
+
+  app.post('/auth/guide-seen', { preHandler: authenticate, ...docs({ tags: ['auth'], summary: 'Marca o guia "Como usar" como concluído (some o redirecionamento do primeiro acesso)' }) }, async (req) => {
+    if (!req.auth.userId) throw forbidden();
+    await db.update(schema.users).set({ guideSeenAt: new Date() }).where(eq(schema.users.id, req.auth.userId));
+    return { ok: true };
   });
 
   const ChangePwd = z.object({ current: z.string(), next: z.string().min(8).max(128) });

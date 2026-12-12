@@ -1,5 +1,5 @@
 {
-  "name": "@agendabot/api",
+  "name": "@marcai/api",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -18,7 +18,7 @@
     "seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
-    "@agendabot/flow-engine": "*",
+    "@marcai/flow-engine": "*",
     "@aws-sdk/client-s3": "^3.1189.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",

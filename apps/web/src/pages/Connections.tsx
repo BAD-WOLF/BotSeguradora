@@ -40,9 +40,9 @@ export default function ConnectionsPage() {
           <Card key={i.id} title={i.name} actions={statusBadge(i.status)}>
             <div className="space-y-4 text-sm">
               <div className="text-zinc-600">{i.phone ? <>Número: <b>+{i.phone}</b></> : 'Número ainda não pareado'}</div>
-              <Field label="Fluxo de atendimento">
+              <Field label="Robô que vai responder">
                 <Select value={i.flowId ?? ''} onChange={(e) => setFlow.mutate({ id: i.id, flowId: e.target.value || null })}>
-                  <option value="">— Somente caixa de entrada (sem bot) —</option>
+                  <option value="">— Sem robô (só recebo as mensagens) —</option>
                   {flows.data?.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </Select>
               </Field>

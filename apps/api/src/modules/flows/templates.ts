@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseFlow } from '@agendabot/flow-engine';
+import { parseFlow } from '@marcai/flow-engine';
 
 export type FlowKind = 'builder' | 'yaml' | 'json' | 'legacy';
 

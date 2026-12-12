@@ -1,7 +1,7 @@
 import { Worker } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
 import { DateTime } from 'luxon';
-import { render } from '@agendabot/flow-engine';
+import { render } from '@marcai/flow-engine';
 import { db, schema } from '../db/client.js';
 import { hmacSign } from '../lib/crypto.js';
 import { logger } from '../lib/logger.js';
@@ -94,13 +94,13 @@ async function processCalendar(job: CalendarJob) {
       row.a.partySize ? `Pessoas: ${row.a.partySize}` : null,
       row.a.notes ? `Obs.: ${row.a.notes}` : null,
       `Status: ${row.a.status}`,
-      `Criado via AgendaBot (${row.a.source})`,
+      `Criado via Marcaí (${row.a.source})`,
     ]
       .filter(Boolean)
       .join('\n'),
     start: { dateTime: row.a.startsAt.toISOString(), timeZone: row.t.timezone },
     end: { dateTime: row.a.endsAt.toISOString(), timeZone: row.t.timezone },
-    extendedProperties: { private: { agendabotId: row.a.id } },
+    extendedProperties: { private: { marcaiId: row.a.id } },
   };
   if (row.a.googleEventId) {
     await cal.api.events.update({ calendarId, eventId: row.a.googleEventId, requestBody });
@@ -121,11 +121,11 @@ async function processWebhook(job: WebhookJob) {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-agendabot-event': job.event,
-      'x-agendabot-delivery': job.deliveryId,
-      'x-agendabot-timestamp': ts,
+      'x-marcai-event': job.event,
+      'x-marcai-delivery': job.deliveryId,
+      'x-marcai-timestamp': ts,
       // verificação: hmac_sha256(secret, `${timestamp}.${body}`)
-      'x-agendabot-signature': hmacSign(h.secret, `${ts}.${body}`),
+      'x-marcai-signature': hmacSign(h.secret, `${ts}.${body}`),
     },
     body,
     signal: AbortSignal.timeout(10_000),

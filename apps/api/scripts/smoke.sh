@@ -9,7 +9,7 @@ curl -sf "$BASE/health" | jq -e '.ok == true' >/dev/null || fail health
 echo "ok health"
 
 TOK=$(curl -sS -X POST "$BASE/auth/login" -H 'content-type: application/json' \
-  -d '{"email":"admin@agendabot.local","password":"admin12345"}' | jq -r .accessToken)
+  -d '{"email":"admin@marcai.local","password":"admin12345"}' | jq -r .accessToken)
 [ -n "$TOK" ] && [ "$TOK" != null ] || fail login
 echo "ok login"
 

@@ -1,4 +1,4 @@
-import type { ActionResult, FlowHost, ListItem } from '@agendabot/flow-engine';
+import type { ActionResult, FlowHost, ListItem } from '@marcai/flow-engine';
 import { eq } from 'drizzle-orm';
 import { DateTime } from 'luxon';
 import { db, schema } from '../db/client.js';

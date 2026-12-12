@@ -2,14 +2,15 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ErrorText, Field, Input, Select } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { Logo } from '../components/Logo';
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="grid min-h-full place-items-center bg-gradient-to-br from-brand-50 to-zinc-50 p-6">
       <div className="w-full max-w-sm">
-        <div className="mb-6 flex items-center justify-center gap-2">
-          <img src="/favicon.svg" className="h-9 w-9" alt="" />
-          <span className="text-xl font-semibold">AgendaBot</span>
+        <div className="mb-6 flex items-center justify-between">
+          <Link to="/" aria-label="Página inicial"><Logo /></Link>
+          <Link to="/como-usar" className="rounded-full border-2 border-accent-500 px-3 py-1.5 text-sm font-semibold text-accent-600 hover:bg-accent-500 hover:text-white">📘 Como usar</Link>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-surface p-6 shadow-sm">
           <h1 className="mb-5 text-lg font-semibold">{title}</h1>

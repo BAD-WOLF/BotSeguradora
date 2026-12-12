@@ -6,7 +6,7 @@ VPS Linux com Docker e Docker Compose (ex.: 2 vCPU / 4 GB para começar). Aponte
 para o IP e libere as portas 80 e 443.
 
 ```bash
-git clone <seu-repo> /opt/agendabot && cd /opt/agendabot
+git clone <seu-repo> /opt/marcai && cd /opt/marcai
 cp .env.example .env
 openssl rand -base64 48   # → JWT_SECRET
 openssl rand -base64 32   # → ENCRYPTION_KEY  (guarde! sem ela as sessões do WhatsApp não abrem)
@@ -44,7 +44,7 @@ docker compose -f infra/docker-compose.yml --env-file .env --profile monitoring 
 ```
 
 Grafana em `https://SEU_DOMINIO/grafana` (admin / `GRAFANA_PASSWORD`), com o Prometheus já configurado como fonte.
-Alertas sugeridos: `agendabot_wa_instances{status="connected"}` caindo, taxa de 5xx, fila `webhooks` crescendo.
+Alertas sugeridos: `marcai_wa_instances{status="connected"}` caindo, taxa de 5xx, fila `webhooks` crescendo.
 Com `METRICS_TOKEN` definido, configure `authorization` no job `api` do Prometheus.
 
 ## 5. Imagens (fotos dos menus)
@@ -63,7 +63,7 @@ do servidor (S3/Backblaze com `rclone`, por exemplo). Guarde a `ENCRYPTION_KEY` 
 
 ```bash
 make backup-now
-make restore FILE=backups/daily/agendabot-20261210.sql.gz
+make restore FILE=backups/daily/marcai-20261210.sql.gz
 ```
 
 ## 7. CI/CD
@@ -75,4 +75,4 @@ make restore FILE=backups/daily/agendabot-20261210.sql.gz
 ## 8. Atualizar o Baileys
 
 O WhatsApp muda o protocolo com frequência; mantenha `baileys` atualizado (o Dependabot abre PR semanal).
-Teste em um número de homologação antes de liberar: `npm i baileys@latest -w @agendabot/api`.
+Teste em um número de homologação antes de liberar: `npm i baileys@latest -w @marcai/api`.
