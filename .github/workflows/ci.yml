@@ -22,6 +22,8 @@ jobs:
       - run: npm run build -w @sempraberto/flow-engine
       - run: npm run typecheck
       - run: npm test
+      - name: Scripts de git da wiki
+        run: npm run test:git
       - run: npm run build -w @sempraberto/api
       - run: npm run build -w @sempraberto/web
 

@@ -1,0 +1,48 @@
+name: Wiki
+
+# Publica na wiki (docs/) as páginas que um commit traz em .github/wiki-publicar/: copia para a wiki, apaga a pasta
+# e registra em docs/ a versão publicada. Útil quando não dá para enviar a wiki direto (ver a página Contribuindo).
+on:
+  push:
+    branches-ignore: [master]
+    paths: [".github/wiki-publicar/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar páginas na wiki
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copiar as páginas para a wiki
+        if: hashFiles('.github/wiki-publicar/**') != ''
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          WIKI="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
+          git clone -q "$WIKI" "$RUNNER_TEMP/wiki"
+          cp -R .github/wiki-publicar/. "$RUNNER_TEMP/wiki/"
+          cd "$RUNNER_TEMP/wiki"
+          git add -A
+          git diff --cached --quiet || git commit -q -m "Publica a documentação (${GITHUB_REF_NAME} ${GITHUB_SHA::7})"
+          git push -q origin HEAD:master
+          echo "SHA=$(git rev-parse HEAD)" >>"$GITHUB_ENV"
+          git log --oneline -1
+      - name: Apagar a pasta e registrar a versão publicada em docs/
+        if: env.SHA != ''
+        run: |
+          set -eu
+          git rm -rq .github/wiki-publicar
+          git update-index --add --cacheinfo "160000,${SHA},docs"
+          git commit -q -m "docs: wiki publicada (${SHA::7})"
+          git push -q origin "HEAD:${GITHUB_REF_NAME}"

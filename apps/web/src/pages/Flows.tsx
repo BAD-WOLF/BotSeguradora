@@ -243,7 +243,7 @@ function AdvancedEditor({ flowId, name, initial, onSaved }: { flowId: string; na
   return (
     <div className="border-t border-zinc-100">
       <p className="px-5 pt-3 text-xs text-zinc-500">
-        Mesmo formato aceito pela API (<code>/api/docs</code>). Robôs visuais aparecem aqui como JSON <code>menu-tree</code>; YAML/JSON de nós também é aceito. Referência em <code>docs/FLUXOS.md</code>.
+        Mesmo formato aceito pela API (<code>/api/docs</code>). Robôs visuais aparecem aqui como JSON <code>menu-tree</code>; YAML/JSON de nós também é aceito. Referência na página <a className="underline" href="https://github.com/BAD-WOLF/BotSeguradora/wiki/Fluxos" target="_blank" rel="noreferrer">Fluxos da wiki</a>.
       </p>
       <div className="m-5 overflow-hidden rounded-lg border border-zinc-200">
         <CodeMirror value={source} height="460px" theme={dark ? 'dark' : 'light'} extensions={[isJson ? json() : yaml()]} onChange={setSource} />
