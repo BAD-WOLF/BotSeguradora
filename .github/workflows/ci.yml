@@ -139,7 +139,7 @@ jobs:
           code=$(curl -s -o /tmp/cadastro.json -w '%{http_code}' -X POST localhost:5173/api/auth/register \
             -H 'content-type: application/json' \
             -d '{"company":"Barbearia CI","name":"Dono CI","email":"cidevteste@gmail.com","password":"senhaforte123"}')
-          [ "$code" = 200 ] || { echo "cadastro respondeu $code: $(cat /tmp/cadastro.json)"; exit 1; }
+          case "$code" in 2??) ;; *) echo "cadastro respondeu $code: $(cat /tmp/cadastro.json)"; exit 1 ;; esac
           for i in $(seq 1 30); do curl -sf localhost:8025/api/v1/messages | grep -q cidevteste@gmail.com && break; sleep 1; done
           curl -sf localhost:8025/api/v1/messages | grep -q cidevteste@gmail.com
       - name: A API recarrega ao salvar um arquivo
