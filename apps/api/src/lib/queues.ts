@@ -66,3 +66,7 @@ export async function scheduleReminders(tenantId: string, appointmentId: string,
 export async function cancelReminders(appointmentId: string, offsets: number[]) {
   for (const o of offsets) await reminderQueue.remove(`rem-${appointmentId}-${o}`).catch(() => {});
 }
+
+/** Cobrança: "cycle" (renovações, atrasos e conferência na Efí, a cada 15 min) e "sync" (lê uma fatura na Efí). */
+export const billingQueue = new Queue('billing', { connection });
+export type BillingJob = { kind: 'cycle' } | { kind: 'sync'; invoiceId: string; amountPaidCents?: number | null };

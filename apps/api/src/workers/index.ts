@@ -1,13 +1,14 @@
 import { Worker } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
 import { DateTime } from 'luxon';
-import { render } from '@vagalu/flow-engine';
+import { render } from '@sempraberto/flow-engine';
 import { db, schema } from '../db/client.js';
 import { hmacSign } from '../lib/crypto.js';
 import { logger } from '../lib/logger.js';
 import { registry } from '../lib/metrics.js';
 import { newRedis } from '../lib/redis.js';
-import { sendWaCommand, type CalendarJob, type ReminderJob, type WebhookJob } from '../lib/queues.js';
+import { billingQueue, sendWaCommand, type BillingJob, type CalendarJob, type ReminderJob, type WebhookJob } from '../lib/queues.js';
+import * as billing from '../modules/billing/service.js';
 import { assertPublicUrl } from '../lib/ssrf.js';
 import { calendarFor } from '../modules/google/google.js';
 import { dateLabel } from '../modules/scheduling/slots.js';
@@ -96,13 +97,13 @@ async function processCalendar(job: CalendarJob) {
       row.a.partySize ? `Pessoas: ${row.a.partySize}` : null,
       row.a.notes ? `Obs.: ${row.a.notes}` : null,
       `Status: ${row.a.status}`,
-      `Criado via Vagalu (${row.a.source})`,
+      `Criado via Sempraberto (${row.a.source})`,
     ]
       .filter(Boolean)
       .join('\n'),
     start: { dateTime: row.a.startsAt.toISOString(), timeZone: row.t.timezone },
     end: { dateTime: row.a.endsAt.toISOString(), timeZone: row.t.timezone },
-    extendedProperties: { private: { vagaluId: row.a.id } },
+    extendedProperties: { private: { sempraberto_id: row.a.id } },
   };
   if (row.a.googleEventId) {
     await cal.api.events.update({ calendarId, eventId: row.a.googleEventId, requestBody });
@@ -123,17 +124,29 @@ async function processWebhook(job: WebhookJob) {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-vagalu-event': job.event,
-      'x-vagalu-delivery': job.deliveryId,
-      'x-vagalu-timestamp': ts,
+      'x-sempraberto-event': job.event,
+      'x-sempraberto-delivery': job.deliveryId,
+      'x-sempraberto-timestamp': ts,
       // verificação: hmac_sha256(secret, `${timestamp}.${body}`)
-      'x-vagalu-signature': hmacSign(h.secret, `${ts}.${body}`),
+      'x-sempraberto-signature': hmacSign(h.secret, `${ts}.${body}`),
     },
     body,
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`webhook respondeu ${res.status}`);
   return res.status;
+}
+
+async function processBilling(job: BillingJob) {
+  if (job.kind === 'cycle') {
+    const r = await billing.runCycle();
+    log.info(r, 'ciclo de cobrança');
+    return r;
+  }
+  const inv = await billing.getInvoice(job.invoiceId);
+  if (!inv || inv.status !== 'open') return null;
+  const r = await billing.sync(inv, job.amountPaidCents ?? null);
+  return { status: r.status };
 }
 
 export async function startWorkers() {
@@ -143,7 +156,10 @@ export async function startWorkers() {
     new Worker<CalendarJob>('calendar', (j) => processCalendar(j.data), { ...opts, concurrency: 3 }),
     new Worker<WebhookJob>('webhooks', (j) => processWebhook(j.data), { ...opts, concurrency: 10 }),
     new Worker<Mail>('emails', (j) => sendMail(j.data), { ...opts, concurrency: 3 }),
+    new Worker<BillingJob>('billing', (j) => processBilling(j.data), { ...opts, concurrency: 2 }),
   ];
+  // ciclo de cobrança a cada 15 min: renova, marca atrasos/suspende e confere as faturas na Efí
+  await billingQueue.upsertJobScheduler('billing-cycle', { every: 15 * 60_000 }, { name: 'cycle', data: { kind: 'cycle' }, opts: { removeOnComplete: 50, removeOnFail: 100 } });
   for (const w of workers) w.on('failed', (job, err) => log.warn({ queue: w.name, job: job?.id, err: err.message }, 'job falhou'));
 
   const srv = createServer(async (req, res) => {
@@ -156,7 +172,7 @@ export async function startWorkers() {
     () => log.info('SMTP ok'),
     (err) => log.error({ err: err.message }, 'SMTP não conectou: confira SMTP_HOST/SMTP_USER/SMTP_PASS (no Gmail, use uma senha de app)'),
   );
-  log.info('workers iniciados (lembretes, google agenda, webhooks, e-mails)');
+  log.info('workers iniciados (lembretes, google agenda, webhooks, e-mails, cobrança)');
   return async () => {
     await Promise.all(workers.map((w) => w.close()));
     srv.close();

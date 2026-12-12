@@ -1,4 +1,4 @@
-# Vagalu — seu WhatsApp marcando horário sozinho
+# Sempraberto — seu WhatsApp atendendo sozinho, a qualquer hora
 
 [![Testes](https://github.com/BAD-WOLF/BotSeguradora/actions/workflows/ci.yml/badge.svg)](https://github.com/BAD-WOLF/BotSeguradora/actions/workflows/ci.yml)
 
@@ -8,7 +8,7 @@ O mesmo sistema atende barbearia, salão, restaurante, clínica, seguradora, del
 
 > O nome, a frase e as cores ficam em `apps/web/src/brand.ts`, `apps/web/public/favicon.svg` e `--color-brand-*`/`--color-accent-*`
 > em `apps/web/src/index.css`: troque ali para revender com outra marca.
-> **Antes de lançar**, confirme no INPI (classes 9 e 42) e no registro.br/domínio que o nome "Vagalu" está livre para você.
+> **Antes de lançar**, confirme no INPI (classes 9 e 42) e no registro.br/domínio que o nome "Sempraberto" está livre para você.
 
 Vendável em duas frentes:
 
@@ -31,7 +31,7 @@ Vendável em duas frentes:
 | Google Agenda | OAuth por empresa, cria/atualiza/cancela eventos, eventos externos bloqueiam horários |
 | Atendimento | Caixa de entrada em tempo real, assumir/devolver conversa ao bot, alerta de "pediu atendente" |
 | Contas | Cadastro só com @gmail.com (barra e-mails temporários; "+" e pontos do Gmail não geram contas repetidas), confirmação de e-mail obrigatória, "esqueci minha senha" — por SMTP real (seu Gmail com senha de app ou Brevo/SES/Resend/SendGrid) |
-| SaaS | Cadastro self-service com teste grátis, planos e limites, papéis (dono/admin/atendente), painel de super admin, webhook de cobrança, auditoria |
+| SaaS | Cadastro self-service com teste grátis, planos e limites, papéis (dono/admin/atendente), painel de super admin, cobrança pela Efí Bank (Pix e boleto, renovação, atraso e suspensão automáticos), auditoria |
 | Integrações | API key, webhooks HMAC com retentativas, ação `http.request` nos fluxos (com proteção SSRF) |
 | LGPD | Exportar e eliminar dados do contato, opt-out ("parar"), segredos criptografados (AES-256-GCM) |
 | DevOps | Docker multi-stage, Compose com Traefik + HTTPS automático, Postgres, Redis, backups diários, Prometheus + Grafana, CI/CD no GitHub Actions, Dependabot |
@@ -59,13 +59,13 @@ Requisitos: Node 22+, Docker (para Postgres/Redis) ou Postgres 16 + Redis 7 inst
 ```bash
 npm install
 make dev-infra                 # Postgres + Redis em containers
-npm run build -w @vagalu/flow-engine
+npm run build -w @sempraberto/flow-engine
 npm run seed                   # cria super admin + empresa demo (barbearia)
-npm run dev -w @vagalu/api  # api + gateway + worker no mesmo processo (porta 3000)
+npm run dev -w @sempraberto/api  # api + gateway + worker no mesmo processo (porta 3000)
 npm run dev:web                # painel em http://localhost:5173
 ```
 
-Login do seed: `admin@vagalu.local` / `admin12345` (defina `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` antes do seed em produção).
+Login do seed: `admin@sempraberto.local` / `admin12345` (defina `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` antes do seed em produção).
 Abra **WhatsApp → Conectar**, leia o QR Code e mande "oi" de outro celular.
 
 ### Prints do guia "Como usar"
@@ -76,7 +76,7 @@ As imagens em `apps/web/public/como-usar/` são geradas do painel de verdade. De
 ```bash
 npm run seed && (cd apps/api && npx tsx scripts/simulate-inbound.ts)
 cd apps/web && npm run build && npx vite preview --port 4173 &
-BASE_URL=http://localhost:4173 npm run prints -w @vagalu/web
+BASE_URL=http://localhost:4173 npm run prints -w @sempraberto/web
 ```
 
 ### Testes

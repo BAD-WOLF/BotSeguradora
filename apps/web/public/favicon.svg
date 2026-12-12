@@ -5,15 +5,16 @@
       <stop offset="1" stop-color="#06232a"/>
     </linearGradient>
     <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#ffd166" stop-opacity="0.95"/>
-      <stop offset="0.45" stop-color="#f5a524" stop-opacity="0.45"/>
+      <stop offset="0" stop-color="#ffd166" stop-opacity="0.75"/>
+      <stop offset="0.55" stop-color="#f5a524" stop-opacity="0.22"/>
       <stop offset="1" stop-color="#f5a524" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="64" height="64" rx="16" fill="url(#bg)"/>
-  <!-- V de Vagalu, que também é o sinal de "marcado" -->
-  <path d="M16.5 30.5 L28 43.5 L44.5 21.5" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- a luz do vaga-lume: a vaga que acende na agenda -->
-  <circle cx="48.5" cy="15.5" r="12" fill="url(#glow)"/>
-  <circle cx="48.5" cy="15.5" r="4.6" fill="#ffc53d"/>
+  <!-- a luz de "aberto" (por baixo do balão, para o brilho não apagar o traço) -->
+  <circle cx="43.2" cy="22.6" r="11.5" fill="url(#glow)"/>
+  <!-- balão de conversa que não fecha: o atendimento que nunca para -->
+  <path d="M46.2 31.9 A15 15 0 1 1 34.9 18.5" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M23.6 45.9 L13.6 51.4 L16.6 39.2 Z" fill="#ffffff" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="43.2" cy="22.6" r="4.6" fill="#ffc53d"/>
 </svg>

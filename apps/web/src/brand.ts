@@ -3,13 +3,16 @@
  * troque estes valores, o favicon (public/favicon.svg) e as cores --color-brand-* em index.css.
  */
 export const BRAND = {
-  name: 'Vagalu',
+  name: 'Sempraberto',
+  /** onde a segunda cor do nome começa ("Sempr" + "aberto") */
+  accentFrom: 5,
   /** frase curta da marca */
-  tagline: 'Seu WhatsApp marcando horário sozinho.',
+  tagline: 'Seu WhatsApp atendendo sozinho, a qualquer hora.',
   description:
-    'O Vagalu atende seus clientes no WhatsApp, mostra só os horários livres e agenda sozinho. Para barbearia, salão, restaurante, clínica ou qualquer negócio que trabalha com hora marcada.',
+    'O Sempraberto atende seus clientes no WhatsApp com um menu que você monta: responde dúvidas, mostra serviços e preços com fotos, faz perguntas, marca horários e chama você quando precisa. Para barbearia, salão, restaurante, clínica, oficina ou qualquer negócio que atende pelo WhatsApp.',
   /** de onde vem o nome (aparece no rodapé do site) */
-  story: 'Vagalu vem de "vaga" + "luz": como um vaga-lume, ele acende os horários livres da sua agenda para o cliente ver e marcar.',
-  supportEmail: 'contato@vagalu.app',
-  site: 'https://vagalu.app',
+  story:
+    'Sempraberto vem de "sempre aberto", o aviso do WhatsApp Business para quem atende 24 horas. É o que ele faz pelo seu negócio: o atendimento continua aberto quando você está ocupado, fora do expediente ou dormindo.',
+  supportEmail: 'contato@sempraberto.com.br',
+  site: 'https://sempraberto.com.br',
 };

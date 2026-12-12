@@ -16,6 +16,7 @@ import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, VerifyEmailPend
 // editor de código é pesado: carrega sob demanda
 const FlowsPage = lazy(() => import('./pages/Flows'));
 const PlansPage = lazy(() => import('./pages/Plans'));
+const InvoicePage = lazy(() => import('./pages/Invoice'));
 const SubmissionsPage = lazy(() => import('./pages/Submissions'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const InboxPage = lazy(() => import('./pages/Inbox'));
@@ -84,6 +85,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="submissions" element={<SubmissionsPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="planos" element={<PlansPage />} />
+              <Route path="planos/fatura/:id" element={<InvoicePage />} />
               <Route path="admin" element={<AdminPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

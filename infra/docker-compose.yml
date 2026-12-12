@@ -2,16 +2,16 @@
 #   cp .env.example .env && editar
 #   docker compose -f infra/docker-compose.yml --env-file .env up -d
 #   docker compose -f infra/docker-compose.yml --env-file .env --profile monitoring up -d   (com Prometheus + Grafana)
-name: vagalu
+name: sempraberto
 
 x-app: &app
-  image: ${REGISTRY:-ghcr.io/seu-usuario}/vagalu-api:${TAG:-latest}
+  image: ${REGISTRY:-ghcr.io/seu-usuario}/sempraberto-api:${TAG:-latest}
   build: { context: .., dockerfile: apps/api/Dockerfile }
   restart: unless-stopped
   env_file: ../.env
   environment:
     NODE_ENV: production
-    DATABASE_URL: postgres://vagalu:${POSTGRES_PASSWORD}@postgres:5432/vagalu
+    DATABASE_URL: postgres://sempraberto:${POSTGRES_PASSWORD}@postgres:5432/sempraberto
     REDIS_URL: redis://redis:6379
   depends_on:
     postgres: { condition: service_healthy }
@@ -43,11 +43,11 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: vagalu
-      POSTGRES_USER: vagalu
+      POSTGRES_DB: sempraberto
+      POSTGRES_USER: sempraberto
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U vagalu"], interval: 5s, retries: 10 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U sempraberto"], interval: 5s, retries: 10 }
     shm_size: 256mb
 
   redis:
@@ -78,7 +78,7 @@ services:
     command: ["gateway"]
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgres://vagalu:${POSTGRES_PASSWORD}@postgres:5432/vagalu
+      DATABASE_URL: postgres://sempraberto:${POSTGRES_PASSWORD}@postgres:5432/sempraberto
       REDIS_URL: redis://redis:6379
       GATEWAY_SHARD_INDEX: 0
       GATEWAY_SHARD_COUNT: 1
@@ -92,7 +92,7 @@ services:
     command: ["worker"]
 
   web:
-    image: ${REGISTRY:-ghcr.io/seu-usuario}/vagalu-web:${TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/seu-usuario}/sempraberto-web:${TAG:-latest}
     build: { context: .., dockerfile: apps/web/Dockerfile, args: { PUBLIC_URL: "https://${DOMAIN}" } }
     restart: unless-stopped
     labels:
@@ -109,8 +109,8 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_HOST: postgres
-      POSTGRES_DB: vagalu
-      POSTGRES_USER: vagalu
+      POSTGRES_DB: sempraberto
+      POSTGRES_USER: sempraberto
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       SCHEDULE: "@daily"
       BACKUP_KEEP_DAYS: 7

@@ -1,4 +1,7 @@
-import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 
@@ -31,7 +34,7 @@ test('gera os prints do guia', async ({ page, request }) => {
 
   // login do demo
   await page.goto('/login');
-  await page.getByLabel('E-mail').fill('admin@vagalu.local');
+  await page.getByLabel('E-mail').fill('admin@sempraberto.local');
   await page.getByLabel('Senha').fill('admin12345');
   await page.getByRole('button', { name: 'Entrar' }).click();
   // primeiro acesso: o painel leva para o guia; conclui para seguir
@@ -133,4 +136,44 @@ test('gera os prints do guia', async ({ page, request }) => {
   await page.goto('/settings');
   await expect(page.getByText('Lembrete automático no WhatsApp')).toBeVisible();
   await shot(page, '12-configuracoes');
+
+  // 13. Google Agenda
+  await page.getByRole('button', { name: 'Google Agenda', exact: true }).click();
+  await shot(page, '13-google-agenda');
+
+  // 14. respostas de formulários
+  await page.goto('/submissions');
+  await page.waitForTimeout(800);
+  await shot(page, '14-respostas');
+
+  // 15. integrações: a conta de exemplo passa para o Equipe (o plano que tem a API)
+  const login = await request.post('/api/auth/login', { data: { email: 'admin@sempraberto.local', password: 'admin12345' } });
+  const headers = { authorization: `Bearer ${(await login.json()).accessToken}` };
+  const tenants = (await (await request.get('/api/admin/tenants', { headers })).json()) as { id: string; slug: string; createdAt: string }[];
+  const demo = [...tenants].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0]!;
+  await request.patch(`/api/admin/tenants/${demo.id}`, { headers, data: { plan: 'business' } });
+  await page.goto('/settings');
+  await page.getByRole('button', { name: /Integrações/ }).click();
+  await page.waitForTimeout(800);
+  await shot(page, '15-integracoes');
+
+  // 16. fatura com Pix: cobrança pela Efí (homologação), apontada para a Efí de teste do CI/local
+  const dir = mkdtempSync(join(tmpdir(), 'cert-'));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem'), '-days', '30', '-subj', '/CN=prints'], { stdio: 'ignore' });
+  const pem = Buffer.concat([readFileSync(join(dir, 'c.pem')), readFileSync(join(dir, 'k.pem'))]).toString('base64');
+  await request.put('/api/admin/billing', { headers, data: { provider: 'efi', environment: 'sandbox', credentials: { environment: 'sandbox', clientId: 'Client_Id_teste', clientSecret: 'Client_Secret_teste', pixKey: 'financeiro@barbeariadoze.com.br' } } });
+  await request.post('/api/admin/billing/certificate', { headers, data: { environment: 'sandbox', fileBase64: pem, password: '' } });
+  await page.goto('/planos');
+  await page.getByRole('radio', { name: /Mensal/ }).first().click();
+  await page.getByTestId('plano-pro').getByRole('button').click();
+  await page.getByRole('button', { name: /Continuar com o Profissional/ }).click();
+  await page.getByLabel('Nome completo ou razão social').fill('José Silva');
+  await page.getByLabel('CPF ou CNPJ').fill('52998224725');
+  await page.getByLabel('E-mail para receber as faturas').fill('barbeariadoze@gmail.com');
+  await page.getByLabel('Telefone com DDD').fill('11988887777');
+  await page.getByRole('radio', { name: /^Pix/ }).check();
+  await page.getByRole('button', { name: 'Continuar para o pagamento' }).click();
+  await expect(page.getByTestId('pix-qr')).toBeVisible();
+  await shot(page, '16-fatura');
+  await request.put('/api/admin/billing', { headers, data: { provider: 'manual' } });
 });

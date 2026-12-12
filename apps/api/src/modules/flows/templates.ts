@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseFlow } from '@vagalu/flow-engine';
+import { parseFlow } from '@sempraberto/flow-engine';
 
 export type FlowKind = 'builder' | 'yaml' | 'json' | 'legacy';
 

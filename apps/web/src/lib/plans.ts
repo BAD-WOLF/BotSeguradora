@@ -37,7 +37,7 @@ export const FEATURE_INFO: Record<Feature, { label: string; icon: IconName; bene
   reminders: { label: 'Lembretes automáticos', icon: 'bell', benefit: 'Um dia antes, o cliente recebe um lembrete e confirma com 1. Menos cadeira vazia.' },
   forms: { label: 'Formulários', icon: 'form', benefit: 'O robô faz as perguntas (nome, placa, CPF...) e as respostas chegam prontas no painel.' },
   googleCalendar: { label: 'Google Agenda', icon: 'calendarDays', benefit: 'Cada horário marcado aparece sozinho na sua agenda do Google, no celular.' },
-  apiAccess: { label: 'API para programadores', icon: 'code', benefit: 'Ligue o Vagalu ao seu sistema, site ou app.' },
+  apiAccess: { label: 'API para programadores', icon: 'code', benefit: 'Ligue o Sempraberto ao seu sistema, site ou app.' },
   webhooks: { label: 'Webhooks', icon: 'rocket', benefit: 'Seu sistema é avisado na hora de cada agendamento ou mensagem.' },
 };
 
@@ -54,8 +54,8 @@ export function usePlans() {
 }
 
 /** Plano da empresa logada e atalho para checar um recurso. */
-export function usePlan() {
-  const q = useQuery({ queryKey: ['usage'], queryFn: () => api<Usage>('/billing/usage'), staleTime: 30_000 });
+export function usePlan(enabled = true) {
+  const q = useQuery({ enabled, queryKey: ['usage'], queryFn: () => api<Usage>('/billing/usage'), staleTime: 30_000 });
   const plan = (q.data?.plan ?? 'trial') as PlanId;
   const limits = q.data?.limits ?? {};
   // enquanto carrega, não bloqueia nada (evita piscar cadeados)

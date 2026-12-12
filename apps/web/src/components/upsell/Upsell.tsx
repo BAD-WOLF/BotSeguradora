@@ -45,8 +45,8 @@ export function UpsellProvider({ children }: { children: ReactNode }) {
   const plans = usePlans();
   const navigate = useNavigate();
   const [state, setState] = useState<{ start: number } | null>(null);
-  const seenKey = `vagalu:stories:seen:${tenant?.id ?? 'x'}`;
-  const welcomeKey = `vagalu:stories:welcome:${tenant?.id ?? 'x'}:${plan}`;
+  const seenKey = `sempraberto:stories:seen:${tenant?.id ?? 'x'}`;
+  const welcomeKey = `sempraberto:stories:welcome:${tenant?.id ?? 'x'}:${plan}`;
   const [seen, setSeen] = useState<string[]>(() => read(seenKey));
   useEffect(() => setSeen(read(seenKey)), [seenKey]);
 
@@ -187,7 +187,7 @@ export function StatusStrip() {
   return (
     <section aria-label={`Recursos do plano ${target.name}`} className="rounded-2xl border border-zinc-200 bg-surface p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="text-sm font-semibold">O que mais o Vagalu pode fazer por você</div>
+        <div className="text-sm font-semibold">O que mais o Sempraberto pode fazer por você</div>
         <button type="button" onClick={() => open()} className="text-sm font-semibold text-accent-600 hover:underline">Ver tudo</button>
       </div>
       <div className="flex gap-4 overflow-x-auto pb-1">

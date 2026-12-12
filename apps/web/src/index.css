@@ -15,8 +15,8 @@
   --color-brand-solid: oklch(51.1% 0.096 186.391);
   --color-brand-solid-hover: oklch(43.7% 0.078 188.216);
   --color-surface: #ffffff;
-  /* cor de destaque da marca (âmbar, a luz do vaga-lume), usada com moderação: chamadas, selos de plano, detalhes */
-  /* âmbar do vaga-lume: 500 para bordas/fundos, 600 para texto (contraste AA no claro) */
+  /* cor de destaque da marca (âmbar, a luz de "aberto"), usada com moderação: chamadas, selos de plano, detalhes */
+  /* âmbar da luz de "aberto": 500 para bordas/fundos, 600 para texto (contraste AA no claro) */
   --color-accent-50: #fff8e6;
   --color-accent-500: #f5a524;
   --color-accent-600: #a95c00;

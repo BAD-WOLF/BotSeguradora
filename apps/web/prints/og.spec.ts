@@ -21,9 +21,9 @@ test('gera og.png e ícones', async ({ page }) => {
     `${PUB}site.webmanifest`,
     JSON.stringify(
       {
-        name: 'Vagalu',
-        short_name: 'Vagalu',
-        description: 'Seu WhatsApp marcando horário sozinho.',
+        name: 'Sempraberto',
+        short_name: 'Sempraberto',
+        description: 'Seu WhatsApp atendendo sozinho, a qualquer hora.',
         start_url: '/',
         display: 'standalone',
         background_color: '#fafafa',
