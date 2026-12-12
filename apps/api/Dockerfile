@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Imagem única da API: o papel (api | gateway | worker) é escolhido pelo comando.
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 RUN apk add --no-cache git
 COPY package.json package-lock.json tsconfig.base.json ./
@@ -13,7 +13,7 @@ COPY apps/api apps/api
 RUN npm run build -w @sempraberto/flow-engine && npm run build -w @sempraberto/api
 RUN npm prune --omit=dev --workspace @sempraberto/flow-engine --workspace @sempraberto/api --include-workspace-root
 
-FROM node:24-alpine AS runtime
+FROM node:25-alpine AS runtime
 RUN apk add --no-cache tini openssl
 ENV NODE_ENV=production \
     FLOW_TEMPLATES_DIR=/app/examples/flows
