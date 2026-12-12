@@ -109,6 +109,8 @@ const Env = z.object({
    * só até esse número de saltos: um visitante não consegue inventar outro IP para fugir do limite de tentativas.
    */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  /** pedidos por minuto por IP em toda a API (no CI todos os testes saem do mesmo IP, então lá ele é maior) */
+  RATE_LIMIT_MAX: z.coerce.number().int().min(10).default(300),
   /** tentativas de login/cadastro por minuto por IP (proteção contra força bruta) */
   AUTH_RATE_LIMIT: z.coerce.number().default(10),
 });
