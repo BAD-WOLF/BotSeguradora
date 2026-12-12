@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { actionCards, findProblems, keycap, menuAt, pathLabels, stepInfo, type BuilderFlow, type MenuOption, type MenuStep, type Step } from '../../lib/builder';
+import { actionCards, findProblems, menuAt, pathLabels, stepInfo, type BuilderFlow, type MenuOption, type MenuStep, type Step } from '../../lib/builder';
 import { Icon } from '../icons';
 import { Button, Card, cx, Field, Input, Modal } from '../ui';
 import { FriendlyText } from './FriendlyText';
@@ -7,7 +7,6 @@ import { ImagePicker } from '../ImagePicker';
 import { MenuPreview, TestChat } from './Phone';
 import { FormEditor, IconBtn, MessageEditor, ScheduleEditor, TextOnlyEditor } from './StepEditors';
 
-const EMOJIS = ['📅', '✂️', '💈', '💅', '💇‍♀️', '🍷', '🍕', '🛵', '📖', '🩺', '🛡️', '🚗', '🏠', '📝', '💲', '📍', '🕘', 'ℹ️', '🗓️', '🙋', '👋', '⭐', '🎁', '📞', '❤️', '✨', '🔧', '🐶'];
 
 interface Props {
   flow: BuilderFlow;
@@ -60,7 +59,7 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
         m.options.find((o) => o.id === replaceId)!.step = card.make();
       } else {
         const id = Math.random().toString(36).slice(2, 9);
-        m.options.push({ id, label: card.defaultLabel, emoji: card.defaultEmoji, step: card.make() });
+        m.options.push({ id, label: card.defaultLabel, step: card.make() });
         setOpen(id);
       }
     });
@@ -73,7 +72,7 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
         {/* onde estou */}
         <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label="Caminho">
           <button onClick={() => setPath([])} className={cx('rounded-md px-2 py-1', path.length === 0 ? 'bg-brand-50 font-medium text-brand-700' : 'text-zinc-600 hover:bg-zinc-100')}>
-            🏠 Menu principal
+            <span className="inline-flex items-center gap-1.5"><Icon name="home" className="h-3.5 w-3.5" /> Menu principal</span>
           </button>
           {crumbs.map((c, i) => (
             <span key={i} className="flex items-center gap-1">
@@ -93,7 +92,7 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
 
         {path.length === 0 && (
           <Card title="1. Mensagem de boas-vindas">
-            <FriendlyText rows={2} value={flow.greeting} onChange={(v) => edit((d) => void (d.greeting = v))} placeholder="Ex.: Olá! Seja bem-vindo(a) à Barbearia do Zé 💈" />
+            <FriendlyText rows={2} value={flow.greeting} onChange={(v) => edit((d) => void (d.greeting = v))} placeholder="Ex.: Olá! Seja bem-vindo(a) à Barbearia do Zé." />
             <p className="mt-1 text-xs text-zinc-500">É a primeira coisa que o cliente recebe ao mandar uma mensagem.</p>
           </Card>
         )}
@@ -102,6 +101,25 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
           <Field label="Texto que aparece antes das opções">
             <FriendlyText single value={menu.text} onChange={(v) => edit((_, m) => void (m.text = v))} placeholder="Ex.: Como posso te ajudar?" />
           </Field>
+          {path.length === 0 && (
+            <div className="mt-4">
+              <div className="mb-1.5 text-sm font-medium text-zinc-700">Como os números aparecem no WhatsApp</div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {([
+                  ['plain', 'Números em negrito', 'Sóbrio e fácil de ler. Recomendado.'],
+                  ['emoji', 'Números coloridos', 'Números dentro de quadradinhos coloridos.'],
+                ] as const).map(([v, title, hint]) => {
+                  const on = (flow.numberStyle ?? 'plain') === v;
+                  return (
+                    <button key={v} type="button" onClick={() => edit((d) => void (d.numberStyle = v))} className={cx('rounded-lg border p-2.5 text-left text-sm', on ? 'border-brand-600 bg-brand-50' : 'border-zinc-200 hover:bg-zinc-50')}>
+                      <span className="flex items-center gap-2 font-medium">{on && <Icon name="check" className="h-3.5 w-3.5 text-brand-700" />}{title}</span>
+                      <span className="block text-xs text-zinc-500">{hint}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="mt-4">
             <ImagePicker
               label="Imagem de capa do menu (opcional)"
@@ -111,13 +129,13 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
             />
           </div>
           <p className="mt-4 flex items-start gap-2 rounded-lg bg-zinc-100 p-2.5 text-xs text-zinc-600">
-            <span>📷</span>
+            <Icon name="camera" className="mt-0.5 h-4 w-4 shrink-0" />
             <span>Toque no quadradinho ao lado de uma opção para colocar uma foto nela (ex.: foto de cada pizza, de cada corte). As fotos chegam antes do menu, cada uma com o número da opção na legenda.</span>
           </p>
 
           <div className="mt-5 space-y-2">
             {menu.options.length === 0 && (
-              <div className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500">Nenhuma opção ainda. Toque em <b>Adicionar opção</b> 👇</div>
+              <div className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500">Nenhuma opção ainda. Toque em <b>Adicionar opção</b>, logo abaixo.</div>
             )}
             {menu.options.map((o, i) => {
               const info = stepInfo(o.step.type, segment, resourceLabel);
@@ -125,12 +143,11 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
               return (
                 <div key={o.id} className={cx('rounded-xl border transition', isOpen ? 'border-brand-500 shadow-sm' : 'border-zinc-200')}>
                   <div className="flex flex-wrap items-center gap-2 p-2 sm:flex-nowrap">
-                    <span className="w-7 shrink-0 text-center text-lg" title={`O cliente digita ${i + 1}`}>{keycap(i + 1)}</span>
-                    <EmojiPicker value={o.emoji} onChange={(emoji) => setOption(o.id, { emoji })} />
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700" title={`O cliente digita ${i + 1}`}>{i + 1}</span>
                     <ImagePicker variant="thumb" value={o.image} onChange={(image) => setOption(o.id, { image })} />
                     <Input value={o.label} onChange={(e) => setOption(o.id, { label: e.target.value })} placeholder="Nome da opção" className="min-w-40 flex-1 font-medium" maxLength={60} />
                     <button onClick={() => (o.step.type === 'menu' ? setPath([...path, o.id]) : setOpen(isOpen ? null : o.id))} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 py-2 text-xs text-zinc-700 hover:bg-zinc-200" title="O que acontece quando o cliente escolhe">
-                      <span>{info.icon}</span>
+                      <Icon name={info.icon} className="h-3.5 w-3.5" />
                       <span className="max-w-36 truncate">{o.step.type === 'menu' ? `${o.step.options.length} opções dentro` : info.title}</span>
                       <Icon name={o.step.type === 'menu' ? 'chevronRight' : isOpen ? 'up' : 'down'} className="h-3.5 w-3.5" />
                     </button>
@@ -174,7 +191,7 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
         </Card>
 
         {problems.length > 0 && (
-          <Card title={`⚠️ ${problems.length === 1 ? 'Falta 1 coisinha' : `Faltam ${problems.length} coisinhas`} para o robô ficar pronto`}>
+          <Card title={<span className="inline-flex items-center gap-2 text-amber-700"><Icon name="alert" /> {problems.length === 1 ? 'Falta 1 item' : `Faltam ${problems.length} itens`} para o robô ficar pronto</span>}>
             <ul className="space-y-1.5 text-sm">
               {problems.slice(0, 8).map((p, i) => (
                 <li key={i}>
@@ -204,7 +221,9 @@ export function FlowBuilder({ flow, onChange, segment, resourceLabel, business }
         <div className="grid gap-3 sm:grid-cols-2">
           {cards.map((c) => (
             <button key={c.type} onClick={() => pick(c.type)} className="flex gap-3 rounded-xl border border-zinc-200 p-4 text-left transition hover:border-brand-500 hover:bg-brand-50">
-              <span className="text-2xl">{c.icon}</span>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700">
+                <Icon name={c.icon} className="h-5 w-5" />
+              </span>
               <span>
                 <span className="block font-medium text-zinc-800">{c.title}</span>
                 <span className="mt-0.5 block text-sm text-zinc-500">{c.description}</span>
@@ -230,30 +249,8 @@ function StepEditor({ step, onChange, segment, resourceLabel }: { step: Step; on
     case 'end':
       return <TextOnlyEditor step={step} onChange={onChange} label="Mensagem de despedida" />;
     case 'appointments':
-      return <p className="text-sm text-zinc-600">O robô mostra os próximos horários marcados do cliente e pergunta se ele quer cancelar algum. Não precisa configurar nada. 🙂</p>;
+      return <p className="text-sm text-zinc-600">O robô mostra os próximos horários marcados do cliente e pergunta se ele quer cancelar algum. Não precisa configurar nada.</p>;
     default:
       return null;
   }
-}
-
-function EmojiPicker({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="relative shrink-0">
-      <button type="button" onClick={() => setOpen(!open)} className="grid h-9 w-9 place-items-center rounded-lg border border-zinc-200 text-lg hover:bg-zinc-100" title="Escolher um emoji">
-        {value || '🙂'}
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-10 z-20 grid w-64 grid-cols-7 gap-1 rounded-xl border border-zinc-200 bg-surface p-2 shadow-lg">
-            {EMOJIS.map((e) => (
-              <button key={e} type="button" onClick={() => { onChange(e); setOpen(false); }} className="grid h-8 w-8 place-items-center rounded-md text-lg hover:bg-zinc-100">{e}</button>
-            ))}
-            <button type="button" onClick={() => { onChange(undefined); setOpen(false); }} className="col-span-7 mt-1 rounded-md py-1 text-xs text-zinc-500 hover:bg-zinc-100">sem emoji</button>
-          </div>
-        </>
-      )}
-    </div>
-  );
 }

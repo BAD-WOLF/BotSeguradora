@@ -3,38 +3,40 @@ import { Link } from 'react-router-dom';
 import { BRAND } from '../brand';
 import { PublicFooter, PublicHeader } from '../components/PublicHeader';
 import { cx } from '../components/ui';
+import { Icon, type IconName } from '../components/icons';
+import { WaText as Wa } from '../components/WaText';
 import { api, brl } from '../lib/api';
 
 interface Plan { id: string; name: string; priceCents: number; instances: number; resources: number; monthlyMessages: number; apiAccess: boolean }
 
-const SEGMENTS = [
-  ['💈', 'Barbearias'],
-  ['💇‍♀️', 'Salões e estética'],
-  ['🍝', 'Restaurantes'],
-  ['🩺', 'Clínicas e consultórios'],
-  ['🛡️', 'Corretoras de seguro'],
-  ['🐶', 'Pet shops'],
-  ['🏋️', 'Estúdios e academias'],
-  ['🔧', 'Oficinas e serviços'],
+const SEGMENTS: [IconName, string][] = [
+  ['scissors', 'Barbearias'],
+  ['beauty', 'Salões e estética'],
+  ['restaurant', 'Restaurantes'],
+  ['health', 'Clínicas e consultórios'],
+  ['insurance', 'Corretoras de seguro'],
+  ['pet', 'Pet shops'],
+  ['gym', 'Estúdios e academias'],
+  ['wrench', 'Oficinas e serviços'],
 ];
 
-const FEATURES = [
-  ['📅', 'Agenda que se preenche sozinha', 'O cliente escolhe serviço, profissional, dia e horário. Só aparecem horários livres — nunca marca dois no mesmo horário.'],
-  ['🔔', 'Lembrete que reduz faltas', 'Um dia antes, o cliente recebe um lembrete e responde 1 para confirmar ou 2 para cancelar.'],
-  ['🧩', 'Menu do seu jeito', 'Monte o menu do robô clicando: opções, submenus, perguntas, fotos. Sem programar nada.'],
-  ['📷', 'Fotos no menu', 'Mostre a foto de cada corte, prato ou serviço. O cliente vê e escolhe pelo número.'],
-  ['🙋', 'Você assume quando quiser', 'O cliente pediu uma pessoa? O robô para e você responde pela tela de conversas.'],
-  ['🗓️', 'Google Agenda', 'Os horários marcados aparecem na sua agenda do Google, no celular.'],
+const FEATURES: [IconName, string, string][] = [
+  ['calendarCheck', 'Agenda que se preenche sozinha', 'O cliente escolhe serviço, profissional, dia e horário. Só aparecem horários livres — nunca marca dois no mesmo horário.'],
+  ['bell', 'Lembrete que reduz faltas', 'Um dia antes, o cliente recebe um lembrete e responde 1 para confirmar ou 2 para cancelar.'],
+  ['folder', 'Menu do seu jeito', 'Monte o menu do robô clicando: opções, submenus, perguntas, fotos. Sem programar nada.'],
+  ['camera', 'Fotos no menu', 'Mostre a foto de cada corte, prato ou serviço. O cliente vê e escolhe pelo número.'],
+  ['human', 'Você assume quando quiser', 'O cliente pediu uma pessoa? O robô para e você responde pela tela de conversas.'],
+  ['calendarDays', 'Google Agenda', 'Os horários marcados aparecem na sua agenda do Google, no celular.'],
 ];
 
 function PhoneDemo() {
   const msgs: [boolean, string][] = [
     [true, 'Oi! Queria cortar o cabelo amanhã'],
-    [false, 'Olá, Rafael! 💈 Como posso ajudar?\n\n1️⃣ Agendar horário ✂️\n2️⃣ Meus agendamentos 📅\n3️⃣ Preços 💲'],
+    [false, 'Olá, Rafael! Como posso ajudar?\n\n*1.* Agendar horário\n*2.* Meus agendamentos\n*3.* Preços'],
     [true, '1'],
-    [false, 'Horários livres amanhã:\n\n1️⃣ 09:30\n2️⃣ 14:00\n3️⃣ 16:30'],
+    [false, 'Horários livres amanhã:\n\n*1.* 09:30\n*2.* 14:00\n*3.* 16:30'],
     [true, '2'],
-    [false, 'Prontinho! ✅ Agendado para amanhã às 14:00 com o João. Você vai receber um lembrete. 😉'],
+    [false, 'Agendamento confirmado para amanhã às 14:00 com o João. Você vai receber um lembrete.'],
   ];
   return (
     <div className="relative mx-auto w-full max-w-[320px]">
@@ -50,7 +52,7 @@ function PhoneDemo() {
         <div className="space-y-2 p-3">
           {msgs.map(([out, text], i) => (
             <div key={i} className={cx('flex', out ? 'justify-end' : 'justify-start')}>
-              <div className={cx('max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-1.5 text-[13px] leading-snug text-zinc-900 shadow-sm', out ? 'bg-chat-out' : 'bg-chat-in')}>{text}</div>
+              <div className={cx('max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-1.5 text-[13px] leading-snug text-zinc-900 shadow-sm', out ? 'bg-chat-out' : 'bg-chat-in')}><Wa text={text} /></div>
             </div>
           ))}
         </div>
@@ -90,7 +92,7 @@ export default function LandingPage() {
                 Começar grátis
               </Link>
               <Link to="/como-usar" className="rounded-xl border-2 border-accent-500 bg-surface px-6 py-3 text-base font-semibold text-accent-600 hover:bg-accent-500 hover:text-white">
-                📘 Ver como usar
+                <Icon name="book" className="mr-2 inline h-5 w-5 align-[-4px]" />Ver como usar
               </Link>
             </div>
             <p className="mt-4 text-sm text-zinc-500">Teste grátis · sem cartão · usa o WhatsApp que você já tem</p>
@@ -129,7 +131,7 @@ export default function LandingPage() {
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             {SEGMENTS.map(([icon, label]) => (
               <span key={label} className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-4 py-2 text-sm font-medium">
-                <span className="text-lg">{icon}</span>
+                <Icon name={icon} className="h-4 w-4 text-brand-700" />
                 {label}
               </span>
             ))}
@@ -143,7 +145,9 @@ export default function LandingPage() {
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map(([icon, t, d]) => (
             <div key={t} className="rounded-2xl border border-zinc-200 bg-surface p-6">
-              <div className="text-3xl">{icon}</div>
+              <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-700">
+                <Icon name={icon} className="h-5 w-5" />
+              </div>
               <h3 className="mt-3 font-semibold">{t}</h3>
               <p className="mt-1 text-sm text-zinc-600">{d}</p>
             </div>
@@ -169,10 +173,10 @@ export default function LandingPage() {
                       {p.priceCents ? <span className="text-sm font-normal text-zinc-500">/mês</span> : null}
                     </div>
                     <ul className="flex-1 space-y-1.5 text-sm text-zinc-600">
-                      <li>✓ {p.instances >= 1000 ? 'Números de WhatsApp à vontade' : `${p.instances} ${p.instances === 1 ? 'número' : 'números'} de WhatsApp`}</li>
-                      <li>✓ {p.resources >= 1000 ? 'Profissionais à vontade' : `Até ${p.resources} profissionais`}</li>
-                      <li>✓ {p.monthlyMessages >= 1_000_000 ? 'Mensagens à vontade' : `${p.monthlyMessages.toLocaleString('pt-BR')} mensagens/mês`}</li>
-                      <li>{p.apiAccess ? '✓ API e integrações' : '— Sem API'}</li>
+                      <li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />{p.instances >= 1000 ? 'Números de WhatsApp à vontade' : `${p.instances} ${p.instances === 1 ? 'número' : 'números'} de WhatsApp`}</li>
+                      <li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />{p.resources >= 1000 ? 'Profissionais à vontade' : `Até ${p.resources} profissionais`}</li>
+                      <li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />{p.monthlyMessages >= 1_000_000 ? 'Mensagens à vontade' : `${p.monthlyMessages.toLocaleString('pt-BR')} mensagens/mês`}</li>
+                      <li className={cx('flex gap-2', !p.apiAccess && 'text-zinc-400')}><Icon name={p.apiAccess ? 'check' : 'close'} className={cx('mt-0.5 h-4 w-4 shrink-0', p.apiAccess && 'text-brand-700')} />{p.apiAccess ? 'API e integrações' : 'Sem API'}</li>
                     </ul>
                     <Link to="/register" className="mt-5 rounded-lg border border-zinc-300 py-2 text-center text-sm font-semibold hover:bg-zinc-100">
                       Testar grátis
@@ -206,7 +210,7 @@ export default function LandingPage() {
           <p className="mt-2 opacity-90">Crie sua conta e veja seu robô funcionando em minutos.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link to="/register" className="rounded-xl bg-white px-6 py-3 font-semibold text-[#0f766e] hover:bg-zinc-100">Começar grátis</Link>
-            <Link to="/como-usar" className="rounded-xl border-2 border-white px-6 py-3 font-semibold text-white hover:bg-white/10">📘 Como usar</Link>
+            <Link to="/como-usar" className="rounded-xl border-2 border-white px-6 py-3 font-semibold text-white hover:bg-white/10"><Icon name="book" className="mr-2 inline h-5 w-5 align-[-4px]" />Como usar</Link>
           </div>
         </div>
       </section>

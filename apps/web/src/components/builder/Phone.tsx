@@ -1,19 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../../lib/api';
-import { keycap, previewText, type BuilderFlow, type MenuStep } from '../../lib/builder';
+import { WaText } from '../WaText';
+import { optionNumber, previewText, type BuilderFlow, type MenuStep } from '../../lib/builder';
 import { imageUrl } from '../../lib/media';
+import { Bot, SendHorizontal } from 'lucide-react';
 import { cx } from '../ui';
-
-/** *negrito* do WhatsApp -> <b> */
-function WaText({ text }: { text: string }) {
-  const parts = text.split(/(\*[^*\n]+\*)/g);
-  return (
-    <>
-      {parts.map((p, i) => (p.startsWith('*') && p.endsWith('*') && p.length > 2 ? <b key={i}>{p.slice(1, -1)}</b> : <Fragment key={i}>{p}</Fragment>))}
-    </>
-  );
-}
 
 function Bubble({ out, children, image }: { out?: boolean; children?: ReactNode; image?: string }) {
   return (
@@ -30,7 +22,7 @@ function Frame({ title, children, footer }: { title: string; children: ReactNode
   return (
     <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-[2rem] border-[6px] border-zinc-800 bg-chat-bg shadow-xl">
       <div className="flex items-center gap-2 bg-[#075e54] px-4 py-2.5 text-white">
-        <div className="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-sm">🤖</div>
+        <div className="grid h-8 w-8 place-items-center rounded-full bg-white/20"><Bot className="h-4 w-4" aria-hidden="true" /></div>
         <div className="min-w-0">
           <div className="truncate text-sm font-medium">{title}</div>
           <div className="text-[11px] opacity-80">online</div>
@@ -44,8 +36,9 @@ function Frame({ title, children, footer }: { title: string; children: ReactNode
 
 /** Prévia estática: exatamente o que o cliente vê neste menu. */
 export function MenuPreview({ flow, menu, depth, business }: { flow: BuilderFlow; menu: MenuStep; depth: number; business: string }) {
-  const lines = menu.options.map((o, i) => `${keycap(i + 1)} ${o.label || '(sem nome)'}${o.emoji ? ` ${o.emoji}` : ''}`);
-  if (depth > 0) lines.push(`${keycap(0)} Voltar`);
+  const total = menu.options.length;
+  const lines = menu.options.map((o, i) => `${optionNumber(i + 1, flow.numberStyle, total)} ${o.label || '(sem nome)'}${o.emoji ? ` ${o.emoji}` : ''}`);
+  if (depth > 0) lines.push(`${optionNumber(0, flow.numberStyle, total)} Voltar`);
   return (
     <Frame title={business}>
       <Bubble out>{depth === 0 ? 'Oi' : 'escolheu uma opção'}</Bubble>
@@ -57,14 +50,14 @@ export function MenuPreview({ flow, menu, depth, business }: { flow: BuilderFlow
       {menu.options.map((o, i) =>
         o.image ? (
           <Bubble key={o.id} image={o.image}>
-            {`${keycap(i + 1)} ${o.label || '(sem nome)'}${o.emoji ? ` ${o.emoji}` : ''}`}
+            <WaText text={`${optionNumber(i + 1, flow.numberStyle, total)} ${o.label || '(sem nome)'}${o.emoji ? ` ${o.emoji}` : ''}`} />
           </Bubble>
         ) : null,
       )}
       <Bubble image={menu.image}>
         <WaText text={previewText(menu.text || '…')} />
         {'\n\n'}
-        {lines.join('\n') || 'Adicione opções ao lado 👈'}
+        {lines.length ? <WaText text={lines.join('\n')} /> : 'Adicione opções ao lado.'}
       </Bubble>
       <p className="pt-2 text-center text-[11px] text-zinc-500">O cliente responde com o número ou com o nome da opção.</p>
     </Frame>
@@ -84,11 +77,11 @@ export function TestChat({ flow, business, version, blocker }: { flow: BuilderFl
     onSuccess: (r) => {
       setSession(r.session);
       const extra = r.effects.flatMap((e) =>
-        e.type === 'handoff' ? ['ℹ️ Aqui a conversa iria para a tela "Conversas".'] : e.type === 'submission' ? ['ℹ️ As respostas iriam para "Respostas recebidas".'] : [],
+        e.type === 'handoff' ? ['[Simulação] Aqui a conversa iria para a tela "Conversas".'] : e.type === 'submission' ? ['[Simulação] As respostas iriam para "Respostas recebidas".'] : [],
       );
       setLog((l) => [...l, ...r.messages.map((m) => (m.type === 'image' ? { out: false, text: m.caption ?? '', image: m.image } : { out: false, text: m.text ?? '' })), ...extra.map((t) => ({ out: false, text: t }))]);
     },
-    onError: (e: Error) => setLog((l) => [...l, { out: false, text: `⚠️ ${e.message}. Corrija os avisos e tente de novo.` }]),
+    onError: (e: Error) => setLog((l) => [...l, { out: false, text: `Aviso: ${e.message}. Corrija os avisos e tente de novo.` }]),
   });
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' });
@@ -132,7 +125,7 @@ export function TestChat({ flow, business, version, blocker }: { flow: BuilderFl
             </div>
             <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); submit(text); }}>
               <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva como se fosse o cliente…" className="min-w-0 flex-1 rounded-full bg-surface px-3 py-2 text-sm text-zinc-900 outline-none" />
-              <button className="grid h-9 w-9 place-items-center rounded-full bg-[#00a884] text-white" aria-label="Enviar">➤</button>
+              <button className="grid h-9 w-9 place-items-center rounded-full bg-[#00a884] text-white" aria-label="Enviar"><SendHorizontal className="h-4 w-4" aria-hidden="true" /></button>
             </form>
           </div>
         }

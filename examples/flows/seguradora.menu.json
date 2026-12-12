@@ -3,7 +3,7 @@
   "version": 1,
   "name": "Corretora de seguros",
   "segment": "seguradora",
-  "greeting": "Olá! 🛡️ Bem-vindo(a)!",
+  "greeting": "Olá! Bem-vindo(a)!",
   "menu": {
     "type": "menu",
     "id": "n82",
@@ -12,7 +12,6 @@
       {
         "id": "n75",
         "label": "Cotação de seguro",
-        "emoji": "📝",
         "step": {
           "type": "menu",
           "id": "n74",
@@ -21,7 +20,6 @@
             {
               "id": "n63",
               "label": "Auto",
-              "emoji": "🚗",
               "step": {
                 "type": "form",
                 "id": "n58",
@@ -47,14 +45,13 @@
                     "kind": "text"
                   }
                 ],
-                "doneText": "Recebemos sua cotação! Um corretor retorna em até 1 dia útil. ✅",
+                "doneText": "Recebemos sua cotação! Um corretor retorna em até 1 dia útil.",
                 "notifyTeam": true
               }
             },
             {
               "id": "n68",
               "label": "Residencial",
-              "emoji": "🏠",
               "step": {
                 "type": "form",
                 "id": "n64",
@@ -75,14 +72,13 @@
                     "kind": "text"
                   }
                 ],
-                "doneText": "Recebemos sua cotação! Um corretor retorna em até 1 dia útil. ✅",
+                "doneText": "Recebemos sua cotação! Um corretor retorna em até 1 dia útil.",
                 "notifyTeam": true
               }
             },
             {
               "id": "n73",
               "label": "Vida",
-              "emoji": "❤️",
               "step": {
                 "type": "form",
                 "id": "n69",
@@ -103,7 +99,7 @@
                     "kind": "yesno"
                   }
                 ],
-                "doneText": "Recebemos sua cotação! ✅",
+                "doneText": "Recebemos sua cotação!",
                 "notifyTeam": true
               }
             }
@@ -113,17 +109,15 @@
       {
         "id": "n77",
         "label": "Aconteceu um sinistro",
-        "emoji": "🚨",
         "step": {
           "type": "human",
           "id": "n76",
-          "text": "Sentimos muito! Um especialista vai te atender agora mesmo. 🚨"
+          "text": "Sentimos muito! Um especialista vai te atender agora mesmo."
         }
       },
       {
         "id": "n79",
         "label": "Agendar vistoria",
-        "emoji": "📅",
         "step": {
           "type": "schedule",
           "id": "n78",
@@ -135,14 +129,13 @@
       {
         "id": "n81",
         "label": "Falar com um corretor",
-        "emoji": "🙋",
         "step": {
           "type": "human",
           "id": "n80",
-          "text": "Certo! Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+          "text": "Certo! Um atendente vai falar com você em instantes. (digite *menu* para voltar ao robô)"
         }
       }
     ]
   },
-  "closingText": "Obrigado! Até breve. 👋"
+  "closingText": "Obrigado! Até breve."
 }

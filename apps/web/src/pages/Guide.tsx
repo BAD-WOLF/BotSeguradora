@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { BRAND } from '../brand';
 import { PublicFooter, PublicHeader } from '../components/PublicHeader';
 import { cx, Modal } from '../components/ui';
+import { Icon } from '../components/icons';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
@@ -86,8 +87,8 @@ export const GUIDE_STEPS: Step[] = [
     title: 'Coloque fotos nas opções',
     image: '07-fotos.webp',
     text: [
-      'Toque no quadradinho 📷 ao lado de uma opção e escolha uma foto do computador ou do celular.',
-      'No WhatsApp, cada foto chega com o número da opção na legenda (ex.: “1️⃣ Calabresa”), e o cliente responde com o número.',
+      'Toque no quadradinho com o ícone de câmera ao lado de uma opção e escolha uma foto do computador ou do celular.',
+      'No WhatsApp, cada foto chega com o número da opção na legenda (ex.: “1. Calabresa”), e o cliente responde com o número.',
     ],
   },
   {
@@ -168,7 +169,7 @@ export default function GuidePage() {
     <div className={cx('mx-auto', inApp ? 'max-w-4xl' : 'max-w-4xl px-4 py-10')}>
       {firstTime && (
         <div className="mb-6 rounded-2xl border-2 border-accent-500 bg-surface p-5">
-          <div className="text-lg font-bold">👋 Bem-vindo(a) ao {BRAND.name}!</div>
+          <div className="flex items-center gap-2 text-lg font-bold"><Icon name="sparkles" className="h-5 w-5 text-accent-600" /> Bem-vindo(a) ao {BRAND.name}!</div>
           <p className="mt-1 text-zinc-600">Antes de começar, dê uma olhada neste passo a passo (leva uns 3 minutos). No final, toque em <b>“Entendi, vamos começar”</b>.</p>
         </div>
       )}
@@ -193,7 +194,12 @@ export default function GuidePage() {
                 {s.text.map((t) => (
                   <p key={t} className="text-zinc-700">{t}</p>
                 ))}
-                {s.tip && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">💡 {s.tip}</p>}
+                {s.tip && (
+                  <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                    <Icon name="tip" className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{s.tip}</span>
+                  </p>
+                )}
                 <Shot src={s.image} alt={s.title} onOpen={() => setZoom(s)} />
               </div>
             </div>
@@ -202,7 +208,8 @@ export default function GuidePage() {
       </ol>
 
       <div className="mt-14 rounded-3xl bg-gradient-to-br from-brand-solid to-brand-500 p-8 text-center text-white">
-        <div className="text-2xl font-bold">Pronto! 🎉</div>
+        <Icon name="checkCircle" className="mx-auto mb-2 h-10 w-10" />
+        <div className="text-2xl font-bold">Pronto!</div>
         <p className="mt-2 opacity-90">Agora é só seguir os “Primeiros passos” na tela de Início. Você pode voltar a este guia quando quiser, pelo menu “Como usar”.</p>
         <div className="mt-6">
           {inApp ? (

@@ -48,11 +48,11 @@ describe('menu-tree (construtor visual)', () => {
     calls.length = 0;
     const { out } = await talk(tpl('restaurante'), ['oi', '1', '4', '2', '1', '1', 'aniversário', '1']);
     expect(out[0]).toContain('Bem-vindo');
-    expect(out[0]).toContain('1️⃣ Reservar mesa 🍷');
+    expect(out[0]).toContain('*1.* Reservar mesa');
     expect(out[1]).toContain('Para quantas pessoas?');
-    expect(out[6]).toContain('👥 4 pessoa(s)');
-    expect(out[6]).toContain('👤 Mesa varanda');
-    expect(out[7]).toContain('Prontinho!');
+    expect(out[6]).toContain('*Pessoas:* 4');
+    expect(out[6]).toContain('*Com:* Mesa varanda');
+    expect(out[7]).toContain('Agendamento confirmado');
     const c = calls.find((x) => x.name === 'appointment.create')!;
     expect(c.params).toMatchObject({ serviceId: 's1', resourceId: 'r1', partySize: 4, notes: 'aniversário' });
   });
@@ -60,7 +60,7 @@ describe('menu-tree (construtor visual)', () => {
   it('submenu recursivo + formulário salva respostas', async () => {
     const { out, effects, session } = await talk(tpl('seguradora'), ['oi', '1', '1', 'João Silva', '529.982.247-25', 'Gol 2018', '01001-000']);
     expect(out[1]).toContain('Qual seguro você procura?');
-    expect(out[1]).toContain('0️⃣ Voltar');
+    expect(out[1]).toContain('*0.* Voltar');
     expect(out[6]).toContain('Recebemos sua cotação');
     expect(effects).toContain('submission');
     expect(session.vars.cpf).toBe('52998224725');
@@ -78,5 +78,17 @@ describe('menu-tree (construtor visual)', () => {
     const r = parseFlow({ kind: 'menu-tree', name: 'x', greeting: '', menu: { type: 'menu', id: 'm', text: 'oi', options: [] } });
     expect(r.ok).toBe(false);
     expect(r.errors[0]!.message).toContain('pelo menos uma opção');
+  });
+});
+
+describe('estilo dos números', () => {
+  const base = { kind: 'menu-tree', name: 'x', greeting: '', menu: { type: 'menu', id: 'm', text: 'Escolha:', options: [{ id: 'a', label: 'Agendar', step: { type: 'end', id: 'e', text: 'ok' } }] } };
+  it('padrão sóbrio: número em negrito', async () => {
+    const { out } = await talk(JSON.stringify(base), ['oi']);
+    expect(out[0]).toBe('Escolha:\n\n*1.* Agendar');
+  });
+  it('opcional: números em emoji', async () => {
+    const { out } = await talk(JSON.stringify({ ...base, numberStyle: 'emoji' }), ['oi']);
+    expect(out[0]).toBe('Escolha:\n\n1️⃣ Agendar');
   });
 });

@@ -142,7 +142,8 @@ class Runner {
   num(i: number, total: number): string {
     // com mais de 10 opções usa números simples em todas, para manter o alinhamento
     if (this.settings.numberStyle === 'emoji' && total <= 10) return KEYCAPS[i]!;
-    return `*${i}* -`;
+    // padrão: número em negrito, sóbrio ("*1.* Agendar horário" aparece como **1.** no WhatsApp)
+    return `*${i}.*`;
   }
 
   /** foto com legenda; legenda longa demais vai como texto separado */
@@ -157,7 +158,7 @@ class Runner {
   }
 
   /**
-   * Menu numerado. Opções com foto são enviadas antes, uma foto por opção com "1️⃣ Nome" na legenda
+   * Menu numerado. Opções com foto são enviadas antes, uma foto por opção com "*1.* Nome" na legenda
    * (o cliente vê as fotos e responde com o número). Com capa, o menu inteiro vai na legenda da capa.
    */
   renderOptions(text: string, labels: string[], images: (string | undefined)[] = [], cover?: string) {
@@ -285,7 +286,7 @@ class Runner {
         }
 
         case 'handoff':
-          this.say(n.text ?? 'Certo! Vou te transferir para um atendente. Aguarde um instante. 🙋');
+          this.say(n.text ?? 'Certo! Vou te transferir para um atendente. Aguarde um instante.');
           this.session.handoff = true;
           this.session.awaiting = null;
           this.effects.push({ type: 'handoff', queue: n.queue });
@@ -452,7 +453,7 @@ export async function step(input: StepInput): Promise<StepOutput> {
   } else if (!isNew && isKeyword(text, kw.human)) {
     if (flow.settings.humanNode) await r.run(flow.settings.humanNode);
     else {
-      r.say('Certo! Vou te transferir para um atendente. Aguarde um instante. 🙋');
+      r.say('Certo! Vou te transferir para um atendente. Aguarde um instante.');
       session.handoff = true;
       session.awaiting = null;
       r.effects.push({ type: 'handoff' });

@@ -1,7 +1,7 @@
 import { BRAND } from '../brand';
 import { cx } from './ui';
 
-/** Símbolo: balão de conversa com o ✓ de "marcado" e o pontinho coral de notificação. */
+/** Símbolo: balão de conversa com o sinal de "marcado" e o pontinho coral de notificação. */
 export function LogoMark({ className = 'h-9 w-9' }: { className?: string }) {
   return <img src="/favicon.svg" alt="" className={className} />;
 }

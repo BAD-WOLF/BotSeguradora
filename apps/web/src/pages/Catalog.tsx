@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Modal, PageHeader, Select, WEEKDAYS } from '../components/ui';
 import { api, brl } from '../lib/api';
+import { Icon } from '../components/icons';
 import { ImagePicker } from '../components/ImagePicker';
 import { imageUrl } from '../lib/media';
 import { useAuth } from '../lib/auth';
@@ -153,7 +154,7 @@ function ResourceModal({ value, services, label, onClose }: { value: Partial<Res
                 <Input type="time" value={a.start} onChange={(e) => upd(i, 'start', e.target.value)} className="w-32" />
                 <span className="text-zinc-400">até</span>
                 <Input type="time" value={a.end} onChange={(e) => upd(i, 'end', e.target.value)} className="w-32" />
-                <Button size="sm" variant="ghost" onClick={() => setAvail(avail.filter((_, j) => j !== i))}>✕</Button>
+                <Button size="sm" variant="ghost" onClick={() => setAvail(avail.filter((_, j) => j !== i))} aria-label="Remover faixa"><Icon name="close" /></Button>
               </div>
             ))}
             <p className="text-xs text-zinc-500">Dica: para horário de almoço, crie duas faixas no mesmo dia (09:00–12:00 e 13:00–18:00).</p>

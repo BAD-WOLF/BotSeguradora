@@ -26,6 +26,8 @@ export interface BuilderFlow {
   greeting: string;
   menu: MenuStep;
   closingText?: string;
+  /** números do menu no WhatsApp: negrito (padrão) ou emoji */
+  numberStyle?: 'plain' | 'emoji';
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 9);
@@ -45,51 +47,52 @@ export const QUESTION_KINDS: { kind: QuestionKind; label: string; example: strin
 
 /** Vocabulário e sugestões que mudam conforme o tipo de negócio (a "polimorfia" vista pelo usuário). */
 interface SegmentContext {
-  schedule: { label: string; emoji: string; askPartySize?: boolean; askNotes?: boolean; askResource?: boolean };
-  form: { label: string; emoji: string; questions: [string, QuestionKind][]; done: string };
-  info: { label: string; emoji: string; text: string };
+  schedule: { label: string; askPartySize?: boolean; askNotes?: boolean; askResource?: boolean };
+  form: { label: string; questions: [string, QuestionKind][]; done: string };
+  info: { label: string; text: string };
 }
 const CTX: Record<string, SegmentContext> = {
   barbearia: {
-    schedule: { label: 'Agendar horário', emoji: '✂️' },
-    form: { label: 'Deixar seus dados', emoji: '📝', questions: [['Qual o seu nome?', 'name'], ['Qual o seu telefone?', 'phone']], done: 'Obrigado! Já anotamos seus dados. ✅' },
-    info: { label: 'Preços', emoji: '💲', text: 'Corte: R$ 40\nBarba: R$ 30' },
+    schedule: { label: 'Agendar horário' },
+    form: { label: 'Deixar seus dados', questions: [['Qual o seu nome?', 'name'], ['Qual o seu telefone?', 'phone']], done: 'Obrigado! Já anotamos seus dados.' },
+    info: { label: 'Preços', text: 'Corte: R$ 40\nBarba: R$ 30' },
   },
   salao: {
-    schedule: { label: 'Agendar um serviço', emoji: '💅' },
-    form: { label: 'Pedir orçamento', emoji: '📝', questions: [['Qual serviço você quer?', 'text'], ['Qual o seu nome?', 'name']], done: 'Recebemos! Já te mandamos o orçamento. ✅' },
-    info: { label: 'Nossos serviços', emoji: '✨', text: 'Cabelo, unhas e estética.' },
+    schedule: { label: 'Agendar um serviço' },
+    form: { label: 'Pedir orçamento', questions: [['Qual serviço você quer?', 'text'], ['Qual o seu nome?', 'name']], done: 'Recebemos! Já vamos te mandar o orçamento.' },
+    info: { label: 'Nossos serviços', text: 'Cabelo, unhas e estética.' },
   },
   restaurante: {
-    schedule: { label: 'Reservar mesa', emoji: '🍷', askPartySize: true, askNotes: true },
-    form: { label: 'Fazer pedido', emoji: '🛵', questions: [['O que você gostaria de pedir?', 'text'], ['Endereço de entrega', 'text'], ['Forma de pagamento?', 'text']], done: 'Pedido recebido! ✅ Já vamos confirmar.' },
-    info: { label: 'Ver cardápio', emoji: '📖', text: 'Nosso cardápio: (cole o link aqui)' },
+    schedule: { label: 'Reservar mesa', askPartySize: true, askNotes: true },
+    form: { label: 'Fazer pedido', questions: [['O que você gostaria de pedir?', 'text'], ['Endereço de entrega', 'text'], ['Forma de pagamento?', 'text']], done: 'Pedido recebido! Já vamos confirmar.' },
+    info: { label: 'Ver cardápio', text: 'Nosso cardápio: (cole o link aqui)' },
   },
   clinica: {
-    schedule: { label: 'Marcar consulta', emoji: '🩺' },
-    form: { label: 'Cadastro de paciente', emoji: '📝', questions: [['Nome completo', 'name'], ['CPF', 'cpf'], ['Data de nascimento', 'date']], done: 'Cadastro recebido! ✅' },
-    info: { label: 'Convênios', emoji: '💳', text: 'Atendemos os convênios: ...' },
+    schedule: { label: 'Marcar consulta' },
+    form: { label: 'Cadastro de paciente', questions: [['Nome completo', 'name'], ['CPF', 'cpf'], ['Data de nascimento', 'date']], done: 'Cadastro recebido!' },
+    info: { label: 'Convênios', text: 'Atendemos os convênios: ...' },
   },
   seguradora: {
-    schedule: { label: 'Agendar vistoria', emoji: '📅', askResource: false },
-    form: { label: 'Pedir cotação', emoji: '📝', questions: [['Seu nome completo', 'name'], ['CPF', 'cpf'], ['O que deseja segurar?', 'text']], done: 'Recebemos! Um corretor retorna em até 1 dia útil. ✅' },
-    info: { label: 'Informações', emoji: 'ℹ️', text: 'Escreva aqui as informações.' },
+    schedule: { label: 'Agendar vistoria', askResource: false },
+    form: { label: 'Pedir cotação', questions: [['Seu nome completo', 'name'], ['CPF', 'cpf'], ['O que deseja segurar?', 'text']], done: 'Recebemos! Um corretor retorna em até 1 dia útil.' },
+    info: { label: 'Informações', text: 'Escreva aqui as informações.' },
   },
   outro: {
-    schedule: { label: 'Agendar', emoji: '📅' },
-    form: { label: 'Deixar seus dados', emoji: '📝', questions: [['Qual o seu nome?', 'name'], ['Como podemos ajudar?', 'text']], done: 'Obrigado! Retornaremos em breve. ✅' },
-    info: { label: 'Informações', emoji: 'ℹ️', text: 'Escreva aqui as informações que seus clientes mais perguntam.' },
+    schedule: { label: 'Agendar' },
+    form: { label: 'Deixar seus dados', questions: [['Qual o seu nome?', 'name'], ['Como podemos ajudar?', 'text']], done: 'Obrigado! Retornaremos em breve.' },
+    info: { label: 'Informações', text: 'Escreva aqui as informações que seus clientes mais perguntam.' },
   },
 };
 export const segmentCtx = (segment?: string) => CTX[segment ?? ''] ?? CTX.outro!;
 
+import type { IconName } from '../components/icons';
+
 export interface ActionCard {
   type: StepType;
-  icon: string;
+  icon: IconName;
   title: string;
   description: string;
   defaultLabel: string;
-  defaultEmoji: string;
   make: () => Step;
 }
 
@@ -100,66 +103,59 @@ export function actionCards(segment: string | undefined, resourceLabel: string):
   return [
     {
       type: 'schedule',
-      icon: '📅',
+      icon: 'calendarCheck',
       title: c.schedule.label,
       description: `O cliente escolhe o serviço, ${c.schedule.askResource === false ? '' : `o ${who}, `}o dia e o horário. Vai direto para a sua agenda.`,
       defaultLabel: c.schedule.label,
-      defaultEmoji: c.schedule.emoji,
       make: () => ({ type: 'schedule', id: newId(), serviceId: null, askResource: c.schedule.askResource ?? true, askPartySize: c.schedule.askPartySize, askNotes: c.schedule.askNotes }),
     },
     {
       type: 'menu',
-      icon: '📂',
+      icon: 'folder',
       title: 'Mostrar mais opções',
       description: 'Abre outro menu, com outras opções dentro. Ex.: "Cabelo", "Unhas", "Estética".',
       defaultLabel: 'Mais opções',
-      defaultEmoji: '📂',
       make: () => ({ type: 'menu', id: newId(), text: 'Escolha uma opção:', options: [] }),
     },
     {
       type: 'message',
-      icon: '💬',
+      icon: 'message',
       title: 'Responder com uma mensagem',
       description: 'Endereço, preços, horário de funcionamento, link do cardápio...',
       defaultLabel: c.info.label,
-      defaultEmoji: c.info.emoji,
       make: () => ({ type: 'message', id: newId(), text: c.info.text, then: 'back' }),
     },
     {
       type: 'form',
-      icon: '📝',
+      icon: 'form',
       title: 'Fazer perguntas',
       description: 'Pergunta nome, CPF, pedido... e guarda as respostas em "Respostas recebidas".',
       defaultLabel: c.form.label,
-      defaultEmoji: c.form.emoji,
       make: () => ({ type: 'form', id: newId(), questions: c.form.questions.map(([label, kind]) => ({ id: newId(), label, kind })), doneText: c.form.done, notifyTeam: true }),
     },
     {
       type: 'appointments',
-      icon: '🗓️',
+      icon: 'calendarDays',
       title: 'Ver ou cancelar agendamentos',
       description: 'Mostra os horários marcados do cliente e deixa cancelar.',
       defaultLabel: segment === 'restaurante' ? 'Minhas reservas' : 'Meus agendamentos',
-      defaultEmoji: '🗓️',
       make: () => ({ type: 'appointments', id: newId() }),
     },
     {
       type: 'human',
-      icon: '🙋',
+      icon: 'human',
       title: 'Falar com uma pessoa',
       description: 'O robô para de responder e você atende pela tela "Conversas".',
       defaultLabel: 'Falar com atendente',
-      defaultEmoji: '🙋',
-      make: () => ({ type: 'human', id: newId(), text: 'Certo! Uma pessoa da equipe vai te responder em instantes. 🙋' }),
+      make: () => ({ type: 'human', id: newId(), text: 'Certo! Uma pessoa da equipe vai te responder em instantes.' }),
     },
     {
       type: 'end',
-      icon: '👋',
+      icon: 'end',
       title: 'Encerrar a conversa',
       description: 'Manda uma despedida e encerra.',
       defaultLabel: 'Encerrar',
-      defaultEmoji: '👋',
-      make: () => ({ type: 'end', id: newId(), text: 'Obrigado pelo contato! Até logo. 👋' }),
+      make: () => ({ type: 'end', id: newId(), text: 'Obrigado pelo contato! Até logo.' }),
     },
   ];
 }
@@ -216,8 +212,12 @@ export function findProblems(flow: BuilderFlow): Problem[] {
   return out;
 }
 
-const KEYCAPS = ['0️⃣', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
-export const keycap = (n: number) => KEYCAPS[n] ?? `${n}.`;
+const KEYCAPS = [...Array.from({ length: 10 }, (_, d) => `${d}\uFE0F\u20E3`), '\u{1F51F}'];
+/** Número como o cliente vê no WhatsApp: "*1.*" (negrito, padrão) ou keycap (opcional). */
+export function optionNumber(n: number, style: BuilderFlow['numberStyle'] = 'plain', total = 1): string {
+  if (style === 'emoji' && total <= 10) return KEYCAPS[n] ?? `*${n}.*`;
+  return `*${n}.*`;
+}
 
 /** Mostra o texto como o cliente vai ver: nome de exemplo no lugar das variáveis. */
 export function previewText(text: string, sample = { name: 'Ana' }): string {

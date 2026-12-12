@@ -24,7 +24,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title={`Olá! 👋`} subtitle={`Resumo de hoje em ${tenant?.name ?? ''}`} />
+      <PageHeader title="Olá!" subtitle={`Resumo de hoje em ${tenant?.name ?? ''}`} />
       <FirstSteps />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Agendamentos hoje" value={active.length} />

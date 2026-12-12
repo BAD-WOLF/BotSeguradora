@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif; overflow: hidden;
+    background: radial-gradient(900px 500px at 85% 15%, rgba(255,107,74,.22), transparent 60%),
+                linear-gradient(135deg, #f0fdfa 0%, #ffffff 55%, #ccfbf1 100%); color: #18181b; }
+  .wrap { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; height: 100%; padding: 64px 72px; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 16px; }
+  .brand img { width: 72px; height: 72px; }
+  .brand span { font-size: 56px; font-weight: 800; letter-spacing: -1.5px; }
+  .brand b { color: #ff6b4a; font-weight: 800; }
+  h1 { margin-top: 36px; font-size: 54px; line-height: 1.08; font-weight: 800; letter-spacing: -1.5px; }
+  h1 em { font-style: normal; color: #0f766e; }
+  p { margin-top: 22px; font-size: 25px; line-height: 1.4; color: #52525b; }
+  .tags { margin-top: 30px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .tags span { border: 2px solid #99f6e4; background: #fff; color: #0f766e; font-weight: 700; font-size: 18px; padding: 8px 16px; border-radius: 999px; }
+  .phone { justify-self: center; width: 380px; border: 10px solid #27272a; border-radius: 44px; background: #efeae2; overflow: hidden; box-shadow: 0 30px 60px rgba(15,118,110,.25); }
+  .bar { background: #075e54; color: #fff; padding: 16px 20px; display: flex; gap: 12px; align-items: center; font-weight: 700; font-size: 19px; }
+  .bar img { width: 36px; height: 36px; background: #fff; border-radius: 50%; padding: 3px; }
+  .chat { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .m { max-width: 84%; padding: 10px 13px; border-radius: 10px; font-size: 17px; line-height: 1.38; white-space: pre-line; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+  .in { background: #fff; align-self: flex-start; }
+  .out { background: #d9fdd3; align-self: flex-end; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div>
+      <div class="brand"><img src="../public/favicon.svg" alt="" /><span>Marca<b>í</b></span></div>
+      <h1>Seu WhatsApp marcando horário <em>sozinho</em>.</h1>
+      <p>Atende, mostra só os horários livres e agenda. Para barbearia, salão, restaurante, clínica e qualquer negócio com hora marcada.</p>
+      <div class="tags"><span>Agenda automática</span><span>Lembretes</span><span>Google Agenda</span></div>
+    </div>
+    <div class="phone">
+      <div class="bar"><img src="../public/favicon.svg" alt="" />Barbearia do Zé</div>
+      <div class="chat">
+        <div class="m out">Quero cortar o cabelo amanhã</div>
+        <div class="m in">Horários livres amanhã:
+<b>1.</b> 09:30
+<b>2.</b> 14:00
+<b>3.</b> 16:30</div>
+        <div class="m out">2</div>
+        <div class="m in">Agendamento confirmado para amanhã às 14:00 com o João.</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

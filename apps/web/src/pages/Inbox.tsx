@@ -1,4 +1,6 @@
+import { Bot } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { WaText } from '../components/WaText';
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, cx, Empty, ErrorText, PageHeader, Textarea } from '../components/ui';
 import { api } from '../lib/api';
@@ -84,9 +86,9 @@ function Chat({ conv }: { conv: Conversation }) {
           <div key={m.id} className={cx('flex', m.direction === 'out' ? 'justify-end' : 'justify-start')}>
             <div className={cx('max-w-[75%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm shadow-sm', m.direction === 'out' ? (m.fromBot ? 'bg-brand-100 text-brand-900' : 'bg-brand-solid text-white') : 'bg-surface')}>
               {m.image && <img src={imageUrl(m.image)} alt="" className="mb-1 max-h-60 rounded-lg object-cover" />}
-              {m.body !== '[imagem]' && m.body}
+              {m.body !== '[imagem]' && <WaText text={m.body} />}
               <div className={cx('mt-1 text-[10px]', m.direction === 'out' && !m.fromBot ? 'text-white/70' : 'text-zinc-400')}>
-                {m.fromBot && '🤖 '}{new Date(m.createdAt).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
+                {m.fromBot && <Bot className="mr-1 inline h-3 w-3 align-[-2px]" aria-label="robô" />}{new Date(m.createdAt).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
               </div>
             </div>
           </div>

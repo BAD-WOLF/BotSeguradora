@@ -4,7 +4,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { FlowBuilder } from '../components/builder/FlowBuilder';
-import { Icon } from '../components/icons';
+import { Icon, type IconName } from '../components/icons';
 import { Badge, Button, Card, cx, ErrorText, Modal, PageHeader, Select } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -15,13 +15,13 @@ import type { Instance } from '../lib/types';
 interface FlowRow { id: string; name: string; format: 'yaml' | 'json' | 'builder'; version: number; updatedAt: string; source?: string }
 interface Template { file: string; name: string; segment: string | null; kind: 'builder' | 'yaml' | 'json' | 'legacy'; source: string }
 
-const SEGMENTS: [string, string, string][] = [
-  ['barbearia', '💈', 'Barbearia'],
-  ['salao', '💇‍♀️', 'Salão de beleza'],
-  ['restaurante', '🍝', 'Restaurante'],
-  ['clinica', '🩺', 'Clínica / consultório'],
-  ['seguradora', '🛡️', 'Corretora de seguros'],
-  ['outro', '🏪', 'Outro tipo de negócio'],
+const SEGMENTS: [string, IconName, string][] = [
+  ['barbearia', 'scissors', 'Barbearia'],
+  ['salao', 'beauty', 'Salão de beleza'],
+  ['restaurante', 'restaurant', 'Restaurante'],
+  ['clinica', 'health', 'Clínica / consultório'],
+  ['seguradora', 'insurance', 'Corretora de seguros'],
+  ['outro', 'store', 'Outro tipo de negócio'],
 ];
 
 export default function FlowsPage() {
@@ -104,7 +104,7 @@ export default function FlowsPage() {
         actions={
           draft && (
             <div className="flex items-center gap-3">
-              <span className={cx('text-sm', dirty ? 'text-amber-700' : 'text-zinc-500')}>{save.isPending ? 'Salvando…' : dirty ? 'Alterações não salvas' : 'Tudo salvo ✓'}</span>
+              <span className={cx('text-sm', dirty ? 'text-amber-700' : 'text-zinc-500')}>{save.isPending ? 'Salvando…' : dirty ? 'Alterações não salvas' : 'Tudo salvo'}</span>
               <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending}>
                 <Icon name="check" /> Salvar
               </Button>
@@ -127,7 +127,7 @@ export default function FlowsPage() {
           </Select>
         )}
         {usedBy.length > 0 ? (
-          <Badge color="green">✓ Respondendo em: {usedBy.map((i) => i.name).join(', ')}</Badge>
+          <Badge color="green"><Icon name="check" className="mr-1 h-3 w-3" />Respondendo em: {usedBy.map((i) => i.name).join(', ')}</Badge>
         ) : (
           instances.data &&
           instances.data.length > 0 && (
@@ -157,7 +157,7 @@ export default function FlowsPage() {
         current && (
           <Card>
             <div className="flex flex-wrap items-center gap-4">
-              <span className="text-3xl">🧑‍💻</span>
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-zinc-100 text-zinc-600"><Icon name="code" className="h-6 w-6" /></span>
               <div className="flex-1">
                 <div className="font-medium">Este robô foi feito no modo avançado (YAML/JSON)</div>
                 <p className="text-sm text-zinc-500">Ele funciona normalmente, mas só pode ser editado em código. Para editar de forma visual, comece um robô a partir de um modelo.</p>
@@ -220,7 +220,7 @@ function SegmentChooser({ defaultSegment, onCreated }: { defaultSegment?: string
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {SEGMENTS.map(([k, icon, label]) => (
             <button key={k} onClick={() => setSeg(k)} className={cx('flex items-center gap-3 rounded-xl border-2 p-4 text-left transition', seg === k ? 'border-brand-600 bg-brand-50' : 'border-zinc-200 hover:border-zinc-300')}>
-              <span className="text-3xl">{icon}</span>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon name={icon} className="h-5 w-5" /></span>
               <span className="font-medium">{label}</span>
             </button>
           ))}
@@ -251,7 +251,7 @@ function AdvancedEditor({ flowId, name, initial, onSaved }: { flowId: string; na
       <div className="flex flex-wrap items-center gap-2 px-5 pb-5">
         <Button size="sm" variant="secondary" onClick={() => validate.mutate()}>Validar</Button>
         <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>Salvar código</Button>
-        {result?.ok && <span className="text-sm text-emerald-700">✓ Válido</span>}
+        {result?.ok && <span className="flex items-center gap-1 text-sm text-emerald-700"><Icon name="check" className="h-4 w-4" /> Válido</span>}
       </div>
       <div className="px-5 pb-5">
         <ErrorText error={save.error ?? (result && !result.ok ? { message: 'Erros no fluxo', details: result.errors } : null)} />

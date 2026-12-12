@@ -62,7 +62,7 @@ echo "ok upload de imagem"
 # fluxo com foto na opção: a foto sai antes do menu com o número na legenda
 SRC=$(jq -nc --arg img "$MREF" '{kind:"menu-tree",name:"Pizzaria",greeting:"",menu:{type:"menu",id:"m",text:"Escolha:",options:[{id:"a",label:"Calabresa",image:$img,step:{type:"end",id:"e",text:"ok"}}]}}')
 R=$(json -X POST "$BASE/flows/simulate" -d "$(jq -nc --arg s "$SRC" '{source:$s,text:"oi",session:null}')")
-jq -e --arg img "$MREF" '.messages[0] == {type:"image",image:$img,caption:"1️⃣ Calabresa"}' <<<"$R" >/dev/null || fail "foto na opção: $R"
+jq -e --arg img "$MREF" '.messages[0] == {type:"image",image:$img,caption:"*1.* Calabresa"}' <<<"$R" >/dev/null || fail "foto na opção: $R"
 BAD=$(jq -nc '{kind:"menu-tree",name:"x",greeting:"",menu:{type:"menu",id:"m",text:"x",options:[{id:"a",label:"A",image:"media:00000000-0000-4000-8000-000000000000",step:{type:"end",id:"e",text:"ok"}}]}}')
 code=$(json -o /dev/null -w '%{http_code}' -X POST "$BASE/flows" -d "$(jq -nc --arg s "$BAD" '{name:"x",source:$s}')")
 [ "$code" = 400 ] || fail "fluxo com imagem de outra empresa aceito ($code)"

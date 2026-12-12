@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { newId, QUESTION_KINDS, type QuestionKind, type Step } from '../../lib/builder';
 import type { Resource, Service } from '../../lib/types';
-import { Icon } from '../icons';
+import { Icon, type IconName } from '../icons';
 import { Button, cx, Field, Input, Select, Textarea } from '../ui';
 import { FriendlyText } from './FriendlyText';
 import { ImagePicker } from '../ImagePicker';
@@ -36,13 +36,15 @@ export function MessageEditor({ step, onChange }: Props<'message'>) {
         <div className="mb-1.5 text-sm font-medium text-zinc-700">E depois?</div>
         <div className="grid gap-2 sm:grid-cols-3">
           {([
-            ['back', 'Mostrar este menu de novo', '↩️'],
-            ['main', 'Voltar ao menu principal', '🏠'],
-            ['end', 'Encerrar a conversa', '👋'],
+            ['back', 'Mostrar este menu de novo', 'back'],
+            ['main', 'Voltar ao menu principal', 'home'],
+            ['end', 'Encerrar a conversa', 'end'],
           ] as const).map(([v, label, icon]) => (
             <button key={v} type="button" onClick={() => onChange({ ...step, then: v })} className={cx('rounded-lg border p-2.5 text-left text-sm', step.then === v ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-zinc-200 hover:bg-zinc-50')}>
-              <span className="mr-1">{icon}</span>
-              {label}
+              <span className="flex items-center gap-2">
+                <Icon name={icon} className="h-4 w-4 shrink-0" />
+                {label}
+              </span>
             </button>
           ))}
         </div>
@@ -85,7 +87,7 @@ export function ScheduleEditor({ step, onChange, segment, resourceLabel }: Props
 
       {(activeServices.length === 0 || activeResources.length === 0 || noAvailability) && (
         <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-          ⚠️ Para o agendamento funcionar, falta {activeServices.length === 0 ? 'cadastrar seus serviços' : activeResources.length === 0 ? `cadastrar quem atende (${who})` : 'definir os dias e horários de atendimento'}.{' '}
+          <Icon name="alert" className="mr-1 inline h-4 w-4 align-[-3px]" /> Para o agendamento funcionar, falta {activeServices.length === 0 ? 'cadastrar seus serviços' : activeResources.length === 0 ? `cadastrar quem atende (${who})` : 'definir os dias e horários de atendimento'}.{' '}
           <Link to="/catalog" className="font-medium underline">Fazer agora</Link>
         </div>
       )}
@@ -103,7 +105,7 @@ export function ScheduleEditor({ step, onChange, segment, resourceLabel }: Props
         <Toggle checked={!!step.askPartySize} onChange={(v) => onChange({ ...step, askPartySize: v })} label="Perguntar quantas pessoas" hint={segment === 'restaurante' ? 'Recomendado para reservas.' : 'Útil para reservas e grupos.'} />
         <Toggle checked={!!step.askNotes} onChange={(v) => onChange({ ...step, askNotes: v })} label="Pedir uma observação" hint="Ex.: aniversário, alergia, preferência." />
       </div>
-      <Field label="Mensagem de confirmação (opcional)" hint="Se deixar em branco, usamos: “Prontinho! ✅ Agendado para [dia] às [hora].”">
+      <Field label="Mensagem de confirmação (opcional)" hint="Se deixar em branco, usamos: “Agendamento confirmado para [dia] às [hora].”">
         <Textarea rows={2} value={step.doneText ?? ''} onChange={(e) => onChange({ ...step, doneText: e.target.value || undefined })} />
       </Field>
     </div>
@@ -124,7 +126,7 @@ export function FormEditor({ step, onChange }: Props<'form'>) {
   return (
     <div className="space-y-4">
       <Field label="Mensagem antes das perguntas (opcional)">
-        <Input value={step.intro ?? ''} onChange={(e) => onChange({ ...step, intro: e.target.value || undefined })} placeholder="Ex.: Vou te fazer 3 perguntinhas rápidas 😉" />
+        <Input value={step.intro ?? ''} onChange={(e) => onChange({ ...step, intro: e.target.value || undefined })} placeholder="Ex.: Vou te fazer 3 perguntas rápidas." />
       </Field>
       <div>
         <div className="mb-1.5 text-sm font-medium text-zinc-700">Perguntas, na ordem em que o robô vai fazer</div>
@@ -181,7 +183,7 @@ export function TextOnlyEditor({ step, onChange, label, hint }: { step: Extract<
   );
 }
 
-export function IconBtn({ icon, label, onClick, disabled }: { icon: string; label: string; onClick: () => void; disabled?: boolean }) {
+export function IconBtn({ icon, label, onClick, disabled }: { icon: IconName; label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} title={label} aria-label={label} className="grid h-8 w-8 place-items-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 disabled:opacity-30">
       <Icon name={icon} className="h-4 w-4" />

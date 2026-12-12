@@ -36,8 +36,8 @@ test('robô: editar, criar submenu recursivo, testar conversa e salvar', async (
   await inputs.last().fill('Promoção do mês');
 
   // prévia do WhatsApp mostra o submenu com "Voltar"
-  await expect(page.getByText('1️⃣ Promoção do mês')).toBeVisible();
-  await expect(page.getByText('0️⃣ Voltar')).toBeVisible();
+  await expect(page.getByText('1. Promoção do mês')).toBeVisible();
+  await expect(page.getByText('0. Voltar')).toBeVisible();
 
   // conversa de teste (sem salvar)
   await page.getByRole('button', { name: /Menu principal/ }).first().click();
@@ -48,7 +48,7 @@ test('robô: editar, criar submenu recursivo, testar conversa e salvar', async (
   await expect(page.getByText('Qual serviço você deseja?')).toBeVisible();
 
   await page.getByRole('button', { name: 'Salvar' }).click();
-  await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
+  await expect(page.getByText('Tudo salvo')).toBeVisible();
   await page.reload();
   await expect(page.getByPlaceholder('Nome da opção').last()).toHaveValue('Mais opções');
 });
@@ -87,5 +87,5 @@ test('robô: colocar foto numa opção e na capa do menu', async ({ page }) => {
   await expect(phone.locator('img[src^="/api/media/"]').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Salvar' }).click();
-  await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
+  await expect(page.getByText('Tudo salvo')).toBeVisible();
 });

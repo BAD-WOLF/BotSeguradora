@@ -62,7 +62,7 @@ describe('engine', () => {
   it('agenda do início ao fim na barbearia', async () => {
     const { transcript, session } = await converse(ex('barbearia.yaml'), ['oi', '1', '1', '2', '1', '1', '1'], 'Ana');
     expect(transcript[0]!.join('\n')).toContain('Olá, Ana!');
-    expect(transcript[0]!.join('\n')).toContain('1️⃣ Agendar horário');
+    expect(transcript[0]!.join('\n')).toContain('*1.* Agendar horário');
     expect(transcript[5]!.join('\n')).toContain('Confirma o agendamento?');
     expect(transcript[6]!.join('\n')).toContain('Agendado!');
     expect(session.ended).toBe(true);
