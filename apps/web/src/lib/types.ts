@@ -1,6 +1,6 @@
 export type Role = 'owner' | 'admin' | 'agent';
 export interface User { id: string; name: string; email: string; role: Role; isSuperAdmin: boolean; tenantId?: string; active?: boolean; lastLoginAt?: string | null }
-export interface TenantSettings { resourceLabel?: string; slotStepMin?: number; minNoticeMin?: number; maxDaysAhead?: number; reminderOffsetsMin?: number[]; reminderTemplate?: string; autoConfirm?: boolean; notifyPhone?: string }
+export interface TenantSettings { resourceLabel?: string; segment?: string; onboardingDismissed?: boolean; slotStepMin?: number; minNoticeMin?: number; maxDaysAhead?: number; reminderOffsetsMin?: number[]; reminderTemplate?: string; autoConfirm?: boolean; notifyPhone?: string }
 export interface Tenant { id: string; name: string; slug: string; plan: string; status: string; timezone: string; settings: TenantSettings; trialEndsAt: string | null }
 export type WaStatus = 'disconnected' | 'connecting' | 'qr' | 'connected' | 'logged_out' | 'replaced';
 export interface Instance { id: string; name: string; phone: string | null; status: WaStatus; flowId: string | null; lastSeenAt: string | null }

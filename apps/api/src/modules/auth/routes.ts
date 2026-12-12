@@ -10,6 +10,16 @@ import { docs, parse } from '../../http/zod.js';
 import { randomToken, sha256 } from '../../lib/crypto.js';
 import { AppError, conflict, forbidden } from '../../lib/errors.js';
 import { audit } from '../../lib/audit.js';
+import { parseFlow } from '@agendabot/flow-engine';
+import { builderTemplateFor } from '../flows/templates.js';
+
+const RESOURCE_LABEL: Record<string, string> = {
+  barbearia: 'Barbeiro',
+  salao: 'Profissional',
+  restaurante: 'Mesa/Área',
+  clinica: 'Profissional de saúde',
+  seguradora: 'Vistoriador',
+};
 
 const REFRESH_DAYS = 30;
 const DUMMY_HASH = bcrypt.hashSync('dummy-password', 11);
@@ -59,7 +69,7 @@ async function issueSession(reply: FastifyReply, user: typeof schema.users.$infe
 }
 
 export default async function authRoutes(app: FastifyInstance) {
-  const strict = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
+  const strict = { config: { rateLimit: { max: env.AUTH_RATE_LIMIT, timeWindow: '1 minute' } } };
 
   app.post('/auth/register', { ...strict, ...docs({ tags: ['auth'], summary: 'Cadastro de nova empresa (self-service)', body: Register, security: false }) }, async (req, reply) => {
     if (!env.ALLOW_SIGNUP) throw forbidden('Cadastro desabilitado');
@@ -77,13 +87,23 @@ export default async function authRoutes(app: FastifyInstance) {
           timezone: b.timezone,
           plan: 'trial',
           trialEndsAt: new Date(Date.now() + env.TRIAL_DAYS * 86400_000),
-          settings: { resourceLabel: b.segment === 'restaurante' ? 'Mesa/Área' : 'Profissional', slotStepMin: 30, minNoticeMin: 60, maxDaysAhead: 30, reminderOffsetsMin: [1440, 120], autoConfirm: true },
+          settings: { segment: b.segment ?? 'outro', resourceLabel: RESOURCE_LABEL[b.segment ?? ''] ?? 'Profissional', slotStepMin: 30, minNoticeMin: 60, maxDaysAhead: 30, reminderOffsetsMin: [1440, 120], autoConfirm: true },
         })
         .returning();
       const [u] = await tx
         .insert(schema.users)
         .values({ tenantId: tenant!.id, name: b.name, email, passwordHash: await bcrypt.hash(b.password, 11), role: 'owner' })
         .returning();
+      // já entrega o robô pronto: modelo visual do segmento + uma conexão de WhatsApp ligada a ele
+      const tpl = builderTemplateFor(b.segment);
+      const parsed = tpl ? parseFlow(tpl.source) : null;
+      if (tpl && parsed?.flow) {
+        const [flow] = await tx
+          .insert(schema.flows)
+          .values({ tenantId: tenant!.id, name: `Robô - ${b.company}`.slice(0, 80), format: 'builder', source: tpl.source, compiled: parsed.flow })
+          .returning();
+        await tx.insert(schema.waInstances).values({ tenantId: tenant!.id, name: 'WhatsApp principal', flowId: flow!.id });
+      }
       return u!;
     });
     await audit(user.tenantId, user.id, 'tenant.register', { company: b.company });

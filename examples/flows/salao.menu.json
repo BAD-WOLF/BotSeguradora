@@ -1,0 +1,102 @@
+{
+  "kind": "menu-tree",
+  "version": 1,
+  "name": "Salão de beleza",
+  "segment": "salao",
+  "greeting": "Oi, {{contact.name|tudo bem}}! 💇‍♀️ Que bom te ver por aqui!",
+  "menu": {
+    "type": "menu",
+    "id": "n28",
+    "text": "O que você procura hoje?",
+    "options": [
+      {
+        "id": "n13",
+        "label": "Agendar um serviço",
+        "emoji": "💅",
+        "step": {
+          "type": "schedule",
+          "id": "n12",
+          "askResource": true,
+          "askPartySize": false,
+          "askNotes": false
+        }
+      },
+      {
+        "id": "n21",
+        "label": "Ver nossos serviços",
+        "emoji": "✨",
+        "step": {
+          "type": "menu",
+          "id": "n20",
+          "text": "Qual área te interessa?",
+          "options": [
+            {
+              "id": "n15",
+              "label": "Cabelo",
+              "emoji": "💇‍♀️",
+              "step": {
+                "type": "message",
+                "id": "n14",
+                "text": "Corte, escova, coloração, hidratação e progressiva. Os valores variam pelo comprimento do cabelo.",
+                "then": "back"
+              }
+            },
+            {
+              "id": "n17",
+              "label": "Unhas",
+              "emoji": "💅",
+              "step": {
+                "type": "message",
+                "id": "n16",
+                "text": "Mão: R$ 30 · Pé: R$ 35 · Mão e pé: R$ 60",
+                "then": "back"
+              }
+            },
+            {
+              "id": "n19",
+              "label": "Estética",
+              "emoji": "🌸",
+              "step": {
+                "type": "message",
+                "id": "n18",
+                "text": "Limpeza de pele, design de sobrancelha e depilação.",
+                "then": "back"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "n23",
+        "label": "Meus agendamentos",
+        "emoji": "📅",
+        "step": {
+          "type": "appointments",
+          "id": "n22"
+        }
+      },
+      {
+        "id": "n25",
+        "label": "Endereço",
+        "emoji": "📍",
+        "step": {
+          "type": "message",
+          "id": "n24",
+          "text": "📍 Av. Exemplo, 456 - sala 2",
+          "then": "back"
+        }
+      },
+      {
+        "id": "n27",
+        "label": "Falar com a recepção",
+        "emoji": "🙋",
+        "step": {
+          "type": "human",
+          "id": "n26",
+          "text": "Certo! Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+        }
+      }
+    ]
+  },
+  "closingText": "Obrigado! Até breve. 👋"
+}

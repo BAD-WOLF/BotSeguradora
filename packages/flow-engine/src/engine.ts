@@ -180,6 +180,8 @@ class Runner {
           continue;
 
         case 'menu':
+          // voltar a um menu que já está no topo da pilha não deve duplicá-lo
+          if (this.session.stack[this.session.stack.length - 1] === current) this.session.stack.pop();
           this.renderOptions(n.text, n.options.map((o) => o.label));
           this.session.awaiting = 'menu';
           return;
@@ -205,6 +207,12 @@ class Runner {
             }
             return this.backOrEnd();
           }
+          if (n.autoSelectSingle && items.length === 1) {
+            setPath(this.session.vars, n.var, items[0]);
+            current = n.next;
+            continue;
+          }
+          if (this.session.stack[this.session.stack.length - 1] === current) this.session.stack.pop();
           this.session.listItems = items;
           this.renderOptions(n.text, items.map((i) => i.label));
           this.session.awaiting = 'list';

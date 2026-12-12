@@ -1,0 +1,82 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parseFlow, step, type FlowHost, type Session } from '../src/index.js';
+
+const dir = new URL('../../../examples/flows/', import.meta.url);
+const tpl = (seg: string) => readFileSync(new URL(`${seg}.menu.json`, dir), 'utf8');
+
+const calls: { name: string; params: Record<string, unknown> }[] = [];
+const host: FlowHost = {
+  async list(source, params) {
+    if (source === 'services') return [{ id: 's1', label: 'Corte — R$ 40', meta: { name: 'Corte' } }];
+    if (source === 'resources') return [{ id: 'any', label: 'Tanto faz' }, { id: 'r1', label: 'Mesa varanda' }];
+    if (source === 'dates') return [{ id: '2026-12-14', label: 'Seg, 14/12' }];
+    if (source === 'slots') return [{ id: '2026-12-14T23:00:00.000Z', label: '20:00', meta: { resourceId: 'r1', resourceName: 'Mesa varanda' } }];
+    return [];
+  },
+  async action(name, params) {
+    calls.push({ name, params });
+    return { ok: true, data: { id: 'a1' } };
+  },
+};
+
+async function talk(src: string, inputs: string[]) {
+  const r = parseFlow(src);
+  if (!r.ok) throw new Error(JSON.stringify(r.errors));
+  let session: Session | null = null;
+  const out: string[] = [];
+  const effects: string[] = [];
+  for (const text of inputs) {
+    const o = await step({ flow: r.flow!, session, text, contact: { id: 'c', name: 'Ana' }, host, now: new Date('2026-12-10T15:00:00Z') });
+    session = o.session;
+    out.push(o.messages.map((m) => m.text).join('\n---\n'));
+    effects.push(...o.effects.map((e) => e.type));
+  }
+  return { out, effects, session: session!, builder: r.builder };
+}
+
+describe('menu-tree (construtor visual)', () => {
+  it('todos os modelos compilam', () => {
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.menu.json'))) {
+      const r = parseFlow(readFileSync(new URL(f, dir), 'utf8'));
+      expect(r.errors, f).toEqual([]);
+      expect(r.builder?.kind).toBe('menu-tree');
+    }
+  });
+
+  it('reserva de restaurante com pessoas e observação', async () => {
+    calls.length = 0;
+    const { out } = await talk(tpl('restaurante'), ['oi', '1', '4', '2', '1', '1', 'aniversário', '1']);
+    expect(out[0]).toContain('Bem-vindo');
+    expect(out[0]).toContain('1️⃣ Reservar mesa 🍷');
+    expect(out[1]).toContain('Para quantas pessoas?');
+    expect(out[6]).toContain('👥 4 pessoa(s)');
+    expect(out[6]).toContain('👤 Mesa varanda');
+    expect(out[7]).toContain('Prontinho!');
+    const c = calls.find((x) => x.name === 'appointment.create')!;
+    expect(c.params).toMatchObject({ serviceId: 's1', resourceId: 'r1', partySize: 4, notes: 'aniversário' });
+  });
+
+  it('submenu recursivo + formulário salva respostas', async () => {
+    const { out, effects, session } = await talk(tpl('seguradora'), ['oi', '1', '1', 'João Silva', '529.982.247-25', 'Gol 2018', '01001-000']);
+    expect(out[1]).toContain('Qual seguro você procura?');
+    expect(out[1]).toContain('0️⃣ Voltar');
+    expect(out[6]).toContain('Recebemos sua cotação');
+    expect(effects).toContain('submission');
+    expect(session.vars.cpf).toBe('52998224725');
+  });
+
+  it('mensagem volta ao menu de origem e "voltar" não duplica', async () => {
+    const { out, session } = await talk(tpl('salao'), ['oi', '2', '2', '0']);
+    expect(out[2]).toContain('Mão: R$ 30');
+    expect(out[2]).toContain('Qual área te interessa?');
+    expect(out[3]).toContain('O que você procura hoje?');
+    expect(session.stack).toEqual([]);
+  });
+
+  it('erros com caminho legível', () => {
+    const r = parseFlow({ kind: 'menu-tree', name: 'x', greeting: '', menu: { type: 'menu', id: 'm', text: 'oi', options: [] } });
+    expect(r.ok).toBe(false);
+    expect(r.errors[0]!.message).toContain('pelo menos uma opção');
+  });
+});

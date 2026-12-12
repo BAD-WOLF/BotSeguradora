@@ -4,6 +4,8 @@ dist
 *.log
 coverage
 backups/
+test-results
+playwright-report
 
 # snapshots locais do Redis
 dump.rdb

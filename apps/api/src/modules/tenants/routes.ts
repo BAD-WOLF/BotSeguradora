@@ -11,6 +11,8 @@ const Settings = z.object({
   settings: z
     .object({
       resourceLabel: z.string().max(30).optional(),
+      segment: z.string().max(30).optional(),
+      onboardingDismissed: z.boolean().optional(),
       slotStepMin: z.number().int().min(5).max(240).optional(),
       minNoticeMin: z.number().int().min(0).max(10080).optional(),
       maxDaysAhead: z.number().int().min(1).max(365).optional(),

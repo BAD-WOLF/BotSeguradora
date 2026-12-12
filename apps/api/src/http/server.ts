@@ -45,6 +45,11 @@ export async function buildServer() {
     timeWindow: '1 minute',
     redis,
     keyGenerator: (req) => (req.headers['x-api-key'] as string | undefined)?.slice(0, 16) ?? req.ip,
+    errorResponseBuilder: (_req, ctx) => ({
+      statusCode: 429,
+      error: 'rate_limited',
+      message: `Muitas tentativas seguidas. Aguarde ${Math.ceil(ctx.ttl / 1000)} segundos e tente de novo.`,
+    }),
   });
 
   await app.register(swagger, {

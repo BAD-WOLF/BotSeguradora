@@ -1,0 +1,148 @@
+{
+  "kind": "menu-tree",
+  "version": 1,
+  "name": "Corretora de seguros",
+  "segment": "seguradora",
+  "greeting": "Olá! 🛡️ Bem-vindo(a)!",
+  "menu": {
+    "type": "menu",
+    "id": "n82",
+    "text": "Como podemos ajudar?",
+    "options": [
+      {
+        "id": "n75",
+        "label": "Cotação de seguro",
+        "emoji": "📝",
+        "step": {
+          "type": "menu",
+          "id": "n74",
+          "text": "Qual seguro você procura?",
+          "options": [
+            {
+              "id": "n63",
+              "label": "Auto",
+              "emoji": "🚗",
+              "step": {
+                "type": "form",
+                "id": "n58",
+                "questions": [
+                  {
+                    "id": "n59",
+                    "label": "Seu nome completo",
+                    "kind": "name"
+                  },
+                  {
+                    "id": "n60",
+                    "label": "CPF",
+                    "kind": "cpf"
+                  },
+                  {
+                    "id": "n61",
+                    "label": "Marca, modelo e ano do veículo",
+                    "kind": "text"
+                  },
+                  {
+                    "id": "n62",
+                    "label": "CEP onde o carro dorme",
+                    "kind": "text"
+                  }
+                ],
+                "doneText": "Recebemos sua cotação! Um corretor retorna em até 1 dia útil. ✅",
+                "notifyTeam": true
+              }
+            },
+            {
+              "id": "n68",
+              "label": "Residencial",
+              "emoji": "🏠",
+              "step": {
+                "type": "form",
+                "id": "n64",
+                "questions": [
+                  {
+                    "id": "n65",
+                    "label": "Seu nome completo",
+                    "kind": "name"
+                  },
+                  {
+                    "id": "n66",
+                    "label": "Valor aproximado do imóvel (R$)",
+                    "kind": "number"
+                  },
+                  {
+                    "id": "n67",
+                    "label": "CEP do imóvel",
+                    "kind": "text"
+                  }
+                ],
+                "doneText": "Recebemos sua cotação! Um corretor retorna em até 1 dia útil. ✅",
+                "notifyTeam": true
+              }
+            },
+            {
+              "id": "n73",
+              "label": "Vida",
+              "emoji": "❤️",
+              "step": {
+                "type": "form",
+                "id": "n69",
+                "questions": [
+                  {
+                    "id": "n70",
+                    "label": "Seu nome completo",
+                    "kind": "name"
+                  },
+                  {
+                    "id": "n71",
+                    "label": "Data de nascimento",
+                    "kind": "date"
+                  },
+                  {
+                    "id": "n72",
+                    "label": "Você fuma?",
+                    "kind": "yesno"
+                  }
+                ],
+                "doneText": "Recebemos sua cotação! ✅",
+                "notifyTeam": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "n77",
+        "label": "Aconteceu um sinistro",
+        "emoji": "🚨",
+        "step": {
+          "type": "human",
+          "id": "n76",
+          "text": "Sentimos muito! Um especialista vai te atender agora mesmo. 🚨"
+        }
+      },
+      {
+        "id": "n79",
+        "label": "Agendar vistoria",
+        "emoji": "📅",
+        "step": {
+          "type": "schedule",
+          "id": "n78",
+          "askResource": false,
+          "askPartySize": false,
+          "askNotes": false
+        }
+      },
+      {
+        "id": "n81",
+        "label": "Falar com um corretor",
+        "emoji": "🙋",
+        "step": {
+          "type": "human",
+          "id": "n80",
+          "text": "Certo! Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+        }
+      }
+    ]
+  },
+  "closingText": "Obrigado! Até breve. 👋"
+}

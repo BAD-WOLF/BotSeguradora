@@ -4,6 +4,7 @@ import { Badge, Card, PageHeader } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { Appointment, Conversation, Instance, Usage } from '../lib/types';
+import { FirstSteps } from './FirstSteps';
 import { statusBadge } from './Connections';
 
 const fmtTime = (s: string) => new Date(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -24,11 +25,12 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader title={`Olá! 👋`} subtitle={`Resumo de hoje em ${tenant?.name ?? ''}`} />
+      <FirstSteps />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Agendamentos hoje" value={active.length} />
         <Stat label="Aguardando atendente" value={human.data?.length ?? 0} highlight={(human.data?.length ?? 0) > 0} />
         <Stat label="WhatsApps conectados" value={`${instances.data?.filter((i) => i.status === 'connected').length ?? 0}/${instances.data?.length ?? 0}`} />
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
+        <div className="rounded-xl border border-zinc-200 bg-surface p-4">
           <div className="text-sm text-zinc-500">Mensagens do mês</div>
           <div className="mt-1 text-2xl font-semibold">{usage.data?.usage.monthlyMessages ?? 0}</div>
           <div className="mt-2 h-1.5 rounded-full bg-zinc-100"><div className="h-1.5 rounded-full bg-brand-600" style={{ width: `${msgPct}%` }} /></div>
@@ -73,7 +75,7 @@ export default function DashboardPage() {
 
 function Stat({ label, value, highlight }: { label: string; value: number | string; highlight?: boolean }) {
   return (
-    <div className={`rounded-xl border p-4 ${highlight ? 'border-amber-300 bg-amber-50' : 'border-zinc-200 bg-white'}`}>
+    <div className={`rounded-xl border p-4 ${highlight ? 'border-amber-300 bg-amber-50' : 'border-zinc-200 bg-surface'}`}>
       <div className="text-sm text-zinc-500">{label}</div>
       <div className="mt-1 text-2xl font-semibold">{value}</div>
     </div>

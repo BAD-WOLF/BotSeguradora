@@ -16,7 +16,7 @@ export default function InboxPage() {
   return (
     <>
       <PageHeader title="Atendimento" subtitle="Acompanhe o bot e assuma conversas quando o cliente pedir um humano." />
-      <div className="grid h-[calc(100vh-180px)] min-h-[500px] grid-cols-1 overflow-hidden rounded-xl border border-zinc-200 bg-white md:grid-cols-[320px_1fr]">
+      <div className="grid h-[calc(100vh-180px)] min-h-[500px] grid-cols-1 overflow-hidden rounded-xl border border-zinc-200 bg-surface md:grid-cols-[320px_1fr]">
         <div className="flex min-h-0 flex-col border-r border-zinc-100">
           <div className="flex gap-1 border-b border-zinc-100 p-2">
             {[['', 'Todas'], ['human', 'Com atendente'], ['bot', 'No bot']].map(([v, l]) => (
@@ -79,9 +79,9 @@ function Chat({ conv }: { conv: Conversation }) {
       <div className="flex-1 space-y-2 overflow-y-auto bg-zinc-50 p-5">
         {msgs.data?.map((m) => (
           <div key={m.id} className={cx('flex', m.direction === 'out' ? 'justify-end' : 'justify-start')}>
-            <div className={cx('max-w-[75%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm shadow-sm', m.direction === 'out' ? (m.fromBot ? 'bg-brand-100 text-brand-900' : 'bg-brand-700 text-white') : 'bg-white')}>
+            <div className={cx('max-w-[75%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm shadow-sm', m.direction === 'out' ? (m.fromBot ? 'bg-brand-100 text-brand-900' : 'bg-brand-solid text-white') : 'bg-surface')}>
               {m.body}
-              <div className={cx('mt-1 text-[10px]', m.direction === 'out' && !m.fromBot ? 'text-brand-100' : 'text-zinc-400')}>
+              <div className={cx('mt-1 text-[10px]', m.direction === 'out' && !m.fromBot ? 'text-white/70' : 'text-zinc-400')}>
                 {m.fromBot && '🤖 '}{new Date(m.createdAt).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
               </div>
             </div>

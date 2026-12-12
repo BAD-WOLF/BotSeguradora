@@ -1,0 +1,48 @@
+{
+  "kind": "menu-tree",
+  "version": 1,
+  "name": "Outro tipo de negócio",
+  "segment": "outro",
+  "greeting": "Olá, {{contact.name|tudo bem}}! 👋",
+  "menu": {
+    "type": "menu",
+    "id": "n89",
+    "text": "Como posso ajudar?",
+    "options": [
+      {
+        "id": "n84",
+        "label": "Agendar",
+        "emoji": "📅",
+        "step": {
+          "type": "schedule",
+          "id": "n83",
+          "askResource": true,
+          "askPartySize": false,
+          "askNotes": false
+        }
+      },
+      {
+        "id": "n86",
+        "label": "Informações",
+        "emoji": "ℹ️",
+        "step": {
+          "type": "message",
+          "id": "n85",
+          "text": "Escreva aqui as informações que seus clientes mais perguntam.",
+          "then": "back"
+        }
+      },
+      {
+        "id": "n88",
+        "label": "Falar com atendente",
+        "emoji": "🙋",
+        "step": {
+          "type": "human",
+          "id": "n87",
+          "text": "Certo! Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+        }
+      }
+    ]
+  },
+  "closingText": "Obrigado! Até breve. 👋"
+}

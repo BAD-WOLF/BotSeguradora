@@ -1,0 +1,85 @@
+{
+  "kind": "menu-tree",
+  "version": 1,
+  "name": "Restaurante",
+  "segment": "restaurante",
+  "greeting": "Olá! 🍝 Bem-vindo(a)!",
+  "menu": {
+    "type": "menu",
+    "id": "n42",
+    "text": "Como podemos ajudar?",
+    "options": [
+      {
+        "id": "n30",
+        "label": "Reservar mesa",
+        "emoji": "🍷",
+        "step": {
+          "type": "schedule",
+          "id": "n29",
+          "askResource": true,
+          "askPartySize": true,
+          "askNotes": true
+        }
+      },
+      {
+        "id": "n32",
+        "label": "Ver cardápio",
+        "emoji": "📖",
+        "step": {
+          "type": "message",
+          "id": "n31",
+          "text": "Nosso cardápio completo: https://exemplo.com/cardapio",
+          "then": "back"
+        }
+      },
+      {
+        "id": "n34",
+        "label": "Minhas reservas",
+        "emoji": "📅",
+        "step": {
+          "type": "appointments",
+          "id": "n33"
+        }
+      },
+      {
+        "id": "n39",
+        "label": "Fazer pedido para entrega",
+        "emoji": "🛵",
+        "step": {
+          "type": "form",
+          "id": "n35",
+          "questions": [
+            {
+              "id": "n36",
+              "label": "O que você gostaria de pedir?",
+              "kind": "text"
+            },
+            {
+              "id": "n37",
+              "label": "Endereço de entrega",
+              "kind": "text"
+            },
+            {
+              "id": "n38",
+              "label": "Forma de pagamento (Pix, cartão ou dinheiro)?",
+              "kind": "text"
+            }
+          ],
+          "doneText": "Pedido recebido! ✅ Já vamos confirmar o valor e o tempo de entrega.",
+          "notifyTeam": true
+        }
+      },
+      {
+        "id": "n41",
+        "label": "Falar com a equipe",
+        "emoji": "🙋",
+        "step": {
+          "type": "human",
+          "id": "n40",
+          "text": "Certo! Um atendente vai falar com você em instantes. 🙋 (digite *menu* para voltar ao robô)"
+        }
+      }
+    ]
+  },
+  "closingText": "Obrigado! Até breve. 👋"
+}

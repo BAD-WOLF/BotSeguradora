@@ -27,10 +27,11 @@ POST   /instances/:id/disconnect | /logout
 POST   /instances/:id/messages         { to, text }  envia texto
 
 GET    /flows | /flows/templates
-POST   /flows                          { name, source }  (YAML ou JSON)
+POST   /flows                          { name, source, format? }  (menu-tree, YAML ou JSON de nós)
 PUT    /flows/:id
 POST   /flows/validate                 { source }
-POST   /flows/:id/simulate             { text, session }  conversa de teste
+POST   /flows/:id/simulate             { text, session }  conversa de teste de um fluxo salvo
+POST   /flows/simulate                 { source, text, session }  conversa de teste sem salvar (editores visuais)
 
 GET    /services | /resources | /time-off       (+ POST/PATCH/DELETE)
 GET    /availability/dates?serviceId=&resourceId=&days=
