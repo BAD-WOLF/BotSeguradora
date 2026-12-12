@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate } from 'react-router-dom';
 import { EfiConsole } from '../components/billing/EfiConsole';
+import { GoogleConsole } from '../components/billing/GoogleConsole';
 import { Badge, Card, PageHeader, Select } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -43,6 +44,7 @@ export default function AdminPage() {
         </table>
       </Card>
       <div className="mt-6"><EfiConsole /></div>
+      <div className="mt-6"><GoogleConsole /></div>
     </>
   );
 }

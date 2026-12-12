@@ -4,6 +4,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { env } from '../../config/env.js';
 import { db, schema } from '../../db/client.js';
 import { decrypt } from '../../lib/crypto.js';
+import { getSetting } from '../../lib/platform-settings.js';
 import { redis } from '../../lib/redis.js';
 import type { Interval } from '../scheduling/slots.js';
 
@@ -14,21 +15,32 @@ export const SCOPES = [
   'email',
 ];
 
-export const googleEnabled = () => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+/** Endereço de retorno que vai no cliente OAuth do Google Cloud. */
+export const googleRedirectUri = () => `${env.API_URL}/api/google/callback`;
 
-export function oauthClient(): OAuth2Client {
-  return new OAuth2Client({
-    clientId: env.GOOGLE_CLIENT_ID,
-    clientSecret: env.GOOGLE_CLIENT_SECRET,
-    redirectUri: `${env.API_URL}/api/google/callback`,
-  });
+/**
+ * Credenciais do cliente OAuth: as salvas no Admin do SaaS (criptografadas) valem sem reiniciar nada;
+ * sem elas, as variáveis GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.
+ */
+export async function googleCredentials(): Promise<{ clientId: string; clientSecret: string; source: 'admin' | 'env' } | null> {
+  const [id, secret] = await Promise.all([getSetting('google.client_id'), getSetting('google.client_secret')]);
+  if (id && secret) return { clientId: id, clientSecret: secret, source: 'admin' };
+  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) return { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, source: 'env' };
+  return null;
+}
+
+export const googleEnabled = async () => (await googleCredentials()) !== null;
+
+export async function oauthClient(): Promise<OAuth2Client> {
+  const c = await googleCredentials();
+  return new OAuth2Client({ clientId: c?.clientId, clientSecret: c?.clientSecret, redirectUri: googleRedirectUri() });
 }
 
 export async function calendarFor(tenantId: string): Promise<{ api: calendar_v3.Calendar; defaultCalendarId: string } | null> {
-  if (!googleEnabled()) return null;
+  if (!(await googleEnabled())) return null;
   const [gi] = await db.select().from(schema.googleIntegrations).where(eq(schema.googleIntegrations.tenantId, tenantId));
   if (!gi) return null;
-  const auth = oauthClient();
+  const auth = await oauthClient();
   auth.setCredentials({ refresh_token: decrypt(gi.refreshTokenEnc) });
   return { api: gcal({ version: 'v3', auth }), defaultCalendarId: gi.defaultCalendarId };
 }

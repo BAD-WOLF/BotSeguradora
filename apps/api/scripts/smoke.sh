@@ -239,6 +239,17 @@ if [ -n "${FAKE_EFI:-}" ]; then
   echo "ok chave de API respeita o plano"
 fi
 
+# Google Agenda configurado pelo painel do admin, sem .env nem reinício
+code=$(curl -s -o /dev/null -w '%{http_code}' -X PUT "$BASE/admin/google" -H "authorization: Bearer $TOK" -H "content-type: application/json" -d "{\"clientId\":\"nao-e-do-google\",\"clientSecret\":\"x\"}"); [ "$code" = 400 ] || fail "admin/google aceitou ID inválido ($code)"
+json -X PUT "$BASE/admin/google" -d '{"clientId":"123-ci.apps.googleusercontent.com","clientSecret":"GOCSPX-ci-segredo"}' | jq -e .ok >/dev/null || fail "salvar Google"
+G=$(json "$BASE/admin/google")
+echo "$G" | jq -e '.configured and .source == "admin" and (.redirectUri | endswith("/api/google/callback"))' >/dev/null || fail "admin/google: $G"
+echo "$G" | grep -q GOCSPX && fail "admin/google devolveu a chave secreta"
+json "$BASE/google/status" | jq -e '.available == true' >/dev/null || fail "Google não ficou disponível sem reiniciar"
+json -X DELETE "$BASE/admin/google" >/dev/null
+json "$BASE/admin/google" | jq -e '.configured == (.source == "env")' >/dev/null || fail "remover Google"
+echo "ok Google Agenda configurável pelo painel"
+
 curl -sf "$BASE/docs/json" | jq -e '.paths | length > 30' >/dev/null || fail swagger
 echo "ok swagger"
 echo "SMOKE OK"

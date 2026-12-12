@@ -89,3 +89,17 @@ test('robô: colocar foto numa opção e na capa do menu', async ({ page }) => {
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByText('Tudo salvo')).toBeVisible();
 });
+
+test('admin do SaaS: Google Agenda configurado pelo painel', async ({ page }) => {
+  await login(page);
+  await page.goto('/admin');
+  await expect(page.getByTestId('google-redirect')).toContainText('/api/google/callback');
+  await page.getByLabel('ID do cliente').fill('456-e2e.apps.googleusercontent.com');
+  await page.getByLabel('Chave secreta do cliente').fill('GOCSPX-e2e');
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByText('Configurado aqui')).toBeVisible();
+  await expect(page.getByText('456-e2e', { exact: false })).toBeVisible();
+  // desfaz, para não deixar o Google "disponível" para os outros testes
+  const auth = (await (await page.request.post('/api/auth/login', { data: { email: 'admin@sempraberto.local', password: 'admin12345' } })).json()) as { accessToken: string };
+  expect((await page.request.delete('/api/admin/google', { headers: { authorization: `Bearer ${auth.accessToken}` } })).ok()).toBe(true);
+});
