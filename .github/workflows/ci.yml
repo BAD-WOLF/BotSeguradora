@@ -136,10 +136,12 @@ jobs:
         run: |
           curl -sf localhost:5173/ | grep -q 'id="root"'
           curl -sf localhost:5173/api/health
-          curl -sf -X POST localhost:5173/api/auth/register -H 'content-type: application/json' \
-            -d '{"company":"CI","name":"CI","email":"ci-dev@gmail.com","password":"senhaforte123"}' >/dev/null
-          for i in $(seq 1 30); do curl -sf localhost:8025/api/v1/messages | grep -q ci-dev@gmail.com && break; sleep 1; done
-          curl -sf localhost:8025/api/v1/messages | grep -q ci-dev@gmail.com
+          code=$(curl -s -o /tmp/cadastro.json -w '%{http_code}' -X POST localhost:5173/api/auth/register \
+            -H 'content-type: application/json' \
+            -d '{"company":"Barbearia CI","name":"Dono CI","email":"cidevteste@gmail.com","password":"senhaforte123"}')
+          [ "$code" = 200 ] || { echo "cadastro respondeu $code: $(cat /tmp/cadastro.json)"; exit 1; }
+          for i in $(seq 1 30); do curl -sf localhost:8025/api/v1/messages | grep -q cidevteste@gmail.com && break; sleep 1; done
+          curl -sf localhost:8025/api/v1/messages | grep -q cidevteste@gmail.com
       - name: A API recarrega ao salvar um arquivo
         run: |
           echo "// ci" >> apps/api/src/main.ts
