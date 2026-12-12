@@ -5,7 +5,7 @@ import { db, schema } from '../../db/client.js';
 import { authenticate, requireRole } from '../../http/auth.js';
 import { docs, IdParams, parse } from '../../http/zod.js';
 import { notFound } from '../../lib/errors.js';
-import { assertWithinLimit } from '../billing/plans.js';
+import { assertFeature, assertWithinLimit } from '../billing/plans.js';
 import { assertMediaOwned } from '../media/service.js';
 
 /** foto: imagem enviada (media:<id>) ou URL https */
@@ -51,6 +51,7 @@ export default async function catalogRoutes(app: FastifyInstance) {
   );
   app.post('/services', { ...admin, ...docs({ tags: ['catálogo'], summary: 'Criar serviço', body: Service }) }, async (req, reply) => {
     const body = parse(Service, req.body);
+    if (body.image) await assertFeature(req.auth.tenantId, 'images');
     await assertMediaOwned(req.auth.tenantId, body);
     const [s] = await db.insert(schema.services).values({ ...body, tenantId: req.auth.tenantId }).returning();
     reply.code(201);
@@ -59,6 +60,7 @@ export default async function catalogRoutes(app: FastifyInstance) {
   app.patch('/services/:id', { ...admin, ...docs({ tags: ['catálogo'], summary: 'Editar serviço', params: IdParams, body: Service.partial() }) }, async (req) => {
     const { id } = parse(IdParams, req.params);
     const body = parse(Service.partial(), req.body);
+    if (body.image) await assertFeature(req.auth.tenantId, 'images');
     await assertMediaOwned(req.auth.tenantId, body);
     const [s] = await db.update(schema.services).set(body).where(and(eq(schema.services.id, id), eq(schema.services.tenantId, req.auth.tenantId))).returning();
     if (!s) throw notFound('Serviço');
@@ -104,6 +106,7 @@ export default async function catalogRoutes(app: FastifyInstance) {
 
   app.post('/resources', { ...admin, ...docs({ tags: ['catálogo'], summary: 'Criar recurso', body: Resource }) }, async (req, reply) => {
     const { serviceIds, availability, ...b } = parse(Resource, req.body);
+    if (b.image) await assertFeature(req.auth.tenantId, 'images');
     await assertMediaOwned(req.auth.tenantId, b);
     await assertWithinLimit(req.auth.tenantId, 'resources');
     const [r] = await db.insert(schema.resources).values({ ...b, tenantId: req.auth.tenantId }).returning();
@@ -114,6 +117,7 @@ export default async function catalogRoutes(app: FastifyInstance) {
   app.patch('/resources/:id', { ...admin, ...docs({ tags: ['catálogo'], summary: 'Editar recurso', params: IdParams, body: Resource.partial() }) }, async (req) => {
     const { id } = parse(IdParams, req.params);
     const { serviceIds, availability, ...b } = parse(Resource.partial(), req.body);
+    if (b.image) await assertFeature(req.auth.tenantId, 'images');
     await assertMediaOwned(req.auth.tenantId, b);
     const [r] = Object.keys(b).length
       ? await db.update(schema.resources).set(b).where(and(eq(schema.resources.id, id), eq(schema.resources.tenantId, req.auth.tenantId))).returning()

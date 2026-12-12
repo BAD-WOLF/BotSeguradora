@@ -31,7 +31,7 @@ test('gera os prints do guia', async ({ page, request }) => {
 
   // login do demo
   await page.goto('/login');
-  await page.getByLabel('E-mail').fill('admin@marcai.local');
+  await page.getByLabel('E-mail').fill('admin@vagalu.local');
   await page.getByLabel('Senha').fill('admin12345');
   await page.getByRole('button', { name: 'Entrar' }).click();
   // primeiro acesso: o painel leva para o guia; conclui para seguir

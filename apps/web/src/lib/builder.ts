@@ -189,17 +189,22 @@ export function pathLabels(flow: BuilderFlow, path: string[]): string[] {
 export interface Problem { path: string[]; where: string; message: string }
 
 /** Validação em linguagem simples, antes de mandar para o servidor. */
-export function findProblems(flow: BuilderFlow): Problem[] {
+export function findProblems(flow: BuilderFlow, allowed: { images: boolean; forms: boolean; plan?: string } = { images: true, forms: true }): Problem[] {
   const out: Problem[] = [];
+  const upTo = allowed.plan ?? 'Profissional';
   const walk = (m: MenuStep, path: string[], names: string[]) => {
     const where = ['Menu principal', ...names].join(' › ');
+    if (!allowed.images && m.image) out.push({ path, where, message: `A capa tem foto, e fotos fazem parte do plano ${upTo}. Tire a foto ou mude de plano.` });
     if (!m.text.trim()) out.push({ path, where, message: 'Falta o texto que aparece antes das opções.' });
     if (m.options.length === 0) out.push({ path, where, message: 'Este menu ainda não tem nenhuma opção.' });
     if (m.options.length > 10) out.push({ path, where, message: 'Use no máximo 10 opções (fica difícil de ler no celular).' });
     for (const o of m.options) {
       const w = `${where} › ${o.label || 'opção sem nome'}`;
       if (!o.label.trim()) out.push({ path, where, message: 'Tem uma opção sem nome.' });
+      if (!allowed.images && o.image) out.push({ path, where: w, message: `Esta opção tem foto, e fotos fazem parte do plano ${upTo}. Tire a foto ou mude de plano.` });
       const s = o.step;
+      if (!allowed.images && s.type === 'message' && s.image) out.push({ path, where: w, message: `A mensagem tem foto, e fotos fazem parte do plano ${upTo}.` });
+      if (!allowed.forms && s.type === 'form') out.push({ path, where: w, message: `Formulários fazem parte do plano ${upTo}. Troque o que esta opção faz ou mude de plano.` });
       if (s.type === 'menu') walk(s, [...path, o.id], [...names, o.label || 'Sem nome']);
       if (s.type === 'message' && !s.text.trim()) out.push({ path, where: w, message: 'A mensagem está vazia.' });
       if (s.type === 'form' && s.questions.length === 0) out.push({ path, where: w, message: 'Adicione pelo menos uma pergunta.' });

@@ -161,7 +161,7 @@ export const FlowSettings = z
     sessionTimeoutMinutes: z.number().int().min(1).default(30),
     showBackOption: z.boolean().default(true),
     backLabel: z.string().default('Voltar'),
-    /** plain: números em negrito (padrão, sóbrio); emoji: 1️⃣ 2️⃣ 3️⃣ */
+    /** plain: números em negrito (padrão, sóbrio); emoji: números em quadradinhos coloridos (keycaps) */
     numberStyle: z.enum(['plain', 'emoji']).default('plain'),
     invalidOptionText: z.string().default('Opção inválida. Responda com o número de uma das opções.'),
     timeoutText: z.string().optional(),

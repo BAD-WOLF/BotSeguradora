@@ -21,13 +21,13 @@ test('gera og.png e ícones', async ({ page }) => {
     `${PUB}site.webmanifest`,
     JSON.stringify(
       {
-        name: 'Marcaí',
-        short_name: 'Marcaí',
+        name: 'Vagalu',
+        short_name: 'Vagalu',
         description: 'Seu WhatsApp marcando horário sozinho.',
         start_url: '/',
         display: 'standalone',
         background_color: '#fafafa',
-        theme_color: '#0f766e',
+        theme_color: '#0f4c52',
         lang: 'pt-BR',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -1,4 +1,4 @@
-# Marcaí — seu WhatsApp marcando horário sozinho
+# Vagalu — seu WhatsApp marcando horário sozinho
 
 [![Testes](https://github.com/BAD-WOLF/BotSeguradora/actions/workflows/ci.yml/badge.svg)](https://github.com/BAD-WOLF/BotSeguradora/actions/workflows/ci.yml)
 
@@ -8,7 +8,7 @@ O mesmo sistema atende barbearia, salão, restaurante, clínica, seguradora, del
 
 > O nome, a frase e as cores ficam em `apps/web/src/brand.ts`, `apps/web/public/favicon.svg` e `--color-brand-*`/`--color-accent-*`
 > em `apps/web/src/index.css`: troque ali para revender com outra marca.
-> **Antes de lançar**, confirme no INPI (classes 9 e 42) e no registro.br/domínio que o nome "Marcaí" está livre para você.
+> **Antes de lançar**, confirme no INPI (classes 9 e 42) e no registro.br/domínio que o nome "Vagalu" está livre para você.
 
 Vendável em duas frentes:
 
@@ -59,13 +59,13 @@ Requisitos: Node 22+, Docker (para Postgres/Redis) ou Postgres 16 + Redis 7 inst
 ```bash
 npm install
 make dev-infra                 # Postgres + Redis em containers
-npm run build -w @marcai/flow-engine
+npm run build -w @vagalu/flow-engine
 npm run seed                   # cria super admin + empresa demo (barbearia)
-npm run dev -w @marcai/api  # api + gateway + worker no mesmo processo (porta 3000)
+npm run dev -w @vagalu/api  # api + gateway + worker no mesmo processo (porta 3000)
 npm run dev:web                # painel em http://localhost:5173
 ```
 
-Login do seed: `admin@marcai.local` / `admin12345` (defina `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` antes do seed em produção).
+Login do seed: `admin@vagalu.local` / `admin12345` (defina `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` antes do seed em produção).
 Abra **WhatsApp → Conectar**, leia o QR Code e mande "oi" de outro celular.
 
 ### Prints do guia "Como usar"
@@ -76,7 +76,7 @@ As imagens em `apps/web/public/como-usar/` são geradas do painel de verdade. De
 ```bash
 npm run seed && (cd apps/api && npx tsx scripts/simulate-inbound.ts)
 cd apps/web && npm run build && npx vite preview --port 4173 &
-BASE_URL=http://localhost:4173 npm run prints -w @marcai/web
+BASE_URL=http://localhost:4173 npm run prints -w @vagalu/web
 ```
 
 ### Testes

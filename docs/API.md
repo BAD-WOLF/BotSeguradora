@@ -81,18 +81,18 @@ Conecte em `path: /api/socket.io` com `auth: { token: accessToken }`. Eventos po
 Eventos: `message.received`, `appointment.created`, `appointment.updated`, `appointment.cancelled`,
 `submission.created`, `handoff.requested`, `instance.status`.
 
-Corpo: `{ "id", "event", "createdAt", "data" }`. Headers: `X-Marcai-Event`, `X-Marcai-Delivery`,
-`X-Marcai-Timestamp`, `X-Marcai-Signature`. Até 8 tentativas com backoff exponencial; responda 2xx.
+Corpo: `{ "id", "event", "createdAt", "data" }`. Headers: `X-Vagalu-Event`, `X-Vagalu-Delivery`,
+`X-Vagalu-Timestamp`, `X-Vagalu-Signature`. Até 8 tentativas com backoff exponencial; responda 2xx.
 
 Verificação (Node):
 
 ```js
 import { createHmac, timingSafeEqual } from 'node:crypto';
 function valid(req, rawBody, secret) {
-  const ts = req.headers['x-marcai-timestamp'];
+  const ts = req.headers['x-vagalu-timestamp'];
   if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;           // anti-replay
   const expected = createHmac('sha256', secret).update(`${ts}.${rawBody}`).digest('hex');
-  const got = req.headers['x-marcai-signature'] ?? '';
+  const got = req.headers['x-vagalu-signature'] ?? '';
   return got.length === expected.length && timingSafeEqual(Buffer.from(got), Buffer.from(expected));
 }
 ```

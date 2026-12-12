@@ -57,7 +57,7 @@ export async function buildServer() {
   await app.register(swagger, {
     openapi: {
       info: {
-        title: 'Marcaí API',
+        title: 'Vagalu API',
         version: '1.0.0',
         description: 'API de atendimento e agendamento via WhatsApp. Autentique com Bearer (painel) ou X-Api-Key (integrações).',
       },

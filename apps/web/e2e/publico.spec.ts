@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test';
 test('visitante vê a apresentação com a marca e o botão "Como usar"', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Seu WhatsApp marcando horário/ })).toBeVisible();
-  await expect(page.getByText('Marcaí').first()).toBeVisible();
+  await expect(page.getByText('Vagalu').first()).toBeVisible();
   await page.getByRole('link', { name: /Como usar/ }).first().click();
   await expect(page).toHaveURL(/\/como-usar$/);
-  await expect(page.getByRole('heading', { name: 'Como usar o Marcaí' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Como usar o Vagalu' })).toBeVisible();
   // prints reais do passo a passo carregam
   const firstShot = page.locator('img[src^="/como-usar/"]').first();
   await expect(firstShot).toBeVisible();
@@ -16,7 +16,7 @@ test('visitante vê a apresentação com a marca e o botão "Como usar"', async 
 test('login também tem o botão "Como usar"', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('link', { name: /Como usar/ }).click();
-  await expect(page.getByRole('heading', { name: 'Como usar o Marcaí' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Como usar o Vagalu' })).toBeVisible();
 });
 
 test('cadastro recusa e-mail que não é Gmail', async ({ page }) => {
@@ -57,7 +57,7 @@ test('primeiro acesso: confirma o e-mail, vai ao guia e só sai ao concluir', as
   await page.goto(`/${link}`);
   await expect(page.getByText(/E-mail confirmado/)).toBeVisible();
   await expect(page).toHaveURL(/\/como-usar$/);
-  await expect(page.getByText(/Bem-vindo\(a\) ao Marcaí/)).toBeVisible();
+  await expect(page.getByText(/Bem-vindo\(a\) ao Vagalu/)).toBeVisible();
 
   // tentar fugir para outra tela volta para o guia
   await page.getByRole('link', { name: 'Agenda', exact: true }).click();
@@ -69,5 +69,5 @@ test('primeiro acesso: confirma o e-mail, vai ao guia e só sai ao concluir', as
   await expect(page).toHaveURL(/\/agenda$/);
   // o guia continua acessível pelo menu
   await page.getByRole('link', { name: /Como usar/ }).first().click();
-  await expect(page.getByRole('heading', { name: 'Como usar o Marcaí' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Como usar o Vagalu' })).toBeVisible();
 });

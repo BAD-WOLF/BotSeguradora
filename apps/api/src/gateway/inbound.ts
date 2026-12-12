@@ -1,9 +1,9 @@
-import { parseFlow, step, type FlowDocument, type OutMessage, type Session } from '@marcai/flow-engine';
+import { parseFlow, step, type FlowDocument, type OutMessage, type Session } from '@vagalu/flow-engine';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
 import { logger } from '../lib/logger.js';
 import { emitToTenant } from '../realtime/events.js';
-import { canSendMessages, incrementMessageUsage } from '../modules/billing/plans.js';
+import { canSendMessages, incrementMessageUsage, hasFeature } from '../modules/billing/plans.js';
 import { updateAppointment } from '../modules/scheduling/service.js';
 import { emitWebhook } from '../modules/webhooks/dispatch.js';
 import { loadImage } from '../modules/media/service.js';
@@ -111,7 +111,12 @@ export function createInboundHandler(getManager: () => SessionManager): InboundH
           log.warn({ tenantId }, 'limite mensal do plano atingido; resposta não enviada');
           return;
         }
-        const msg: OutMessage = typeof out === 'string' ? { type: 'text', text: out } : out;
+        let msg: OutMessage = typeof out === 'string' ? { type: 'text', text: out } : out;
+        // plano sem fotos (ex.: voltou para o Essencial): o robô continua, só que em texto
+        if (msg.type === 'image' && !(await hasFeature(tenantId, 'images'))) {
+          if (!msg.caption) return;
+          msg = { type: 'text', text: msg.caption };
+        }
         let waId: string | undefined;
         let body: string;
         let image: string | undefined;

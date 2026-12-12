@@ -6,7 +6,7 @@ import { AppError } from '../../lib/errors.js';
 import type { Mail } from '../../lib/mailer.js';
 import { emailQueue } from '../../lib/queues.js';
 
-const BRAND = 'Marcaí';
+const BRAND = 'Vagalu';
 const TTL = { verify: 48 * 3600_000, reset: 60 * 60_000 } as const;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

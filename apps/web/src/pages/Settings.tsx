@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Card, cx, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea } from '../components/ui';
 import { api, brl } from '../lib/api';
 import { Icon } from '../components/icons';
 import { useAuth } from '../lib/auth';
 import type { Usage, User } from '../lib/types';
+import { usePlan } from '../lib/plans';
+import { FeatureGate, LockedFeature } from '../components/upsell/Upsell';
 
 const tabs = [['company', 'Empresa'], ['google', 'Google Agenda'], ['team', 'Equipe'], ['api', 'Integrações (para programadores)'], ['plan', 'Plano'], ['account', 'Minha conta']] as const;
 type Tab = (typeof tabs)[number][0];
@@ -22,9 +24,9 @@ export default function SettingsPage() {
         ))}
       </div>
       {tab === 'company' && <Company />}
-      {tab === 'google' && <Google status={params.get('google')} />}
+      {tab === 'google' && <FeatureGate feature="googleCalendar"><Google status={params.get('google')} /></FeatureGate>}
       {tab === 'team' && <Team />}
-      {tab === 'api' && <ApiAndWebhooks />}
+      {tab === 'api' && <FeatureGate feature="apiAccess"><ApiAndWebhooks /></FeatureGate>}
       {tab === 'plan' && <Plan />}
       {tab === 'account' && <Account />}
     </>
@@ -46,6 +48,7 @@ const REMINDERS: [number, string][] = [
 
 function Company() {
   const { tenant, reload } = useAuth();
+  const { has } = usePlan();
   const s = tenant?.settings ?? {};
   const [f, setF] = useState(() => ({
     name: tenant?.name ?? '',
@@ -107,6 +110,7 @@ function Company() {
             {[[7, 'Próximos 7 dias'], [15, 'Próximos 15 dias'], [30, 'Próximos 30 dias'], [60, 'Próximos 2 meses'], [90, 'Próximos 3 meses']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </Select>
         </Field>
+        {has('reminders') ? (
         <div className="sm:col-span-2">
           <div className="mb-1.5 text-sm font-medium text-zinc-700">Lembrete automático no WhatsApp</div>
           <div className="flex flex-wrap gap-2">
@@ -121,10 +125,14 @@ function Company() {
           </div>
           <p className="mt-1 text-xs text-zinc-500">O cliente responde 1 para confirmar ou 2 para cancelar. Nenhum marcado = sem lembrete.</p>
         </div>
+        ) : (
+          <div className="sm:col-span-2"><LockedFeature feature="reminders" /></div>
+        )}
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
           <input type="checkbox" className="h-4 w-4" checked={f.autoConfirm} onChange={(e) => setF({ ...f, autoConfirm: e.target.checked })} />
           Horários marcados pelo WhatsApp já entram confirmados (desmarque se quiser aprovar um por um)
         </label>
+        {has('reminders') && (
         <details className="rounded-lg border border-zinc-200 p-3 text-sm sm:col-span-2">
           <summary className="cursor-pointer text-zinc-600">Personalizar o texto do lembrete</summary>
           <div className="mt-3">
@@ -133,6 +141,7 @@ function Company() {
             </Field>
           </div>
         </details>
+        )}
       </div>
       <ErrorText error={m.error} />
       <Button className="mt-5" onClick={() => m.mutate()} disabled={m.isPending}>{m.isSuccess ? 'Salvo' : 'Salvar'}</Button>
@@ -248,7 +257,7 @@ function ApiAndWebhooks() {
               </label>
             ))}
           </div>
-          <p className="text-xs text-zinc-500">Nenhum marcado = todos. Assinatura: HMAC-SHA256 de <code>{'`${timestamp}.${body}`'}</code> no header <code>X-Marcai-Signature</code>.</p>
+          <p className="text-xs text-zinc-500">Nenhum marcado = todos. Assinatura: HMAC-SHA256 de <code>{'`${timestamp}.${body}`'}</code> no header <code>X-Vagalu-Signature</code>.</p>
           <ErrorText error={addHook.error ?? test.error} />
           <Button onClick={() => addHook.mutate()} disabled={!hook.url}>Adicionar webhook</Button>
         </div>
@@ -267,34 +276,29 @@ function ApiAndWebhooks() {
 
 function Plan() {
   const usage = useQuery({ queryKey: ['usage'], queryFn: () => api<Usage>('/billing/usage') });
-  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api<{ id: string; name: string; priceCents: number; instances: number; resources: number; monthlyMessages: number; apiAccess: boolean }[]>('/billing/plans') });
   const u = usage.data;
   const bar = (k: string, label: string) => {
     const used = u?.usage[k] ?? 0;
     const max = Number(u?.limits[k] ?? 1);
+    const pct = Math.min(100, (used / max) * 100);
     return (
       <div key={k}>
-        <div className="flex justify-between text-sm"><span>{label}</span><span className="text-zinc-500">{used} / {max.toLocaleString('pt-BR')}</span></div>
-        <div className="mt-1 h-1.5 rounded-full bg-zinc-100"><div className="h-1.5 rounded-full bg-brand-600" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} /></div>
+        <div className="flex justify-between text-sm"><span>{label}</span><span className="text-zinc-500">{used.toLocaleString('pt-BR')} / {max.toLocaleString('pt-BR')}</span></div>
+        <div className="mt-1 h-1.5 rounded-full bg-zinc-100"><div className={cx('h-1.5 rounded-full', pct >= 90 ? 'bg-accent-500' : 'bg-brand-600')} style={{ width: `${pct}%` }} /></div>
       </div>
     );
   };
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
+    <div className="grid gap-6 lg:grid-cols-2">
       <Card title={`Seu plano: ${String(u?.limits.name ?? '')}`}>
-        <div className="space-y-3">{bar('instances', 'Números de WhatsApp')}{bar('resources', 'Profissionais / recursos')}{bar('users', 'Usuários')}{bar('flows', 'Fluxos')}{bar('monthlyMessages', 'Mensagens no mês')}</div>
+        <div className="space-y-3">{bar('instances', 'Números de WhatsApp')}{bar('resources', 'Profissionais / recursos')}{bar('users', 'Acessos ao painel')}{bar('flows', 'Robôs')}{bar('monthlyMessages', 'Mensagens do robô no mês')}</div>
       </Card>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {plans.data?.filter((p) => p.id !== 'trial').map((p) => (
-          <div key={p.id} className={cx('rounded-xl border bg-surface p-4', u?.plan === p.id ? 'border-brand-600 ring-2 ring-brand-100' : 'border-zinc-200')}>
-            <div className="font-semibold">{p.name}</div>
-            <div className="my-2 text-2xl font-semibold">{p.priceCents ? brl(p.priceCents) : 'Sob consulta'}<span className="text-xs font-normal text-zinc-500">{p.priceCents ? '/mês' : ''}</span></div>
-            <ul className="space-y-1 text-xs text-zinc-600">
-              <li>{p.instances} número(s) de WhatsApp</li><li>{p.resources} profissionais</li><li>{p.monthlyMessages.toLocaleString('pt-BR')} mensagens/mês</li><li>{p.apiAccess ? 'API + webhooks' : 'Sem API'}</li>
-            </ul>
-          </div>
-        ))}
-      </div>
+      <Card title="Mudar de plano">
+        <p className="text-sm text-zinc-600">Veja o que cada plano inclui, compare lado a lado e mude quando quiser.</p>
+        <Link to="/planos" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-solid-hover">
+          <Icon name="crown" className="h-4 w-4" /> Ver planos
+        </Link>
+      </Card>
     </div>
   );
 }

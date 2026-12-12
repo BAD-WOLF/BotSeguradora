@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseFlow } from '@marcai/flow-engine';
+import { parseFlow } from '@vagalu/flow-engine';
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import { env } from '../config/env.js';
@@ -14,7 +14,7 @@ import { runMigrations } from './migrate.js';
 
 async function main() {
   await runMigrations();
-  const email = env.SUPERADMIN_EMAIL ?? 'admin@marcai.local';
+  const email = env.SUPERADMIN_EMAIL ?? 'admin@vagalu.local';
   const password = env.SUPERADMIN_PASSWORD ?? 'admin12345';
 
   const [exists] = await db.select().from(schema.users).where(eq(schema.users.email, email));

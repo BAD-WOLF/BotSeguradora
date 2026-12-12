@@ -1,12 +1,13 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { useRealtime } from '../lib/socket';
 import { ThemeSwitcher } from '../lib/theme';
 import { Icon, type IconName } from './icons';
 import { Logo } from './Logo';
 import { cx } from './ui';
+import { StatusRing } from './upsell/Upsell';
 
 // nomes pensados para quem nunca usou um sistema desses
 const nav: { to: string; label: string; icon: IconName; end?: boolean }[] = [
@@ -18,6 +19,7 @@ const nav: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/catalog', label: 'Serviços e equipe', icon: 'list' },
   { to: '/submissions', label: 'Respostas recebidas', icon: 'inbox' },
   { to: '/settings', label: 'Configurações', icon: 'settings' },
+  { to: '/planos', label: 'Planos', icon: 'crown' },
 ];
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
@@ -55,7 +57,7 @@ export function Layout() {
           <NavLink
             to="/como-usar"
             className={({ isActive }) =>
-              cx('mt-3 flex items-center gap-3 rounded-lg border-2 px-3 py-2 text-sm font-semibold', isActive ? 'border-accent-500 bg-accent-500 text-white' : 'border-accent-500/60 text-accent-600 hover:bg-accent-500 hover:text-white')
+              cx('mt-3 flex items-center gap-3 rounded-lg border-2 px-3 py-2 text-sm font-semibold', isActive ? 'border-accent-500 bg-accent-500 text-[#1f1300]' : 'border-accent-500/60 text-accent-600 hover:bg-accent-500 hover:text-[#1f1300]')
             }
           >
             <Icon name="book" className="h-[18px] w-[18px]" />
@@ -68,8 +70,13 @@ export function Layout() {
             </NavLink>
           )}
         </nav>
+        <div className="px-3 pb-2"><StatusRing /></div>
         <div className="space-y-3 border-t border-zinc-100 p-4 text-sm">
-          {trialDays !== null && <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Teste grátis: faltam {Math.max(0, trialDays)} dia(s)</div>}
+          {trialDays !== null && (
+            <NavLink to="/planos" className="block rounded-lg bg-amber-50 p-2 text-xs text-amber-800 hover:underline">
+              Teste grátis: faltam {Math.max(0, trialDays)} dia(s). <b>Ver planos</b>
+            </NavLink>
+          )}
           <ThemeSwitcher />
           <div>
             <div className="truncate font-medium">{user?.name}</div>
@@ -93,7 +100,9 @@ export function Layout() {
         </header>
         <div className="flex-1 overflow-y-auto pb-20 md:pb-0">
           <div className="mx-auto max-w-7xl p-4 sm:p-6">
-            <Outlet />
+            <Suspense fallback={<div className="text-zinc-400">Carregando…</div>}>
+              <Outlet />
+            </Suspense>
           </div>
         </div>
         <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-zinc-200 bg-surface md:hidden">

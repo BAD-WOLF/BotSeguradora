@@ -1,13 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { BRAND } from '../brand';
 import { PublicFooter, PublicHeader } from '../components/PublicHeader';
 import { cx } from '../components/ui';
 import { Icon, type IconName } from '../components/icons';
 import { WaText as Wa } from '../components/WaText';
-import { api, brl } from '../lib/api';
-
-interface Plan { id: string; name: string; priceCents: number; instances: number; resources: number; monthlyMessages: number; apiAccess: boolean }
+import { CompareTable, CycleToggle, NoShowCalculator, PlanCards, PricingFaq, type Cycle } from '../components/pricing/Pricing';
+import { usePlans } from '../lib/plans';
 
 const SEGMENTS: [IconName, string][] = [
   ['scissors', 'Barbearias'],
@@ -40,10 +39,10 @@ function PhoneDemo() {
   ];
   return (
     <div className="relative mx-auto w-full max-w-[320px]">
-      <div className="absolute -inset-6 -z-10 rounded-[3rem] bg-gradient-to-br from-brand-500/30 via-accent-500/20 to-transparent blur-2xl" />
+      <div className="absolute -inset-6 -z-10 rounded-[3rem] bg-gradient-to-br from-brand-500/30 via-accent-500/25 to-transparent blur-2xl" />
       <div className="overflow-hidden rounded-[2.2rem] border-[7px] border-zinc-800 bg-chat-bg shadow-2xl">
         <div className="flex items-center gap-2 bg-[#075e54] px-4 py-3 text-white">
-          <img src="/favicon.svg" alt="" className="h-8 w-8 rounded-full bg-white p-0.5" />
+          <div className="grid h-8 w-8 place-items-center rounded-full bg-white/90 text-[#075e54]"><Icon name="scissors" className="h-4 w-4" /></div>
           <div>
             <div className="text-sm font-semibold">Barbearia do Zé</div>
             <div className="text-[11px] opacity-80">online</div>
@@ -51,7 +50,7 @@ function PhoneDemo() {
         </div>
         <div className="space-y-2 p-3">
           {msgs.map(([out, text], i) => (
-            <div key={i} className={cx('flex', out ? 'justify-end' : 'justify-start')}>
+            <div key={i} className={cx('story-step flex', out ? 'justify-end' : 'justify-start')} style={{ '--d': `${0.4 + i * 0.9}s` } as CSSProperties}>
               <div className={cx('max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-1.5 text-[13px] leading-snug text-zinc-900 shadow-sm', out ? 'bg-chat-out' : 'bg-chat-in')}><Wa text={text} /></div>
             </div>
           ))}
@@ -62,10 +61,12 @@ function PhoneDemo() {
 }
 
 export default function LandingPage() {
-  const plans = useQuery({ queryKey: ['plans-public'], queryFn: () => api<Plan[]>('/billing/plans') });
+  const plans = usePlans();
+  const [cycle, setCycle] = useState<Cycle>('yearly');
+  const pro = plans.data?.find((p) => p.recommended);
 
   return (
-    <div className="min-h-full bg-zinc-50">
+    <div className="min-h-full bg-zinc-50 pb-20 sm:pb-0">
       <PublicHeader />
 
       {/* HERO */}
@@ -89,13 +90,13 @@ export default function LandingPage() {
             <p className="mt-6 max-w-xl text-lg text-zinc-600">{BRAND.description}</p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link to="/register" className="rounded-xl bg-brand-solid px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-brand-500/20 hover:bg-brand-solid-hover">
-                Começar grátis
+                Testar grátis
               </Link>
-              <Link to="/como-usar" className="rounded-xl border-2 border-accent-500 bg-surface px-6 py-3 text-base font-semibold text-accent-600 hover:bg-accent-500 hover:text-white">
+              <Link to="/como-usar" className="rounded-xl border-2 border-accent-500 bg-surface px-6 py-3 text-base font-semibold text-accent-600 hover:bg-accent-50">
                 <Icon name="book" className="mr-2 inline h-5 w-5 align-[-4px]" />Ver como usar
               </Link>
             </div>
-            <p className="mt-4 text-sm text-zinc-500">Teste grátis · sem cartão · usa o WhatsApp que você já tem</p>
+            <p className="mt-4 text-sm text-zinc-500">Sem cartão · usa o WhatsApp que você já tem · planos a partir de R$ 49,90</p>
           </div>
           <PhoneDemo />
         </div>
@@ -120,6 +121,28 @@ export default function LandingPage() {
         </div>
         <div className="mt-8 text-center">
           <Link to="/como-usar" className="font-semibold text-accent-600 hover:underline">Veja o passo a passo com imagens →</Link>
+        </div>
+      </section>
+
+      {/* ANTES x DEPOIS */}
+      <section className="mx-auto max-w-6xl px-4 pb-16">
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="rounded-2xl border border-zinc-200 bg-surface p-6">
+            <div className="text-sm font-bold uppercase tracking-wide text-zinc-500">Sem o {BRAND.name}</div>
+            <ul className="mt-4 space-y-3">
+              {['Você para o atendimento para responder "tem horário?"', 'Cliente manda mensagem de noite e só recebe resposta no outro dia', 'Esqueceu de confirmar: cliente falta e a cadeira fica vazia', 'Agenda no papel, no WhatsApp e na cabeça ao mesmo tempo'].map((t) => (
+                <li key={t} className="flex gap-3 text-zinc-700"><Icon name="close" className="mt-0.5 h-5 w-5 shrink-0 text-zinc-400" />{t}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="rounded-2xl border-2 border-brand-600 bg-brand-50 p-6">
+            <div className="text-sm font-bold uppercase tracking-wide text-brand-700">Com o {BRAND.name}</div>
+            <ul className="mt-4 space-y-3">
+              {['O robô responde na hora, com os horários que estão livres', 'Atende às 23h, no domingo e no feriado', 'Lembrete automático: o cliente confirma com 1', 'Uma agenda só, que se preenche sozinha'].map((t) => (
+                <li key={t} className="flex gap-3 text-zinc-800"><Icon name="checkCircle" className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" />{t}</li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 
@@ -156,37 +179,37 @@ export default function LandingPage() {
       </section>
 
       {/* PLANOS */}
-      {(plans.data?.length ?? 0) > 0 && (
-        <section className="border-t border-zinc-200 bg-surface">
-          <div className="mx-auto max-w-6xl px-4 py-16">
-            <h2 className="text-center text-3xl font-bold tracking-tight">Planos simples</h2>
-            <p className="mt-2 text-center text-zinc-500">Comece grátis. Mude de plano quando quiser.</p>
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {plans.data!
-                .filter((p) => p.id !== 'trial')
-                .map((p) => (
-                  <div key={p.id} className={cx('flex flex-col rounded-2xl border p-6', p.id === 'pro' ? 'border-brand-600 ring-4 ring-brand-100' : 'border-zinc-200')}>
-                    {p.id === 'pro' && <span className="mb-2 self-start rounded-full bg-accent-500 px-2.5 py-0.5 text-xs font-semibold text-white">Mais escolhido</span>}
-                    <div className="text-lg font-semibold">{p.name}</div>
-                    <div className="my-3 text-3xl font-extrabold">
-                      {p.priceCents ? brl(p.priceCents) : 'Sob consulta'}
-                      {p.priceCents ? <span className="text-sm font-normal text-zinc-500">/mês</span> : null}
-                    </div>
-                    <ul className="flex-1 space-y-1.5 text-sm text-zinc-600">
-                      <li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />{p.instances >= 1000 ? 'Números de WhatsApp à vontade' : `${p.instances} ${p.instances === 1 ? 'número' : 'números'} de WhatsApp`}</li>
-                      <li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />{p.resources >= 1000 ? 'Profissionais à vontade' : `Até ${p.resources} profissionais`}</li>
-                      <li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />{p.monthlyMessages >= 1_000_000 ? 'Mensagens à vontade' : `${p.monthlyMessages.toLocaleString('pt-BR')} mensagens/mês`}</li>
-                      <li className={cx('flex gap-2', !p.apiAccess && 'text-zinc-400')}><Icon name={p.apiAccess ? 'check' : 'close'} className={cx('mt-0.5 h-4 w-4 shrink-0', p.apiAccess && 'text-brand-700')} />{p.apiAccess ? 'API e integrações' : 'Sem API'}</li>
-                    </ul>
-                    <Link to="/register" className="mt-5 rounded-lg border border-zinc-300 py-2 text-center text-sm font-semibold hover:bg-zinc-100">
-                      Testar grátis
-                    </Link>
-                  </div>
-                ))}
+      <section id="planos" className="scroll-mt-20 border-t border-zinc-200 bg-surface">
+        <div className="mx-auto max-w-6xl px-4 py-16">
+          <h2 className="text-center text-3xl font-bold tracking-tight">Planos que cabem no seu negócio</h2>
+          <p className="mt-2 text-center text-zinc-500">Teste grátis com tudo do Profissional. Depois escolha o seu, e mude quando quiser.</p>
+          <div className="mt-6 flex justify-center"><CycleToggle cycle={cycle} onChange={setCycle} /></div>
+          {plans.data && (
+            <div className="mt-10">
+              <PlanCards
+                plans={plans.data}
+                cycle={cycle}
+                action={(p) => (
+                  <Link to="/register" className={cx('block rounded-xl py-2.5 text-center text-sm font-semibold', p.recommended ? 'bg-brand-solid text-white hover:bg-brand-solid-hover' : 'border-2 border-zinc-300 hover:border-zinc-400')}>
+                    {p.recommended ? 'Testar o Profissional grátis' : `Começar com o ${p.name}`}
+                  </Link>
+                )}
+              />
             </div>
+          )}
+          {plans.data && (
+            <div className="mt-12">
+              <h3 className="mb-3 text-xl font-bold">Compare os planos</h3>
+              <CompareTable plans={plans.data} />
+            </div>
+          )}
+          <div className="mt-12">{pro && <NoShowCalculator plan={pro} />}</div>
+          <div className="mt-12">
+            <h3 className="mb-3 text-xl font-bold">Dúvidas sobre os planos</h3>
+            <PricingFaq />
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       {/* PERGUNTAS */}
       <section className="mx-auto max-w-3xl px-4 py-16">
@@ -197,7 +220,6 @@ export default function LandingPage() {
             ['Preciso saber mexer em computador?', 'Não. Tudo é feito clicando, e o guia “Como usar” mostra cada passo com imagens.'],
             ['E se o cliente quiser falar com uma pessoa?', 'Ele escolhe “Falar com atendente” e o robô para de responder. Você conversa com ele pela tela de Conversas.'],
             ['Funciona no celular?', 'Sim, o painel funciona no navegador do celular e do computador, no modo claro ou escuro.'],
-            ['Posso cancelar quando quiser?', 'Sim, sem multa.'],
           ].map(([q, a]) => (
             <details key={q} className="rounded-xl border border-zinc-200 bg-surface p-4 [&_summary]:cursor-pointer">
               <summary className="font-semibold">{q}</summary>
@@ -209,13 +231,18 @@ export default function LandingPage() {
           <h3 className="text-2xl font-bold">Deixe o WhatsApp trabalhar por você</h3>
           <p className="mt-2 opacity-90">Crie sua conta e veja seu robô funcionando em minutos.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link to="/register" className="rounded-xl bg-white px-6 py-3 font-semibold text-[#0f766e] hover:bg-zinc-100">Começar grátis</Link>
+            <Link to="/register" className="rounded-xl bg-white px-6 py-3 font-semibold text-[#0f4c52] hover:bg-zinc-100">Testar grátis</Link>
             <Link to="/como-usar" className="rounded-xl border-2 border-white px-6 py-3 font-semibold text-white hover:bg-white/10"><Icon name="book" className="mr-2 inline h-5 w-5 align-[-4px]" />Como usar</Link>
           </div>
         </div>
       </section>
 
       <PublicFooter />
+      {/* celular: chamada sempre à mão */}
+      <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-zinc-200 bg-surface/95 p-3 backdrop-blur sm:hidden">
+        <Link to="/register" className="flex-1 rounded-xl bg-brand-solid py-3 text-center text-sm font-semibold text-white">Testar grátis</Link>
+        <a href="#planos" className="rounded-xl border-2 border-zinc-300 px-4 py-3 text-sm font-semibold">Planos</a>
+      </div>
     </div>
   );
 }

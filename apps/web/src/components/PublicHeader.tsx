@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router-dom';
 import { ThemeSwitcher } from '../lib/theme';
+import { BRAND } from '../brand';
 import { Logo } from './Logo';
 import { Icon } from './icons';
 import { cx } from './ui';
@@ -16,11 +17,14 @@ export function PublicHeader() {
           <NavLink
             to="/como-usar"
             className={({ isActive }) =>
-              cx('inline-flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1.5 text-sm font-semibold', isActive ? 'border-accent-500 bg-accent-500 text-white' : 'border-accent-500 text-accent-600 hover:bg-accent-500 hover:text-white')
+              cx('inline-flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1.5 text-sm font-semibold', isActive ? 'border-accent-500 bg-accent-500 text-[#1f1300]' : 'border-accent-500 text-accent-600 hover:bg-accent-50')
             }
           >
             <Icon name="book" className="h-4 w-4" /> Como usar
           </NavLink>
+          <a href="/#planos" className="hidden rounded-full px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 sm:inline-block">
+            Planos
+          </a>
           <Link to="/login" className="hidden rounded-full px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 sm:inline-block">
             Entrar
           </Link>
@@ -40,7 +44,10 @@ export function PublicFooter() {
   return (
     <footer className="border-t border-zinc-200 bg-surface">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-zinc-500">
-        <Logo size="sm" />
+        <div className="max-w-sm space-y-2">
+          <Logo size="sm" />
+          <p className="text-xs">{BRAND.story}</p>
+        </div>
         <div className="flex flex-wrap gap-4">
           <Link to="/como-usar" className="hover:text-zinc-800">Como usar</Link>
           <Link to="/register" className="hover:text-zinc-800">Criar conta</Link>

@@ -10,7 +10,7 @@ const Env = z.object({
   /** URL pública da API (callback OAuth) */
   API_URL: z.string().url().default('http://localhost:3000'),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
-  DATABASE_URL: z.string().default('postgres://marcai:marcai@localhost:5432/marcai'),
+  DATABASE_URL: z.string().default('postgres://vagalu:vagalu@localhost:5432/vagalu'),
   DATABASE_POOL: z.coerce.number().default(10),
   REDIS_URL: z.string().default('redis://localhost:6379'),
   /** segredo HS256 dos JWT (>= 32 chars) */
@@ -20,7 +20,7 @@ const Env = z.object({
   /** sharding do gateway Baileys: cada réplica atende instâncias cujo hash % COUNT == INDEX */
   GATEWAY_SHARD_INDEX: z.coerce.number().default(0),
   GATEWAY_SHARD_COUNT: z.coerce.number().default(1),
-  WA_BROWSER_NAME: z.string().default('Marcaí'),
+  WA_BROWSER_NAME: z.string().default('Vagalu'),
   WA_MAX_QR_ATTEMPTS: z.coerce.number().default(5),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -33,6 +33,13 @@ const Env = z.object({
     .default('true')
     .transform((v) => v === 'true'),
   TRIAL_DAYS: z.coerce.number().default(14),
+  /**
+   * Link do checkout do seu provedor (Asaas, Mercado Pago, Stripe...). Variáveis: {plan} {cycle} {tenant} {email}.
+   * Ex.: https://pay.seudominio.com/assinar?plano={plan}&ciclo={cycle}&ref={tenant}
+   */
+  BILLING_CHECKOUT_URL: z.string().url().optional(),
+  /** Só para teste/demonstração: troca o plano na hora, sem cobrança. Nunca use em produção real. */
+  BILLING_SELF_SERVE: z.enum(['true', 'false']).default('false'),
   METRICS_TOKEN: z.string().optional(),
   /**
    * E-mails de verdade (confirmação de conta, redefinição de senha) por SMTP.

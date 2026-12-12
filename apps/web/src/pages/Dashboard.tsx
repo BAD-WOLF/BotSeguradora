@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import type { Appointment, Conversation, Instance, Usage } from '../lib/types';
 import { FirstSteps } from './FirstSteps';
 import { statusBadge } from './Connections';
+import { StatusStrip } from '../components/upsell/Upsell';
 
 const fmtTime = (s: string) => new Date(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -26,6 +27,7 @@ export default function DashboardPage() {
     <>
       <PageHeader title="Olá!" subtitle={`Resumo de hoje em ${tenant?.name ?? ''}`} />
       <FirstSteps />
+      <div className="mb-6"><StatusStrip /></div>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Agendamentos hoje" value={active.length} />
         <Stat label="Aguardando atendente" value={human.data?.length ?? 0} highlight={(human.data?.length ?? 0) > 0} />

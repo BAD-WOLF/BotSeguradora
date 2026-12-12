@@ -5,12 +5,12 @@ COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/flow-engine/package.json packages/flow-engine/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-RUN --mount=type=cache,target=/root/.npm npm ci --workspace @marcai/web --include-workspace-root
+RUN --mount=type=cache,target=/root/.npm npm ci --workspace @vagalu/web --include-workspace-root
 COPY apps/web apps/web
 # endereço público do site, para as prévias de links (og:image). Ex.: --build-arg PUBLIC_URL=https://app.seudominio.com.br
-ARG PUBLIC_URL=https://marcai.app
+ARG PUBLIC_URL=https://vagalu.app
 ENV VITE_PUBLIC_URL=$PUBLIC_URL
-RUN npm run build -w @marcai/web
+RUN npm run build -w @vagalu/web
 
 FROM nginx:1.27-alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf

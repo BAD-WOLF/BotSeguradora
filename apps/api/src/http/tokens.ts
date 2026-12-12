@@ -18,12 +18,12 @@ export async function signAccessToken(c: AccessClaims, ttl = '15m'): Promise<str
     .setSubject(c.sub)
     .setIssuedAt()
     .setExpirationTime(ttl)
-    .setIssuer('marcai')
+    .setIssuer('vagalu')
     .sign(secret);
 }
 
 export async function verifyAccessToken(token: string): Promise<AccessClaims> {
-  const { payload } = await jwtVerify(token, secret, { issuer: 'marcai' });
+  const { payload } = await jwtVerify(token, secret, { issuer: 'vagalu' });
   return { sub: String(payload.sub), tid: String(payload.tid), role: payload.role as AccessClaims['role'], sa: !!payload.sa, ev: !!payload.ev };
 }
 
