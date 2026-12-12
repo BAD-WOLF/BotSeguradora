@@ -54,20 +54,19 @@ Detalhes na wiki: [Arquitetura](https://github.com/BAD-WOLF/BotSeguradora/wiki/A
 
 ## Rodando localmente
 
-Requisitos: Node 22+, Docker (para Postgres/Redis) ou Postgres 16 + Redis 7 instalados.
+Só precisa de Docker (Compose v2) e `make`: Node, Postgres e Redis rodam em containers.
 
 ```bash
 git clone --recurse-submodules https://github.com/BAD-WOLF/BotSeguradora.git && cd BotSeguradora
-npm install                    # também instala os scripts de git que sincronizam a wiki em docs/
-make dev-infra                 # Postgres + Redis em containers
-npm run build -w @sempraberto/flow-engine
-npm run seed                   # cria super admin + empresa demo (barbearia)
-npm run dev -w @sempraberto/api  # api + gateway + worker no mesmo processo (porta 3000)
-npm run dev:web                # painel em http://localhost:5173
+make dev
 ```
 
-Login do seed: `admin@sempraberto.local` / `admin12345` (defina `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` antes do seed em produção).
-Abra **WhatsApp → Conectar**, leia o QR Code e mande "oi" de outro celular.
+Painel em http://localhost:5173 (`admin@sempraberto.local` / `admin12345`), API em http://localhost:3000 e todos os
+e-mails enviados no Mailpit, em http://localhost:8025. Salvar um arquivo recarrega a API e o painel. O `node_modules`
+fica num volume: se o seu repositório já tiver um que sirva, ele é aproveitado; senão, é instalado dentro do container.
+`make dev-ajuda` lista os outros comandos. Detalhes na wiki: [Primeiros passos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Primeiros-passos).
+
+Abra **WhatsApp → Conectar**, leia o QR Code e mande "oi" de outro celular, ou simule com `make dev-simular`.
 
 ### Prints do guia "Como usar"
 
@@ -84,28 +83,31 @@ BASE_URL=http://localhost:4173 npm run prints -w @sempraberto/web
 
 | Comando | O que cobre |
 |---|---|
-| `npm test` | Unitários: motor de fluxos (menus, validações, voltar, handoff, opt-out, formato legado) e cálculo de horários |
-| `cd apps/api && npx tsx scripts/simulate-inbound.ts` | Mensagem recebida de ponta a ponta com WhatsApp simulado, até o agendamento no banco (requer seed) |
+| `npm test` ou `make dev-test` | Unitários: motor de fluxos (menus, validações, voltar, handoff, opt-out, formato legado) e cálculo de horários |
+| `make dev-simular` | Mensagem recebida de ponta a ponta com WhatsApp simulado, até o agendamento no banco |
 | `cd apps/web && npx playwright test` | Painel de ponta a ponta (computador e celular): página pública, guia, primeiro acesso obrigatório, login, modo escuro, construtor visual com submenu e fotos, teste de conversa, salvar |
 | `apps/api/scripts/smoke.sh` | Fumaça da API rodando: login, rota protegida, disponibilidade, agendamento, bloqueio de horário duplicado, simulador, validação, Swagger |
 
 O workflow **Testes** (`.github/workflows/ci.yml`) roda tudo isso em cada push/PR: typecheck + unitários + build,
 integração com Postgres e Redis reais (migrações do zero, seed, fluxo de ponta a ponta, API compilada em modo produção
-e teste de fumaça, testes do painel com Playwright), build das imagens Docker e auditoria de dependências.
+e teste de fumaça, testes do painel com Playwright), o próprio `make dev` do zero, build das imagens Docker e auditoria
+de dependências.
 
 ## Produção
 
 ```bash
-cp .env.example .env    # preencha domínio, segredos e Google
-docker compose -f infra/docker-compose.yml --env-file .env up -d --build
+DOMAIN=app.seudominio.com.br SUPERADMIN_EMAIL=voce@gmail.com \
+SMTP_USER=voce@gmail.com SMTP_PASS='senha de app' sh infra/instalar.sh
 ```
+
+Gera os segredos, sobe tudo com HTTPS e cria o super admin, sem editar arquivo nenhum. Atualizar: `make atualizar`.
 
 Passo a passo, escala e backups na wiki: [Deploy](https://github.com/BAD-WOLF/BotSeguradora/wiki/Deploy).
 
 ## Documentação
 
 Fica na **[wiki](https://github.com/BAD-WOLF/BotSeguradora/wiki)**, que também é a pasta `docs/` deste repositório (submódulo). Dá para editar pelo site da wiki
-ou pelo repositório: os scripts de git instalados no `npm install` juntam as duas edições a cada pull, commit e push
+ou pelo repositório: os scripts de git instalados no primeiro `make dev` juntam as duas edições a cada pull, commit e push
 (ver [Contribuindo](https://github.com/BAD-WOLF/BotSeguradora/wiki/Contribuindo)).
 
 - [Primeiros passos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Primeiros-passos): rodar localmente, contas de teste, testes, prints do guia

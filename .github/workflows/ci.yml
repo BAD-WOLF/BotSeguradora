@@ -124,6 +124,45 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
+  dev:
+    name: Ambiente de desenvolvimento (make dev)
+    runs-on: ubuntu-latest
+    needs: unit
+    steps:
+      - uses: actions/checkout@v7
+      - name: make dev do zero (instala as dependências dentro do container)
+        run: make dev-d
+      - name: Painel, API pelo proxy do painel e e-mail no Mailpit
+        run: |
+          curl -sf localhost:5173/ | grep -q 'id="root"'
+          curl -sf localhost:5173/api/health
+          code=$(curl -s -o /tmp/cadastro.json -w '%{http_code}' -X POST localhost:5173/api/auth/register \
+            -H 'content-type: application/json' \
+            -d '{"company":"Barbearia CI","name":"Dono CI","email":"cidevteste@gmail.com","password":"senhaforte123"}')
+          case "$code" in 2??) ;; *) echo "cadastro respondeu $code: $(cat /tmp/cadastro.json)"; exit 1 ;; esac
+          for i in $(seq 1 30); do curl -sf localhost:8025/api/v1/messages | grep -q cidevteste@gmail.com && break; sleep 1; done
+          curl -sf localhost:8025/api/v1/messages | grep -q cidevteste@gmail.com
+      - name: A API recarrega ao salvar um arquivo
+        run: |
+          echo "// ci" >> apps/api/src/main.ts
+          for i in $(seq 1 30); do make -s dev-logs-ci | grep -q "Restarting" && break; sleep 1; done
+          make -s dev-logs-ci | grep -q "Restarting"
+          for i in $(seq 1 30); do curl -sf localhost:3000/api/health && break; sleep 1; done
+          git checkout apps/api/src/main.ts
+      - name: Segunda subida reaproveita o node_modules do volume
+        run: make dev-d | tee /tmp/subida2.log && grep -q "node_modules em dia" /tmp/subida2.log
+      - name: Sem volume, usa o node_modules de fora (o do repositório)
+        run: |
+          make dev-modules-fora
+          make dev-zerar
+          make dev-d | tee /tmp/subida3.log
+          grep -q "usando o node_modules do seu repositório" /tmp/subida3.log
+      - name: Testes dentro do container
+        run: make dev-test
+      - name: Logs do ambiente
+        if: failure()
+        run: docker compose -f infra/docker-compose.dev.yml logs --tail=200
+
   audit:
     name: Auditoria de dependências
     runs-on: ubuntu-latest

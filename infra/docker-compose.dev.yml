@@ -1,15 +1,130 @@
-# Só a infraestrutura para desenvolvimento local (API e painel rodam com npm run dev:*)
+# Ambiente de desenvolvimento completo em containers: make dev (ou make dev-d, em segundo plano).
+#
+#   http://localhost:5173   painel (Vite, recarrega ao salvar)        admin@sempraberto.local / admin12345
+#   http://localhost:3000   API (tsx watch, reinicia ao salvar)       /docs: Swagger
+#   http://localhost:8025   Mailpit: todos os e-mails enviados (confirmação de cadastro, senha, faturas)
+#   http://localhost:8080   Adminer (banco), só com make dev-ferramentas
+#
+# O código é montado do seu repositório; o node_modules fica num volume. Quem prepara o volume é o serviço "deps"
+# (infra/dev/deps.sh): usa o node_modules do seu repositório se ele servir, senão instala aqui dentro.
+# Portas ocupadas? Troque no .env.dev (veja .env.dev.example) ou na linha de comando: DEV_WEB_PORT, DEV_API_PORT, DEV_PG_PORT, DEV_REDIS_PORT,
+# DEV_MAIL_PORT, DEV_ADMINER_PORT.
 name: sempraberto-dev
+
+x-node: &node
+  build: ./dev
+  image: sempraberto-dev-node
+  working_dir: /app
+  init: true
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  # variáveis extras só suas (ex.: SMTP de verdade, Efí de homologação), opcional e fora do git
+  env_file: [{ path: ../.env.dev, required: false }]
+  volumes:
+    - ..:/app
+    - node_modules:/app/node_modules
+    - uploads:/data/uploads
+  environment: &env
+    NODE_ENV: development
+    DATABASE_URL: postgres://sempraberto:sempraberto@postgres:5432/sempraberto
+    REDIS_URL: redis://redis:6379
+    # e-mails vão para o Mailpit; um SMTP de verdade no .env.dev tem prioridade
+    SMTP_HOST: ${SMTP_HOST:-mailpit}
+    SMTP_PORT: ${SMTP_PORT:-1025}
+    MAIL_FROM: ${MAIL_FROM:-Sempraberto <nao-responda@sempraberto.local>}
+    UPLOADS_DIR: /data/uploads
+    BILLING_ALLOW_SIMULATED_PAYMENTS: ${BILLING_ALLOW_SIMULATED_PAYMENTS:-true}
+    # Efí de teste (serviço "efi"): Pix e boleto funcionam sem conta. Para a homologação real da Efí, no .env.dev:
+    # EFI_PIX_URL=https://pix-h.api.efipay.com.br e EFI_CHARGES_URL=https://cobrancas-h.api.efipay.com.br
+    EFI_PIX_URL: ${EFI_PIX_URL:-http://efi:4010}
+    EFI_CHARGES_URL: ${EFI_CHARGES_URL:-http://efi:4010}
+    WEB_URL: http://localhost:${DEV_WEB_PORT:-5173}
+    API_URL: http://localhost:${DEV_API_PORT:-3000}
+    CORS_ORIGINS: http://localhost:${DEV_WEB_PORT:-5173}
+    # repositório dentro de /mnt/c (disco do Windows) não avisa quando um arquivo muda: DEV_POLLING=true resolve,
+    # mas o certo é deixar o repositório no Linux do WSL (~/), que é bem mais rápido
+    CHOKIDAR_USEPOLLING: ${DEV_POLLING:-false}
+    VITE_USE_POLLING: ${DEV_POLLING:-false}
+  restart: unless-stopped
+
 services:
   postgres:
     image: postgres:16-alpine
     environment: { POSTGRES_DB: sempraberto, POSTGRES_USER: sempraberto, POSTGRES_PASSWORD: sempraberto }
-    ports: ["5432:5432"]
+    ports: ["${DEV_PG_PORT:-5432}:5432"]
     volumes: [pgdev:/var/lib/postgresql/data]
-    # "make dev" espera ficar saudável antes de rodar as migrações (sem isso o seed pode chegar antes do banco)
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U sempraberto"], interval: 2s, retries: 30 }
+
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["${DEV_REDIS_PORT:-6379}:6379"]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s, retries: 30 }
-volumes: { pgdev: {} }
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["${DEV_MAIL_PORT:-8025}:8025"]
+    environment: { MP_SMTP_AUTH_ACCEPT_ANY: "1", MP_SMTP_AUTH_ALLOW_INSECURE: "1" }
+
+  # prepara node_modules, motor de fluxos, migrações e dados de exemplo; termina e libera os outros serviços
+  deps:
+    <<: *node
+    user: "0:0"
+    command: ["sh", "infra/dev/deps.sh"]
+    restart: "no"
+    environment:
+      <<: *env
+      HOME: /root
+      HOST_UID: ${HOST_UID:-1000}
+      HOST_GID: ${HOST_GID:-1000}
+      FORCAR_INSTALL: ${FORCAR_INSTALL:-0}
+    volumes:
+      - ..:/app
+      - ..:/repo-host:ro
+      - node_modules:/app/node_modules
+      - npm-cache:/root/.npm
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # recompila o motor de fluxos quando você muda packages/flow-engine (a API recarrega em seguida)
+  engine:
+    <<: *node
+    command: ["npx", "tsc", "-w", "--preserveWatchOutput", "-p", "packages/flow-engine/tsconfig.json"]
+    depends_on:
+      deps: { condition: service_completed_successfully }
+
+  api:
+    <<: *node
+    command: ["npm", "run", "dev", "-w", "@sempraberto/api"]
+    ports: ["${DEV_API_PORT:-3000}:3000"]
+    depends_on:
+      deps: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      mailpit: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      retries: 60
+      start_period: 10s
+
+  web:
+    <<: *node
+    command: ["npm", "run", "dev", "-w", "@sempraberto/web", "--", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]
+    ports: ["${DEV_WEB_PORT:-5173}:5173"]
+    environment:
+      <<: *env
+      VITE_API_PROXY: http://api:3000
+    depends_on:
+      deps: { condition: service_completed_successfully }
+
+  # simulador da Efí (apps/api/scripts/fake-efi.mjs), só Node, sem dependências
+  efi:
+    <<: *node
+    command: ["node", "apps/api/scripts/fake-efi.mjs", "4010"]
+
+  adminer:
+    image: adminer:latest
+    profiles: [ferramentas]
+    ports: ["${DEV_ADMINER_PORT:-8080}:8080"]
+    environment: { ADMINER_DEFAULT_SERVER: postgres }
+    depends_on: [postgres]
+
+volumes: { pgdev: {}, node_modules: {}, uploads: {}, npm-cache: {} }
