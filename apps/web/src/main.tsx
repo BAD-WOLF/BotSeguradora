@@ -17,6 +17,7 @@ import SettingsPage from './pages/Settings';
 import SubmissionsPage from './pages/Submissions';
 import LandingPage from './pages/Landing';
 import GuidePage from './pages/Guide';
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, VerifyEmailPending } from './pages/EmailFlows';
 
 // editor de código é pesado: carrega sob demanda
 const FlowsPage = lazy(() => import('./pages/Flows'));
@@ -37,6 +38,8 @@ function Shell() {
   const { pathname } = useLocation();
   if (loading) return <div className="grid h-full place-items-center text-zinc-400">Carregando…</div>;
   if (!user) return PUBLIC_PATHS.includes(pathname) ? <Outlet /> : <Navigate to="/login" replace />;
+  // e-mail ainda não confirmado: nada do painel funciona até confirmar
+  if (!user.emailVerifiedAt) return <VerifyEmailPending />;
   if (!user.guideSeenAt && pathname !== '/como-usar') return <Navigate to="/como-usar" replace />;
   return <Layout />;
 }
@@ -61,6 +64,9 @@ createRoot(document.getElementById('root')!).render(
           <Routes>
             <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
             <Route path="/register" element={<PublicOnly><RegisterPage /></PublicOnly>} />
+            <Route path="/esqueci-senha" element={<PublicOnly><ForgotPasswordPage /></PublicOnly>} />
+            <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
+            <Route path="/verificar-email" element={<VerifyEmailPage />} />
             <Route element={<Shell />}>
               <Route index element={<Home />} />
               <Route path="como-usar" element={<GuidePage />} />

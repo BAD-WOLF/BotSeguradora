@@ -11,6 +11,10 @@ Base: `https://SEU_DOMINIO/api` · Documentação interativa (OpenAPI/Swagger): 
 
 Limite padrão: 300 req/min por IP ou chave (`429` ao exceder). Login e cadastro: 10/min.
 
+Cadastro só com **@gmail.com** (configurável em `ALLOWED_EMAIL_DOMAINS`); "+" e variações com pontos do mesmo Gmail
+são recusadas/consideradas a mesma conta. Até confirmar o e-mail, o token só acessa `/auth/*` (403 `email_not_verified`).
+Chaves de API não são afetadas.
+
 Erros seguem `{ "error": "codigo", "message": "texto", "details"?: [...] }`.
 Códigos úteis: `401 token_expired`, `402 plan_limit`, `402 account_suspended`, `409 conflict` (horário ocupado).
 
@@ -18,7 +22,11 @@ Códigos úteis: `401 token_expired`, `402 plan_limit`, `402 account_suspended`,
 
 ```
 POST   /auth/register | /auth/login | /auth/refresh | /auth/logout
-GET    /auth/me
+GET    /auth/me                        inclui emailVerifiedAt e guideSeenAt
+POST   /auth/verify-email              { token }  link do e-mail de confirmação (devolve sessão)
+POST   /auth/resend-verification       reenvia a confirmação (3 a cada 10 min)
+POST   /auth/forgot-password           { email }  resposta igual exista ou não a conta
+POST   /auth/reset-password            { token, password }  (devolve sessão; derruba as outras sessões)
 
 GET    /instances                      números de WhatsApp
 POST   /instances                      { name, flowId? }

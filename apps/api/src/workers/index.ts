@@ -13,6 +13,7 @@ import { calendarFor } from '../modules/google/google.js';
 import { dateLabel } from '../modules/scheduling/slots.js';
 import { canSendMessages, incrementMessageUsage } from '../modules/billing/plans.js';
 import { createServer } from 'node:http';
+import { sendMail, verifySmtp, type Mail } from '../lib/mailer.js';
 
 const log = logger.child({ mod: 'worker' });
 
@@ -140,6 +141,7 @@ export async function startWorkers() {
     new Worker<ReminderJob>('reminders', (j) => processReminder(j.data), { ...opts, concurrency: 5 }),
     new Worker<CalendarJob>('calendar', (j) => processCalendar(j.data), { ...opts, concurrency: 3 }),
     new Worker<WebhookJob>('webhooks', (j) => processWebhook(j.data), { ...opts, concurrency: 10 }),
+    new Worker<Mail>('emails', (j) => sendMail(j.data), { ...opts, concurrency: 3 }),
   ];
   for (const w of workers) w.on('failed', (job, err) => log.warn({ queue: w.name, job: job?.id, err: err.message }, 'job falhou'));
 
@@ -149,7 +151,11 @@ export async function startWorkers() {
     res.writeHead(404).end();
   });
   srv.listen(9102, '0.0.0.0');
-  log.info('workers iniciados (lembretes, google agenda, webhooks)');
+  await verifySmtp().then(
+    () => log.info('SMTP ok'),
+    (err) => log.error({ err: err.message }, 'SMTP não conectou: confira SMTP_HOST/SMTP_USER/SMTP_PASS (no Gmail, use uma senha de app)'),
+  );
+  log.info('workers iniciados (lembretes, google agenda, webhooks, e-mails)');
   return async () => {
     await Promise.all(workers.map((w) => w.close()));
     srv.close();

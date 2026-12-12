@@ -197,7 +197,7 @@ function Team() {
       <Modal open={open} onClose={() => setOpen(false)} title="Novo membro">
         <div className="space-y-3">
           <Field label="Nome"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-          <Field label="E-mail"><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+          <Field label="E-mail" hint="Precisa ser @gmail.com. A pessoa recebe um link para confirmar antes de entrar."><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nome@gmail.com" /></Field>
           <Field label="Senha inicial"><Input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           <Field label="Papel"><Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="agent">Atendente</option><option value="admin">Administrador</option></Select></Field>
           <ErrorText error={add.error} />

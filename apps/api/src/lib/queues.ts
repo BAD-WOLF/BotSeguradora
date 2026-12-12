@@ -43,6 +43,7 @@ export async function sendWaCommand(cmd: WaCommand, opts: JobsOptions = {}) {
 export const webhookQueue = new Queue('webhooks', { connection });
 export const reminderQueue = new Queue('reminders', { connection });
 export const calendarQueue = new Queue('calendar', { connection });
+export const emailQueue = new Queue('emails', { connection });
 
 export type CalendarJob = { tenantId: string; appointmentId: string; op: 'upsert' | 'delete' };
 export type ReminderJob = { tenantId: string; appointmentId: string; offsetMin: number };

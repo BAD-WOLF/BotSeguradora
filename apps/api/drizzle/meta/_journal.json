@@ -29,6 +29,13 @@
       "when": 1797000232544,
       "tag": "0003_guia",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797000717515,
+      "tag": "0004_email_verificado",
+      "breakpoints": true
     }
   ]
 }

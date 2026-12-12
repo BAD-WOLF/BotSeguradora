@@ -8,10 +8,12 @@ export interface AccessClaims {
   tid: string;
   role: 'owner' | 'admin' | 'agent';
   sa?: boolean;
+  /** e-mail confirmado */
+  ev?: boolean;
 }
 
 export async function signAccessToken(c: AccessClaims, ttl = '15m'): Promise<string> {
-  return new SignJWT({ tid: c.tid, role: c.role, sa: c.sa ?? false })
+  return new SignJWT({ tid: c.tid, role: c.role, sa: c.sa ?? false, ev: c.ev ?? false })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(c.sub)
     .setIssuedAt()
@@ -22,7 +24,7 @@ export async function signAccessToken(c: AccessClaims, ttl = '15m'): Promise<str
 
 export async function verifyAccessToken(token: string): Promise<AccessClaims> {
   const { payload } = await jwtVerify(token, secret, { issuer: 'marcai' });
-  return { sub: String(payload.sub), tid: String(payload.tid), role: payload.role as AccessClaims['role'], sa: !!payload.sa };
+  return { sub: String(payload.sub), tid: String(payload.tid), role: payload.role as AccessClaims['role'], sa: !!payload.sa, ev: !!payload.ev };
 }
 
 /** token curto e assinado para o "state" do OAuth do Google */

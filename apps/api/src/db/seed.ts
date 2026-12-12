@@ -32,7 +32,7 @@ async function main() {
       settings: { segment: 'barbearia', resourceLabel: 'Barbeiro', slotStepMin: 30, minNoticeMin: 60, maxDaysAhead: 30, reminderOffsetsMin: [1440, 120], autoConfirm: true },
     })
     .returning();
-  await db.insert(schema.users).values({ tenantId: tenant!.id, name: 'Super Admin', email, passwordHash: await bcrypt.hash(password, 11), role: 'owner', isSuperAdmin: true });
+  await db.insert(schema.users).values({ tenantId: tenant!.id, name: 'Super Admin', email, emailCanonical: email.toLowerCase(), emailVerifiedAt: new Date(), passwordHash: await bcrypt.hash(password, 11), role: 'owner', isSuperAdmin: true });
 
   const svcs = await db
     .insert(schema.services)

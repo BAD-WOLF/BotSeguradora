@@ -34,6 +34,25 @@ const Env = z.object({
     .transform((v) => v === 'true'),
   TRIAL_DAYS: z.coerce.number().default(14),
   METRICS_TOKEN: z.string().optional(),
+  /**
+   * E-mails de verdade (confirmação de conta, redefinição de senha) por SMTP.
+   * Gmail pessoal: SMTP_HOST=smtp.gmail.com, SMTP_PORT=465, SMTP_USER=voce@gmail.com, SMTP_PASS=<senha de app>.
+   * Também serve Brevo, Amazon SES, SendGrid, Resend, Zoho, Locaweb... (qualquer SMTP).
+   */
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().default(465),
+  SMTP_SECURE: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  /** remetente. Com Gmail, use o próprio endereço do SMTP_USER */
+  MAIL_FROM: z.string().optional(),
+  /** "smtp" envia de verdade; "outbox" só guarda (desenvolvimento e testes automáticos, nunca em produção) */
+  EMAIL_TRANSPORT: z.enum(['smtp', 'outbox']).optional(),
+  /** domínios aceitos no cadastro (separados por vírgula). Padrão: só Gmail, para barrar e-mails temporários */
+  ALLOWED_EMAIL_DOMAINS: z.string().default('gmail.com'),
   /** armazenamento de imagens: "local" (pasta/volume compartilhado) ou "s3" (AWS S3, Cloudflare R2, MinIO, Backblaze B2...) */
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   UPLOADS_DIR: z.string().default('./uploads'),
@@ -54,6 +73,11 @@ const Env = z.object({
 
 export const env = Env.parse(process.env);
 export const isProd = env.NODE_ENV === 'production';
+export const emailTransport: 'smtp' | 'outbox' = env.EMAIL_TRANSPORT ?? (env.SMTP_HOST ? 'smtp' : 'outbox');
+
+if (isProd && emailTransport === 'outbox' && process.env.CI !== 'true') {
+  throw new Error('Configure o envio de e-mails (SMTP_HOST, SMTP_USER, SMTP_PASS, MAIL_FROM) para produção');
+}
 
 if (isProd && env.JWT_SECRET.startsWith('dev-secret')) {
   throw new Error('Defina JWT_SECRET em produção');
