@@ -58,11 +58,14 @@ export function LoginPage() {
 export function RegisterPage() {
   const { register } = useAuth();
   const [f, setF] = useState({ company: '', name: '', email: '', password: '', segment: 'barbearia' });
+  const [confirm, setConfirm] = useState('');
+  const mismatch = confirm !== '' && confirm !== f.password;
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (confirm !== f.password) return;
     setBusy(true);
     setError(null);
     try {
@@ -91,9 +94,11 @@ export function RegisterPage() {
         <Field label="E-mail" hint={gmailProblem(f.email) ?? GMAIL_HINT}>
           <Input type="email" required value={f.email} onChange={set('email')} placeholder="seunome@gmail.com" className={gmailProblem(f.email) ? 'border-red-400' : ''} />
         </Field>
-        <Field label="Senha" hint="Mínimo de 8 caracteres"><Input type="password" required minLength={8} value={f.password} onChange={set('password')} /></Field>
+        <Field label="Senha" hint="Mínimo de 8 caracteres"><Input type="password" required minLength={8} autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
+        <Field label="Confirme a senha"><Input type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={mismatch ? 'border-red-400' : ''} /></Field>
+        {mismatch && <p className="text-sm text-red-600">As senhas não são iguais.</p>}
         <ErrorText error={error} />
-        <Button className="w-full" disabled={busy || !!gmailProblem(f.email)}>{busy ? 'Criando…' : 'Começar teste grátis'}</Button>
+        <Button className="w-full" disabled={busy || !!gmailProblem(f.email) || confirm !== f.password}>{busy ? 'Criando…' : 'Começar teste grátis'}</Button>
         <p className="text-center text-sm text-zinc-500">Já tem conta? <Link to="/login" className="text-brand-700 hover:underline">Entrar</Link></p>
       </form>
     </Shell>

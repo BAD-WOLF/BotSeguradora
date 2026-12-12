@@ -190,7 +190,17 @@ function Team() {
   const users = useQuery({ queryKey: ['users'], queryFn: () => api<User[]>('/users') });
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: '', email: '', password: '', role: 'agent' });
-  const add = useMutation({ mutationFn: () => api('/users', { body: f }), onSuccess: () => { setOpen(false); void qc.invalidateQueries({ queryKey: ['users'] }); } });
+  const [confirm, setConfirm] = useState('');
+  const mismatch = confirm !== '' && confirm !== f.password;
+  const add = useMutation({
+    mutationFn: () => api('/users', { body: f }),
+    onSuccess: () => {
+      setOpen(false);
+      setF({ name: '', email: '', password: '', role: 'agent' });
+      setConfirm('');
+      void qc.invalidateQueries({ queryKey: ['users'] });
+    },
+  });
   const toggle = useMutation({ mutationFn: (u: User) => api(`/users/${u.id}`, { method: 'PATCH', body: { active: !u.active } }), onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }) });
   return (
     <Card title="Equipe" actions={<Button size="sm" onClick={() => setOpen(true)}>+ Membro</Button>}>
@@ -210,10 +220,12 @@ function Team() {
         <div className="space-y-3">
           <Field label="Nome"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
           <Field label="E-mail" hint="Precisa ser @gmail.com. A pessoa recebe um link para confirmar antes de entrar."><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nome@gmail.com" /></Field>
-          <Field label="Senha inicial"><Input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+          <Field label="Senha inicial" hint="Mínimo de 8 caracteres"><Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+          <Field label="Confirme a senha inicial"><Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={mismatch ? 'border-red-400' : ''} /></Field>
+          {mismatch && <p className="text-sm text-red-600">As senhas não são iguais.</p>}
           <Field label="Papel"><Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="agent">Atendente</option><option value="admin">Administrador</option></Select></Field>
           <ErrorText error={add.error} />
-          <Button onClick={() => add.mutate()}>Adicionar</Button>
+          <Button onClick={() => add.mutate()} disabled={add.isPending || f.password.length < 8 || confirm !== f.password}>Adicionar</Button>
         </div>
       </Modal>
     </Card>
@@ -387,16 +399,25 @@ const PLAN_NAMES: Record<string, string> = { starter: 'Essencial', pro: 'Profiss
 
 function Account() {
   const [f, setF] = useState({ current: '', next: '' });
+  const [confirm, setConfirm] = useState('');
+  const mismatch = confirm !== '' && confirm !== f.next;
   // trocar a senha encerra as outras sessões; este navegador recebe uma sessão nova
   const m = useMutation({ mutationFn: () => api<{ accessToken?: string }>('/auth/password', { body: f }), onSuccess: (r) => r.accessToken && setToken(r.accessToken) });
-  useEffect(() => { if (m.isSuccess) setF({ current: '', next: '' }); }, [m.isSuccess]);
+  useEffect(() => {
+    if (m.isSuccess) {
+      setF({ current: '', next: '' });
+      setConfirm('');
+    }
+  }, [m.isSuccess]);
   return (
     <Card title="Alterar senha">
       <div className="max-w-sm space-y-3">
         <Field label="Senha atual"><Input type="password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></Field>
-        <Field label="Nova senha"><Input type="password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
+        <Field label="Nova senha" hint="Mínimo de 8 caracteres"><Input type="password" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
+        <Field label="Confirme a nova senha"><Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={mismatch ? 'border-red-400' : ''} /></Field>
+        {mismatch && <p className="text-sm text-red-600">As senhas não são iguais.</p>}
         <ErrorText error={m.error} />
-        <Button onClick={() => m.mutate()} disabled={f.next.length < 8}>{m.isSuccess ? 'Senha alterada' : 'Alterar'}</Button>
+        <Button onClick={() => m.mutate()} disabled={m.isPending || f.next.length < 8 || confirm !== f.next}>{m.isSuccess ? 'Senha alterada' : 'Alterar'}</Button>
       </div>
     </Card>
   );

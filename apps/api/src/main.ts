@@ -1,4 +1,4 @@
-import { env } from './config/env.js';
+import { devMailbox, env } from './config/env.js';
 import { ensureSuperAdmin } from './db/bootstrap.js';
 import { runMigrations } from './db/migrate.js';
 import { sqlClient } from './db/client.js';
@@ -25,6 +25,7 @@ async function main() {
     await app.ready();
     const io = attachSocket(app.server);
     await app.listen({ port: env.PORT, host: env.HOST });
+    if (devMailbox) logger.info(`e-mails do desenvolvimento (Mailpit): ${devMailbox}`);
     // métricas só na rede interna (o Prometheus lê aqui; a porta não passa pelo Traefik)
     const { createServer } = await import('node:http');
     const { registry } = await import('./lib/metrics.js');

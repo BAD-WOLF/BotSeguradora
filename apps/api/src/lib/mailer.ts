@@ -1,5 +1,5 @@
 import nodemailer, { type Transporter } from 'nodemailer';
-import { emailTransport, env } from '../config/env.js';
+import { devMailbox, emailTransport, env } from '../config/env.js';
 import { logger } from './logger.js';
 
 export interface Mail {
@@ -31,6 +31,12 @@ export const OUTBOX_KEY = 'dev:outbox';
 export async function sendMail(m: Mail): Promise<void> {
   if (emailTransport === 'smtp') {
     await smtp().sendMail({ from: env.MAIL_FROM ?? env.SMTP_USER, to: m.to, subject: m.subject, html: m.html, text: m.text });
+    if (devMailbox) {
+      // desenvolvimento: nada sai de verdade. Mostra onde ver o e-mail e os links dele, para clicar direto do terminal
+      const links = [...new Set(m.text.match(/https?:\/\/\S+/g) ?? [])];
+      logger.info({ to: m.to, subject: m.subject, links }, `e-mail de teste entregue no Mailpit: abra ${devMailbox}`);
+      return;
+    }
     logger.info({ to: m.to, subject: m.subject }, 'e-mail enviado');
     return;
   }

@@ -60,7 +60,7 @@ cat <<EOF
 
   Painel     http://localhost:${DEV_WEB_PORT:-5173}    login admin@sempraberto.local / admin12345
   API        http://localhost:${DEV_API_PORT:-3000}    documentação em /api/docs
-  E-mails    http://localhost:${DEV_MAIL_PORT:-8025}    (confirmação de cadastro, senha, faturas)
+  E-mails    http://localhost:${DEV_MAIL_PORT:-8025}    Mailpit: todo e-mail do sistema cai aqui (nada sai de verdade)
 
   Salvou um arquivo? A API e o painel recarregam sozinhos.
   make dev-parar desliga tudo · make dev-logs mostra os logs · make dev-ajuda lista o resto

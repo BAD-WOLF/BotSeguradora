@@ -44,7 +44,8 @@ dev-local:      ## Postgres, Redis e Mailpit em containers; API e painel na sua 
 	$(DEV) up -d --wait postgres redis mailpit
 	npm run build -w @sempraberto/flow-engine
 	npm run seed
-	@npm run dev:api & api=$$!; trap 'kill $$api 2>/dev/null' EXIT INT TERM; npm run dev:web
+	@echo "E-mails do desenvolvimento: http://localhost:8025 (Mailpit)"
+	@SMTP_HOST=localhost SMTP_PORT=1025 DEV_MAILBOX_URL=http://localhost:8025 npm run dev:api & api=$$!; trap 'kill $$api 2>/dev/null' EXIT INT TERM; npm run dev:web
 dev-infra:      ## só Postgres, Redis e Mailpit
 	$(DEV) up -d --wait postgres redis mailpit
 prints:         ## regera os prints do guia "Como usar" (make dev no ar e node_modules no projeto: ver a wiki, Testes)
