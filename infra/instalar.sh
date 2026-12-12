@@ -17,7 +17,9 @@
 # Opcionais (na mesma linha de comando): ACME_EMAIL, SMTP_HOST, SMTP_PORT, MAIL_FROM, GOOGLE_CLIENT_ID,
 # GOOGLE_CLIENT_SECRET, SUPERADMIN_PASSWORD, MONITORING=true (Prometheus + Grafana), REGISTRY e TAG (usar as
 # imagens já publicadas no GHCR em vez de compilar no servidor), RCLONE_CONFIG_* e BACKUP_RCLONE_REMOTE (cópia dos backups
-# criptografados para fora, ver a página Deploy da wiki).
+# criptografados para fora, ver a página Backup e restauração da wiki).
+# Migrando de servidor: ENCRYPTION_KEY e BACKUP_PASSPHRASE antigas (são usadas no lugar de gerar novas; nunca
+# substituem em silêncio uma que já esteja no .env).
 # Só para testes do próprio script: INSTALAR_SEM_DOCKER=1 (gera/atualiza o .env e para).
 set -eu
 
@@ -67,9 +69,16 @@ done
 rand_hex() { od -An -tx1 -N "$1" /dev/urandom | tr -d ' \n'; }
 rand_b64() { head -c "$1" /dev/urandom | base64 | tr -d '\n'; }
 secret() {
-  # mantém o que já existe (e não é exemplo); senão gera
+  # passado no comando (ex.: a chave antiga ao migrar de servidor) > o que já existe no .env > gerado agora.
+  # Nunca troca em silêncio um segredo que já existe: trocar a ENCRYPTION_KEY perderia as sessões do WhatsApp.
+  eval "dado=\${$1:-}"
   v=$(current "$1")
-  if placeholder "$v"; then v=$2; fi
+  if placeholder "$v"; then v=""; fi
+  if [ -n "$dado" ] && [ -n "$v" ] && [ "$dado" != "$v" ]; then
+    fail "o .env já tem outro $1. Para trocar de propósito, apague a linha $1 do .env e rode de novo"
+  fi
+  [ -n "$dado" ] && v=$dado
+  [ -n "$v" ] || v=$2
   printf '%s' "$v"
 }
 JWT_SECRET_V=$(secret JWT_SECRET "$(rand_b64 48)")

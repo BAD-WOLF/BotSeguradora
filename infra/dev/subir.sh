@@ -25,7 +25,7 @@ docker compose version >/dev/null 2>&1 || die "falta o plugin 'docker compose' (
 
 # scripts de git da wiki (o que o npm install faria na sua máquina), com o seu usuário e só na primeira vez
 if [ -d .git ] && command -v git >/dev/null 2>&1 && ! grep -qs sempraberto-wiki-hook "$(git rev-parse --git-path hooks)/pre-push"; then
-  sh scripts/git/install-hooks.sh || say "não consegui instalar os scripts de git da wiki (siga sem eles; ver Contribuindo)"
+  sh scripts/git/install-hooks.sh || say "não consegui instalar os scripts de git da wiki (siga sem eles; ver a página Documentação da wiki)"
 fi
 
 # o volume do node_modules é montado dentro do repositório: sem esta pasta, o Docker a criaria vazia com dono root
@@ -59,7 +59,7 @@ say "pronto"
 cat <<EOF
 
   Painel     http://localhost:${DEV_WEB_PORT:-5173}    login admin@sempraberto.local / admin12345
-  API        http://localhost:${DEV_API_PORT:-3000}    documentação em /docs
+  API        http://localhost:${DEV_API_PORT:-3000}    documentação em /api/docs
   E-mails    http://localhost:${DEV_MAIL_PORT:-8025}    (confirmação de cadastro, senha, faturas)
 
   Salvou um arquivo? A API e o painel recarregam sozinhos.
