@@ -47,11 +47,14 @@ Webhooks, a ação "consultar sistema" dos fluxos e imagens por link passam por 
 
 ## Painel (navegador)
 
+
 - CSP estrita: só roda script do próprio site, e o painel não pode ser embutido em outro site (clickjacking).
   Também vão HSTS, `nosniff`, `Referrer-Policy` e `Permissions-Policy`. Os testes do painel rodam com a mesma CSP.
 - Mensagens de clientes são exibidas como texto (o React escapa), nunca como HTML.
 
 ## Para quem opera o servidor
+
+Passo a passo do servidor em [Deploy](Deploy).
 
 1. Gere segredos fortes no `.env`: `JWT_SECRET` (`openssl rand -base64 48`), `ENCRYPTION_KEY`
    (`openssl rand -base64 32`), `POSTGRES_PASSWORD`, `REDIS_PASSWORD` e `GRAFANA_PASSWORD` (`openssl rand -hex 24`),

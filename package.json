@@ -4,8 +4,13 @@
   "version": "1.0.0",
   "description": "SaaS de atendimento e agendamento via WhatsApp (Baileys) com fluxos polimórficos em YAML/JSON",
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "npm run build -w @sempraberto/flow-engine && npm run build -w @sempraberto/api && npm run build -w @sempraberto/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -16,6 +21,8 @@
     "dev:web": "npm run dev -w @sempraberto/web",
     "db:generate": "npm run db:generate -w @sempraberto/api",
     "db:migrate": "npm run db:migrate -w @sempraberto/api",
-    "seed": "npm run seed -w @sempraberto/api"
+    "seed": "npm run seed -w @sempraberto/api",
+    "prepare": "node -e \"process.exit(require('fs').existsSync('scripts/git/install-hooks.sh')?0:1)\" && sh scripts/git/install-hooks.sh || true",
+    "test:git": "sh scripts/git/test-wiki-sync.sh"
   }
 }

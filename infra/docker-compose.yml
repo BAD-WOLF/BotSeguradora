@@ -78,7 +78,7 @@ services:
       - traefik.http.services.api.loadbalancer.healthcheck.path=/api/health
       - traefik.http.routers.api.middlewares=hsts
 
-  # Conexões WhatsApp (Baileys). Stateful: 1 réplica por shard (gateway-1, gateway-2... ver docs/DEPLOY.md)
+  # Conexões WhatsApp (Baileys). Stateful: 1 réplica por shard (gateway-1, gateway-2... ver a página Deploy da wiki)
   gateway:
     <<: *app
     command: ["gateway"]

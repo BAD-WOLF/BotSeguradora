@@ -50,14 +50,15 @@ api ──BullMQ (wa-cmd-<shard>)──► gateway ×shards (Baileys) ──► 
  └── worker (lembretes, Google Agenda, webhooks)
 ```
 
-Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+Detalhes na wiki: [Arquitetura](https://github.com/BAD-WOLF/BotSeguradora/wiki/Arquitetura).
 
 ## Rodando localmente
 
 Requisitos: Node 22+, Docker (para Postgres/Redis) ou Postgres 16 + Redis 7 instalados.
 
 ```bash
-npm install
+git clone --recurse-submodules https://github.com/BAD-WOLF/BotSeguradora.git && cd BotSeguradora
+npm install                    # também instala os scripts de git que sincronizam a wiki em docs/
 make dev-infra                 # Postgres + Redis em containers
 npm run build -w @sempraberto/flow-engine
 npm run seed                   # cria super admin + empresa demo (barbearia)
@@ -99,16 +100,22 @@ cp .env.example .env    # preencha domínio, segredos e Google
 docker compose -f infra/docker-compose.yml --env-file .env up -d --build
 ```
 
-Passo a passo, escala e backups em [docs/DEPLOY.md](docs/DEPLOY.md).
+Passo a passo, escala e backups na wiki: [Deploy](https://github.com/BAD-WOLF/BotSeguradora/wiki/Deploy).
 
 ## Documentação
 
-- [docs/FLUXOS.md](docs/FLUXOS.md): especificação completa do YAML/JSON, com exemplos
-- [docs/API.md](docs/API.md): autenticação, endpoints principais, webhooks e verificação de assinatura
-- [docs/ARQUITETURA.md](docs/ARQUITETURA.md): componentes, escalabilidade, segurança
-- [docs/DEPLOY.md](docs/DEPLOY.md): VPS, HTTPS, Google OAuth, sharding do gateway, monitoramento, backup/restore
-- [docs/SEGURANCA.md](docs/SEGURANCA.md): como os dados de cada empresa ficam protegidos e o checklist de segurança do servidor
-- [docs/COMERCIAL.md](docs/COMERCIAL.md): riscos do WhatsApp não oficial, LGPD, planos e o que ajustar antes de vender
+Fica na **[wiki](https://github.com/BAD-WOLF/BotSeguradora/wiki)**, que também é a pasta `docs/` deste repositório (submódulo). Dá para editar pelo site da wiki
+ou pelo repositório: os scripts de git instalados no `npm install` juntam as duas edições a cada pull, commit e push
+(ver [Contribuindo](https://github.com/BAD-WOLF/BotSeguradora/wiki/Contribuindo)).
+
+- [Primeiros passos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Primeiros-passos): rodar localmente, contas de teste, testes, prints do guia
+- [Arquitetura](https://github.com/BAD-WOLF/BotSeguradora/wiki/Arquitetura): processos, caminho de uma mensagem, agenda, filas, observabilidade
+- [Fluxos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Fluxos): formato visual `menu-tree` e YAML/JSON de nós, com exemplos
+- [API](https://github.com/BAD-WOLF/BotSeguradora/wiki/API): autenticação, endpoints, tempo real, webhooks e verificação de assinatura
+- [Planos e cobrança](https://github.com/BAD-WOLF/BotSeguradora/wiki/Planos-e-cobranca): planos, limites, Efí Bank (Pix e boleto), renovação e atraso
+- [Deploy](https://github.com/BAD-WOLF/BotSeguradora/wiki/Deploy): servidor, `.env`, e-mail, Google, escala, monitoramento, backup
+- [Segurança](https://github.com/BAD-WOLF/BotSeguradora/wiki/Seguranca): isolamento entre empresas, sessões, SSRF, criptografia, checklist do servidor
+- [Comercial e LGPD](https://github.com/BAD-WOLF/BotSeguradora/wiki/Comercial-e-LGPD): WhatsApp não oficial, LGPD, revenda, checklist de lançamento
 
 ## Estrutura
 
@@ -118,5 +125,7 @@ apps/api               API REST + gateway Baileys + workers (mesma imagem, papé
 apps/web               painel React (Vite, Tailwind, React Query, Socket.IO)
 examples/flows         modelos: barbearia, restaurante, seguradora, formato legado
 infra                  docker-compose, Prometheus, Grafana
+scripts/git            scripts de git que mantêm a wiki (docs/) sincronizada, com testes
+docs                   a wiki do GitHub, como submódulo
 .github/workflows      CI (testes/typecheck/build) e CD (imagens no GHCR + deploy via SSH)
 ```

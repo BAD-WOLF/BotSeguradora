@@ -1,35 +1,6 @@
-# Antes de vender: pontos comerciais e jurídicos
+# Planos e cobrança
 
-> Não é aconselhamento jurídico. Valide com um advogado os termos de uso, o contrato e a política de privacidade.
-
-## WhatsApp não oficial (Baileys)
-
-- Baileys conecta como um "WhatsApp Web". **Não é a API oficial da Meta** e os Termos do WhatsApp proíbem automação
-  não autorizada. Números podem ser **banidos**, principalmente com disparos em massa, mensagens para quem não iniciou
-  contato ou números recém-criados.
-- Deixe isso explícito no contrato e na tela de conexão (o painel já mostra um aviso). Venda como "atendimento
-  receptivo": o bot responde quem chama, e só envia lembretes de agendamentos feitos pelo próprio cliente.
-- O código foi desenhado para permitir um segundo canal: o motor de fluxos não conhece o Baileys. Um adaptador para a
-  **WhatsApp Cloud API oficial** (cobrada por conversa pela Meta) pode virar um plano "Oficial/Enterprise" para
-  clientes que não aceitam o risco.
-
-## LGPD
-
-- Você é **operador** dos dados que seus clientes (controladores) tratam. Tenha um Contrato/Anexo de Tratamento de Dados
-  (DPA), política de privacidade e canal do encarregado (DPO).
-- Já implementado: exportação e eliminação por contato, opt-out ("parar"), criptografia de segredos, auditoria,
-  controle de acesso por papel, logs sem senhas/tokens.
-- Recomendado: retenção configurável de mensagens (ex.: apagar após 180 dias), registro de consentimento, região dos
-  servidores no Brasil se o cliente exigir.
-
-## Google
-
-Apps OAuth com escopos de Agenda precisam passar pela **verificação do Google** para uso público, e a política de dados
-de usuário do Google exige política de privacidade publicada e uso limitado dos dados.
-
-## Planos e cobrança
-
-Planos, preços e o que cada um libera ficam em `apps/api/src/modules/billing/plans.ts`. Os ids (`starter`, `pro`,
+Planos, preços e o que cada um libera ficam em `apps/api/src/modules/billing/plans-data.ts`. Os ids (`starter`, `pro`,
 `business`, `enterprise`) são internos; o cliente vê os nomes:
 
 | Plano | Mensal | Anual (10x) | Para quem | Libera |
@@ -39,7 +10,11 @@ Planos, preços e o que cada um libera ficam em `apps/api/src/modules/billing/pl
 | Equipe | R$ 199,90 | R$ 1.999,00 | várias unidades / sistema próprio | + até 3 WhatsApps, API e webhooks; 25 profissionais, 30.000 msgs |
 | Rede | sob consulta | — | franquias e redes | volume e contrato |
 
-O teste grátis tem os recursos do Profissional (o cliente sente o valor completo antes de escolher).
+O teste grátis dura `TRIAL_DAYS` dias (14 por padrão) e tem os recursos do Profissional: o cliente sente o valor
+completo antes de escolher. Cada conta tem um teste grátis.
+
+Não há limite de vezes para nenhum plano: o cliente fica nele enquanto paga, pode subir ou descer quando quiser e,
+se cancelar, pode assinar de novo depois.
 
 **Bloqueio de recursos (no servidor, não só na tela):** salvar robô com foto/formulário, foto em serviço, Google Agenda,
 API e webhooks devolvem 402 `plan_limit` com `details.upgradeTo`. Quem desce de plano não quebra: o robô continua, as
@@ -47,7 +22,7 @@ fotos saem só como texto e os lembretes param.
 
 **Venda dentro do painel (upsell):**
 - página **Planos** (`/planos`) com mensal/anual, comparação, calculadora de faltas e perguntas frequentes;
-- quem entra no **Essencial** vê, uma vez, as **histórias** do plano de cima (como o Status do WhatsApp: barras no topo,
+- quem entra no **Essencial** vê as **histórias** do plano de cima (abrem sozinhas uma única vez, logo depois de assinar) (como o Status do WhatsApp: barras no topo,
   tocar para avançar, segurar para pausar), cada uma mostrando o recurso funcionando num celular;
 - o mesmo anel de Status fica no menu lateral e na página inicial; recurso bloqueado aparece com o mesmo selo de cadeado
   em todo o painel e, ao tocar, abre a história daquele recurso.
@@ -59,9 +34,14 @@ A assinatura é cobrada pela **Efí Bank** (antiga Gerencianet), com **Pix com v
 
 Como funciona para o cliente:
 
-1. Em **Planos**, escolhe o plano e preenche uma vez os dados da fatura (nome, CPF/CNPJ, e-mail, telefone, Pix ou boleto).
+1. Em **Planos**, escolhe o plano e informa em nome de quem saem as faturas (nome, CPF/CNPJ, e-mail, telefone, Pix ou
+   boleto). Esses dados ficam guardados, criptografados, e valem para as próximas faturas; dá para mudar em
+   Configurações > Plano.
 2. Abre a fatura com o QR Code, o Pix copia e cola, a linha digitável e o PDF do boleto. A mesma fatura chega por e-mail.
 3. Pagou, a tela confirma sozinha (pergunta a cada 5 s; o servidor confere na Efí no máximo a cada 20 s) e o plano libera.
+
+4. A cada período (mês ou ano) sai uma fatura nova, por e-mail e no painel. Não há débito automático: Pix com
+   vencimento e boleto não cobram sozinhos como cartão.
 
 Regras:
 
@@ -95,20 +75,12 @@ Outro provedor? `POST /api/billing/webhook` continua aceitando `{ tenantId, plan
 As respostas das perguntas frequentes (fidelidade, cancelamento) estão em `apps/web/src/components/pricing/Pricing.tsx`:
 ajuste à sua política comercial.
 
-## Revenda / white-label
+### Para testar sem conta na Efí
 
-- Troque o nome "Sempraberto" (`apps/web/src/brand.ts`), o favicon e as cores (`apps/web/src/index.css`, `--color-brand-*` e `--color-accent-*`).
-- A API é documentada no Swagger e tem chaves e webhooks por empresa: dá para vender o "back" para integradores e
-  agências que fazem o próprio front.
-- Licença: o arquivo `LICENSE` está como proprietário. As dependências usadas (Baileys MIT, Fastify MIT, React MIT, etc.)
-  permitem uso comercial; mantenha os avisos de licença delas.
+`apps/api/scripts/fake-efi.mjs` é uma Efí de mentira (só Node, sem dependências) que responde como as APIs de verdade e
+imita o pagamento: `POST /_test/pay/<txid ou charge_id>` marca como paga e manda o aviso para o sistema. O CI usa ela
+para testar Pix e boleto de ponta a ponta. Ver [Primeiros passos](Primeiros-passos).
 
-## Checklist de lançamento
+### Por dentro
 
-- [ ] Domínio, HTTPS, `.env` com segredos fortes e `ENCRYPTION_KEY` guardada fora do servidor
-- [ ] Backup externo testado (restaurar em outra máquina)
-- [ ] App Google verificado (ou modo de teste com usuários cadastrados)
-- [ ] Termos de uso, política de privacidade, DPA
-- [ ] Efí em produção: aplicação com os escopos, certificado `.p12` enviado, chave Pix, **Testar agora** sem falhas
-- [ ] Números de teste para homologar cada atualização do Baileys
-- [ ] Monitoramento com alertas (número desconectado, erros 5xx)
+Ver a seção Cobrança em [Arquitetura](Arquitetura) e os endpoints em [API](API).

@@ -1,4 +1,4 @@
-# Especificação de fluxos
+# Fluxos
 
 A API aceita **três formatos** para o mesmo atendimento (todos viram o mesmo grafo de nós no motor):
 
@@ -21,9 +21,9 @@ implementação de referência; qualquer front pode gerar este JSON e usar `POST
   "numberStyle": "plain",
   "closingText": "Obrigado! Até breve.",
   "menu": { "type": "menu", "id": "m1", "text": "Como posso ajudar?", "options": [
-    { "id": "o1", "label": "Agendar horário", "emoji": "",
+    { "id": "o1", "label": "Agendar horário",
       "step": { "type": "schedule", "id": "s1", "serviceId": null, "askResource": true } },
-    { "id": "o2", "label": "Nossos serviços", "emoji": "",
+    { "id": "o2", "label": "Nossos serviços",
       "step": { "type": "menu", "id": "m2", "text": "Qual área?", "options": [
         { "id": "o3", "label": "Unhas", "step": { "type": "message", "id": "s3", "text": "Mão: R$ 30", "then": "back" } } ] } },
     { "id": "o4", "label": "Cotação", "step": { "type": "form", "id": "f1", "doneText": "Recebido!", "notifyTeam": true,
@@ -54,8 +54,16 @@ Qualquer opção (`options[].image`), menu (`menu.image`, capa) e mensagem (`ste
 - **serviços e profissionais** com foto (`image` em `/services` e `/resources`) aparecem com foto nas listas do agendamento.
 
 Imagens de outra empresa são recusadas ao salvar. Se uma imagem for apagada depois, o robô envia só o texto.
+Imagem por URL precisa ser `https://` público e ser uma imagem de verdade (o conteúdo é conferido antes de enviar).
 
 Tipos de pergunta (`kind`): `text, name, phone, email, cpf, cnpj, date, time, number, yesno`.
+
+Recursos por plano: fotos (`image`) e formulários (`form`) exigem o Profissional ou acima. Salvar um robô com eles num
+plano sem o recurso devolve 402 `plan_limit` com o plano que libera (ver [Planos e cobrança](Planos-e-cobranca)).
+Se a empresa descer de plano depois, o robô continua funcionando e as fotos saem só como texto.
+
+O campo `emoji` das opções e o `numberStyle: "emoji"` continuam aceitos pela API para compatibilidade, mas o painel
+não usa emojis.
 `id`s: letras, números, `_` e `-` (o painel gera aleatórios). Erros de validação voltam com o caminho
 (ex.: `menu.options.1.step.options.0.label`).
 
@@ -138,9 +146,9 @@ Nas ações, `"{{vars}}"` sozinho passa o objeto inteiro (não vira texto).
 | Ação | Parâmetros |
 |---|---|
 | `appointment.create` | `serviceId`/`serviceKey`, `resourceId` (use `{{vars.horario.meta.resourceId}}`), `start`, `partySize?`, `notes?`, `customerName?` |
-| `appointment.cancel` / `appointment.confirm` | `appointmentId` |
+| `appointment.cancel` / `appointment.confirm` | `appointmentId`: só funciona com agendamentos do próprio cliente da conversa, mesmo que o id venha de algo que ele digitou |
 | `contact.update` | `name?`, `email?` e quaisquer campos extras (vão para `contact.fields`) |
-| `http.request` | `url`, `method?`, `headers?`, `body?`: integra com ERP/CRM/cotação. Resultado fica em `var`. |
+| `http.request` | `url`, `method?`, `headers?`, `body?`: integra com ERP, CRM, cotação. Resultado fica em `var`. Regras: só HTTPS público (rede interna é bloqueada), métodos GET/POST/PUT/PATCH/DELETE, sem seguir redirecionamentos, até 8 s e 512 KB de resposta |
 | `notify.team` | `text`: alerta no painel |
 | `set` | pares `caminho: valor` gravados em `vars` |
 
@@ -153,7 +161,7 @@ Arquivos no formato em árvore (`text`, `options`, `questions`, `text_after`) s�
 automaticamente: menus viram `menu`, perguntas viram `question` em sequência, com confirmação "Salvar/Refazer" e
 `saveSubmission`. Veja `examples/flows/legado-botseguradora.yaml`.
 
-## Diferenças em relação ao bot original
+## Diferenças em relação ao BotSeguradora original
 
 O BotSeguradora guardava o estado em variáveis globais (`currentMenu`, `previousMenus`), compartilhadas por **todos**
 os clientes: duas pessoas conversando ao mesmo tempo embaralhavam o menu uma da outra. Aqui cada conversa tem a
