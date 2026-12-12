@@ -34,12 +34,42 @@ const Env = z.object({
     .transform((v) => v === 'true'),
   TRIAL_DAYS: z.coerce.number().default(14),
   /**
-   * Link do checkout do seu provedor (Asaas, Mercado Pago, Stripe...). Variáveis: {plan} {cycle} {tenant} {email}.
-   * Ex.: https://pay.seudominio.com/assinar?plano={plan}&ciclo={cycle}&ref={tenant}
+   * Cobrança da assinatura. "efi": Pix com vencimento ou boleto com Pix pela Efí Bank.
+   * "manual": a fatura sai com as instruções abaixo e o dono marca como paga no Admin do SaaS.
+   * O que for salvo no Admin do SaaS vale mais que estas variáveis.
    */
-  BILLING_CHECKOUT_URL: z.string().url().optional(),
-  /** Só para teste/demonstração: troca o plano na hora, sem cobrança. Nunca use em produção real. */
-  BILLING_SELF_SERVE: z.enum(['true', 'false']).default('false'),
+  BILLING_PROVIDER: z.enum(['efi', 'manual']).default('manual'),
+  BILLING_MANUAL_INSTRUCTIONS: z.string().default('Faça um Pix para a chave informada pelo suporte e envie o comprovante. O plano é liberado assim que confirmarmos.'),
+  /** dias para pagar cada fatura */
+  BILLING_DUE_DAYS: z.coerce.number().int().min(1).max(30).default(5),
+  /** multa (%) e juros ao mês (%) depois do vencimento */
+  BILLING_FINE_PERCENT: z.coerce.number().min(0).max(10).default(2),
+  BILLING_INTEREST_PERCENT_MONTH: z.coerce.number().min(0).max(10).default(1),
+  /** dias depois do vencimento em que a cobrança ainda pode ser paga (Efí dá baixa depois) */
+  BILLING_CANCEL_AFTER_DAYS: z.coerce.number().int().min(0).max(60).default(30),
+  /** dias de atraso até suspender o painel e o robô (pagou, volta sozinho) */
+  BILLING_SUSPEND_AFTER_DAYS: z.coerce.number().int().min(1).default(7),
+  /** upgrade com diferença menor que isto muda o plano sem cobrar */
+  BILLING_MIN_CHARGE_CENTS: z.coerce.number().int().min(0).default(250),
+  /** "Simular pagamento" nas faturas (modo manual). Só para testes e demonstração. */
+  BILLING_ALLOW_SIMULATED_PAYMENTS: z.enum(['true', 'false']).default('false'),
+
+  /** Efí Bank: credenciais da aplicação (Efí > API > Aplicações). Valem para o ambiente de EFI_ENVIRONMENT. */
+  EFI_ENVIRONMENT: z.enum(['production', 'sandbox']).default('production'),
+  EFI_CLIENT_ID: z.string().optional(),
+  EFI_CLIENT_SECRET: z.string().optional(),
+  /** certificado da aplicação: texto PEM (certificado + chave), PEM em base64 ou caminho de um .pem/.p12 */
+  EFI_CERTIFICATE: z.string().optional(),
+  EFI_PRIVATE_KEY: z.string().optional(),
+  EFI_CERTIFICATE_PASSWORD: z.string().default(''),
+  /** chave Pix da conta Efí que recebe (CPF/CNPJ, e-mail, telefone ou aleatória) */
+  EFI_PIX_KEY: z.string().optional(),
+  /** token secreto que vai na URL dos avisos de pagamento (gerado sozinho se vazio) */
+  EFI_WEBHOOK_TOKEN: z.string().optional(),
+  EFI_TIMEOUT_MS: z.coerce.number().int().default(30_000),
+  /** só para testes: aponta para uma Efí falsa */
+  EFI_PIX_URL: z.string().url().optional(),
+  EFI_CHARGES_URL: z.string().url().optional(),
   METRICS_TOKEN: z.string().optional(),
   /**
    * E-mails de verdade (confirmação de conta, redefinição de senha) por SMTP.

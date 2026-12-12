@@ -34,6 +34,19 @@ export async function buildServer() {
     trustProxy: true,
     bodyLimit: 2 * 1024 * 1024,
   });
+  // POST sem corpo com "content-type: application/json" (botões de ação) vale como {}
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+    const text = String(body);
+    if (!text.trim()) return done(null, {});
+    try {
+      done(null, JSON.parse(text));
+    } catch {
+      const err = new Error('JSON inválido no corpo da requisição') as Error & { statusCode: number };
+      err.statusCode = 400;
+      done(err, undefined);
+    }
+  });
 
   // validação é feita com zod dentro das rotas; o JSON Schema serve só para a documentação
   app.setValidatorCompiler(() => (data) => ({ value: data }));

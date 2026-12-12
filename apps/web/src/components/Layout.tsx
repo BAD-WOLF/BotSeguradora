@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useSubscription } from '../lib/billing';
 import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useState } from 'react';
 import { useAuth } from '../lib/auth';
@@ -100,6 +101,7 @@ export function Layout() {
         </header>
         <div className="flex-1 overflow-y-auto pb-20 md:pb-0">
           <div className="mx-auto max-w-7xl p-4 sm:p-6">
+            <BillingBanner />
             <Suspense fallback={<div className="text-zinc-400">Carregando…</div>}>
               <Outlet />
             </Suspense>
@@ -119,6 +121,29 @@ export function Layout() {
           <Icon name="human" className="mr-2 inline h-4 w-4 align-[-3px]" />{alert}. <NavLink to="/inbox" className="font-medium underline">Responder</NavLink>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Atraso ou suspensão: aviso no topo com o caminho para pagar. */
+function BillingBanner() {
+  const { tenant } = useAuth();
+  const { pathname } = useLocation();
+  const blocked = tenant?.status === 'past_due' || tenant?.status === 'suspended' || tenant?.status === 'cancelled';
+  const sub = useSubscription(blocked);
+  if (!blocked || pathname.startsWith('/planos/fatura')) return null;
+  const s = sub.data;
+  const link = s?.openInvoiceId ? `/planos/fatura/${s.openInvoiceId}` : '/planos';
+  const text =
+    tenant?.status === 'past_due'
+      ? 'Sua fatura venceu. Pague para não interromper o atendimento do robô.'
+      : tenant?.status === 'suspended'
+        ? 'Conta suspensa por falta de pagamento: o robô parou de responder. Assim que o pagamento cair, tudo volta sozinho.'
+        : 'Sua assinatura terminou e o robô parou de responder. Seus dados continuam guardados.';
+  return (
+    <div role="alert" data-testid="aviso-cobranca" className={cx('mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl p-4 text-sm', tenant?.status === 'past_due' ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800')}>
+      <span className="flex items-center gap-2 font-medium"><Icon name="alert" className="h-5 w-5 shrink-0" />{text}</span>
+      <NavLink to={link} className="rounded-lg bg-brand-solid px-3 py-1.5 font-semibold text-white hover:bg-brand-solid-hover">{s?.openInvoiceId ? 'Pagar agora' : 'Ver planos'}</NavLink>
     </div>
   );
 }

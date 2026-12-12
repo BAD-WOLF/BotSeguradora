@@ -10,12 +10,26 @@ test('plano de entrada: assina o Essencial, vê as histórias do Profissional e 
   await expect(page.getByTestId('plano-starter')).toContainText('R$');
   await expect(page.getByTestId('plano-pro')).toContainText('Recomendado');
 
-  // assina o Essencial (nos testes a troca é direta; em produção abre o checkout do provedor)
+  // assina o Essencial: dados da fatura (uma vez só), fatura com as instruções, pagamento (simulado nos testes)
   await page.getByRole('radio', { name: /Mensal/ }).first().click();
   await page.getByTestId('plano-starter').getByRole('button', { name: /Essencial/ }).click();
   await expect(page.getByRole('heading', { name: 'Plano Essencial' })).toBeVisible();
   await page.getByRole('button', { name: /Continuar com o Essencial/ }).click();
-  await expect(page.getByRole('status')).toContainText('plano Essencial');
+  await expect(page.getByRole('heading', { name: 'Dados para a fatura' })).toBeVisible();
+  await page.getByLabel('Nome completo ou razão social').fill('Barbearia Teste');
+  await page.getByLabel('CPF ou CNPJ').fill('11111111111');
+  await page.getByLabel('E-mail para receber as faturas').fill('financeiro.teste@gmail.com');
+  await page.getByLabel('Telefone com DDD').fill('11988887777');
+  await page.getByRole('button', { name: 'Continuar para o pagamento' }).click();
+  await expect(page.getByText('CPF ou CNPJ inválido', { exact: false })).toBeVisible();
+  await page.getByLabel('CPF ou CNPJ').fill('52998224725');
+  await expect(page.getByLabel('CPF ou CNPJ')).toHaveValue('529.982.247-25');
+  await page.getByRole('button', { name: 'Continuar para o pagamento' }).click();
+  await expect(page).toHaveURL(/\/planos\/fatura\//);
+  await expect(page.getByTestId('fatura-valor')).toHaveText(/49,90/);
+  await expect(page.getByTestId('instrucoes')).toBeVisible();
+  await page.getByTestId('simular-pagamento').click();
+  await expect(page.getByTestId('fatura-paga')).toContainText('Essencial');
 
   // logo depois de aderir, abrem sozinhas as histórias do plano de cima (como o Status do WhatsApp)
   const story = page.getByRole('dialog', { name: /Recursos do plano Profissional/ });
@@ -33,14 +47,22 @@ test('plano de entrada: assina o Essencial, vê as histórias do Profissional e 
   await locked.click();
   await expect(story.getByText('Um dia antes, o robô lembra o cliente', { exact: false })).toBeVisible();
 
-  // "Quero o Profissional" leva à confirmação do plano
+  // "Quero o Profissional" leva à confirmação; paga só a diferença proporcional e libera na hora
   await story.getByRole('button', { name: /Quero o Profissional/ }).click();
   await expect(page.getByRole('heading', { name: 'Plano Profissional' })).toBeVisible();
+  await expect(page.getByText('diferença proporcional')).toBeVisible();
   await page.getByRole('button', { name: /Continuar com o Profissional/ }).click();
-  await expect(page.getByRole('status')).toContainText('plano Profissional');
+  await expect(page).toHaveURL(/\/planos\/fatura\//);
+  await expect(page.getByText('Mudança para o Profissional').first()).toBeVisible();
+  await page.getByTestId('simular-pagamento').click();
+  await expect(page.getByTestId('fatura-paga')).toContainText('Profissional');
+
+  // as faturas ficam nas configurações
+  await page.getByRole('link', { name: 'Todas as faturas' }).click();
+  await expect(page.getByTestId('faturas').getByRole('listitem')).toHaveCount(2);
 
   // agora os lembretes estão liberados
-  await page.getByRole('link', { name: 'Configurações' }).first().click();
+  await page.getByRole('button', { name: 'Empresa', exact: true }).click();
   await expect(page.getByText('Lembrete automático no WhatsApp')).toBeVisible();
 });
 

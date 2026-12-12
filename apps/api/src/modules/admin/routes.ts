@@ -6,6 +6,14 @@ import { authenticate, invalidateTenantStatus, requireSuperAdmin } from '../../h
 import { docs, IdParams, parse } from '../../http/zod.js';
 import { audit } from '../../lib/audit.js';
 import { getUsage, PLANS, type PlanId } from '../billing/plans.js';
+import * as billing from '../billing/service.js';
+import { provider } from '../billing/profile.js';
+import { lastCheck, runCheck } from '../../lib/efi/check.js';
+import { EfiError } from '../../lib/efi/errors.js';
+import { certificateInfo, credential, ENVIRONMENTS, environment, normalizeEnv, readCertificate, storeCredential, webhookUrl, type EfiEnvironment } from '../../lib/efi/settings.js';
+import { getSetting, putSetting } from '../../lib/platform-settings.js';
+import { AppError } from '../../lib/errors.js';
+import { env } from '../../config/env.js';
 
 /** Painel do dono do SaaS (você): gerencia todas as empresas clientes. */
 export default async function adminRoutes(app: FastifyInstance) {
@@ -38,4 +46,111 @@ export default async function adminRoutes(app: FastifyInstance) {
     await audit(id, req.auth.userId, 'admin.tenant.update', b);
     return t;
   });
+
+  // ---------- cobrança: Efí Bank ----------
+  const envState = async (e: EfiEnvironment) => {
+    const id = await credential('client_id', e);
+    return {
+      clientId: id ? `${id.slice(0, 12)}…${id.slice(-4)}` : null,
+      hasClientSecret: !!(await credential('client_secret', e)),
+      pixKey: await credential('pix_key', e),
+      certificate: await certificateInfo(e),
+      lastCheck: await lastCheck(e),
+      fromEnvVars: normalizeEnv(env.EFI_ENVIRONMENT) === e && !!env.EFI_CLIENT_ID,
+    };
+  };
+
+  app.get('/admin/billing', docs({ tags: ['admin'], summary: 'Configuração da cobrança (Efí)' }), async () => ({
+    provider: await provider(),
+    manualInstructions: await billing.manualInstructions(),
+    environment: await environment(),
+    environments: { production: await envState('production'), sandbox: await envState('sandbox') },
+    webhookUrl: (await webhookUrl()).replace(/\/[^/]+$/, '/•••'),
+    lastWebhookAt: await getSetting('efi.last_webhook_at'),
+    lastCycleAt: await getSetting('billing.last_cycle_at'),
+    allowSimulated: env.BILLING_ALLOW_SIMULATED_PAYMENTS === 'true',
+  }));
+
+  const BillingPatch = z.object({
+    provider: z.enum(['efi', 'manual']).optional(),
+    manualInstructions: z.string().max(2000).optional(),
+    environment: z.enum(['production', 'sandbox']).optional(),
+    credentials: z
+      .object({
+        environment: z.enum(['production', 'sandbox']),
+        clientId: z.string().trim().max(200).optional(),
+        /** vazio = mantém o atual */
+        clientSecret: z.string().trim().max(300).optional(),
+        pixKey: z.string().trim().max(120).optional(),
+      })
+      .optional(),
+  });
+  app.put('/admin/billing', docs({ tags: ['admin'], summary: 'Salvar configuração da cobrança', body: BillingPatch }), async (req) => {
+    const b = parse(BillingPatch, req.body);
+    if (b.provider) await putSetting('billing.provider', b.provider);
+    if (b.manualInstructions !== undefined) await putSetting('billing.manual_instructions', b.manualInstructions);
+    if (b.environment) await putSetting('efi.environment', b.environment);
+    if (b.credentials) {
+      const c = b.credentials;
+      if (c.clientId !== undefined) await storeCredential(c.environment, 'client_id', c.clientId || null);
+      if (c.clientSecret) await storeCredential(c.environment, 'client_secret', c.clientSecret);
+      if (c.pixKey !== undefined) await storeCredential(c.environment, 'pix_key', c.pixKey || null);
+    }
+    await audit(null, req.auth.userId, 'admin.billing.update', { provider: b.provider, environment: b.environment, credentials: b.credentials ? { environment: b.credentials.environment, fields: Object.keys(b.credentials).filter((k) => k !== 'environment') } : undefined });
+    return { ok: true };
+  });
+
+  const Cert = z.object({ environment: z.enum(['production', 'sandbox']), fileBase64: z.string().min(10).max(200_000), password: z.string().max(200).optional().default('') });
+  app.post('/admin/billing/certificate', docs({ tags: ['admin'], summary: 'Enviar o certificado (.p12 ou .pem) da aplicação da Efí', body: Cert }), async (req) => {
+    const b = parse(Cert, req.body);
+    try {
+      const [cert, key] = await readCertificate(Buffer.from(b.fileBase64, 'base64'), b.password);
+      await storeCredential(b.environment, 'certificate', cert);
+      await storeCredential(b.environment, 'private_key', key);
+    } catch (e) {
+      if (e instanceof EfiError) throw new AppError(400, e.message, 'invalid_certificate');
+      throw e;
+    }
+    await audit(null, req.auth.userId, 'admin.billing.certificate', { environment: b.environment });
+    return { certificate: await certificateInfo(b.environment) };
+  });
+
+  app.delete('/admin/billing/certificate/:env', docs({ tags: ['admin'], summary: 'Remover o certificado de um ambiente' }), async (req) => {
+    const e = normalizeEnv((req.params as { env?: string }).env);
+    await storeCredential(e, 'certificate', null);
+    await storeCredential(e, 'private_key', null);
+    return { ok: true };
+  });
+
+  app.post('/admin/billing/test', docs({ tags: ['admin'], summary: 'Testar a conexão com a Efí e registrar os avisos de Pix' }), async () => runCheck());
+
+  app.post('/admin/billing/cycle', docs({ tags: ['admin'], summary: 'Rodar agora o ciclo de cobrança (renovar, atrasos, conferir)' }), async () => billing.runCycle());
+
+  app.get('/admin/invoices', docs({ tags: ['admin'], summary: 'Faturas de todas as empresas' }), async () => {
+    const rows = await db
+      .select({ i: schema.invoices, tenantName: schema.tenants.name })
+      .from(schema.invoices)
+      .innerJoin(schema.tenants, eq(schema.tenants.id, schema.invoices.tenantId))
+      .orderBy(desc(schema.invoices.createdAt))
+      .limit(300);
+    return rows.map(({ i, tenantName }) => ({
+      id: i.id, number: i.number, tenantId: i.tenantId, tenantName, description: billing.describe(i), amountCents: i.amountCents,
+      status: i.status, providerStatus: i.providerStatus, provider: i.provider, dueDate: i.dueDate, paidAt: i.paidAt, paymentMethod: i.paymentMethod,
+      issueError: ((i.metadata ?? {}) as Record<string, unknown>).issue_error ?? null,
+    }));
+  });
+
+  const InvAction = z.object({ id: z.string().uuid(), action: z.enum(['mark-paid', 'cancel', 'reissue', 'sync']) });
+  app.post('/admin/invoices/:id/:action', docs({ tags: ['admin'], summary: 'Ação numa fatura: marcar paga, cancelar, nova cobrança, conferir' }), async (req) => {
+    const { id, action } = parse(InvAction, req.params);
+    const inv = await billing.getInvoice(id);
+    if (!inv) throw new AppError(404, 'Fatura não encontrada');
+    if (action === 'mark-paid') await billing.markPaid(inv, inv.amountCents, 'MANUAL', new Date(), req.auth.userId ?? null);
+    if (action === 'cancel') await billing.cancelInvoice(inv, req.auth.userId ?? null);
+    if (action === 'reissue') await billing.reissue(inv);
+    if (action === 'sync') await billing.sync(inv);
+    return billing.invoiceView((await billing.getInvoice(id))!);
+  });
+
+  void ENVIRONMENTS;
 }

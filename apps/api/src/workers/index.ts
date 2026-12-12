@@ -7,7 +7,8 @@ import { hmacSign } from '../lib/crypto.js';
 import { logger } from '../lib/logger.js';
 import { registry } from '../lib/metrics.js';
 import { newRedis } from '../lib/redis.js';
-import { sendWaCommand, type CalendarJob, type ReminderJob, type WebhookJob } from '../lib/queues.js';
+import { billingQueue, sendWaCommand, type BillingJob, type CalendarJob, type ReminderJob, type WebhookJob } from '../lib/queues.js';
+import * as billing from '../modules/billing/service.js';
 import { assertPublicUrl } from '../lib/ssrf.js';
 import { calendarFor } from '../modules/google/google.js';
 import { dateLabel } from '../modules/scheduling/slots.js';
@@ -136,6 +137,18 @@ async function processWebhook(job: WebhookJob) {
   return res.status;
 }
 
+async function processBilling(job: BillingJob) {
+  if (job.kind === 'cycle') {
+    const r = await billing.runCycle();
+    log.info(r, 'ciclo de cobrança');
+    return r;
+  }
+  const inv = await billing.getInvoice(job.invoiceId);
+  if (!inv || inv.status !== 'open') return null;
+  const r = await billing.sync(inv, job.amountPaidCents ?? null);
+  return { status: r.status };
+}
+
 export async function startWorkers() {
   const opts = { connection: newRedis() };
   const workers = [
@@ -143,7 +156,10 @@ export async function startWorkers() {
     new Worker<CalendarJob>('calendar', (j) => processCalendar(j.data), { ...opts, concurrency: 3 }),
     new Worker<WebhookJob>('webhooks', (j) => processWebhook(j.data), { ...opts, concurrency: 10 }),
     new Worker<Mail>('emails', (j) => sendMail(j.data), { ...opts, concurrency: 3 }),
+    new Worker<BillingJob>('billing', (j) => processBilling(j.data), { ...opts, concurrency: 2 }),
   ];
+  // ciclo de cobrança a cada 15 min: renova, marca atrasos/suspende e confere as faturas na Efí
+  await billingQueue.upsertJobScheduler('billing-cycle', { every: 15 * 60_000 }, { name: 'cycle', data: { kind: 'cycle' }, opts: { removeOnComplete: 50, removeOnFail: 100 } });
   for (const w of workers) w.on('failed', (job, err) => log.warn({ queue: w.name, job: job?.id, err: err.message }, 'job falhou'));
 
   const srv = createServer(async (req, res) => {
@@ -156,7 +172,7 @@ export async function startWorkers() {
     () => log.info('SMTP ok'),
     (err) => log.error({ err: err.message }, 'SMTP não conectou: confira SMTP_HOST/SMTP_USER/SMTP_PASS (no Gmail, use uma senha de app)'),
   );
-  log.info('workers iniciados (lembretes, google agenda, webhooks, e-mails)');
+  log.info('workers iniciados (lembretes, google agenda, webhooks, e-mails, cobrança)');
   return async () => {
     await Promise.all(workers.map((w) => w.close()));
     srv.close();

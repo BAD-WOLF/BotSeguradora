@@ -47,7 +47,13 @@ jobs:
       UPLOADS_DIR: /tmp/uploads
       # testes automáticos não mandam e-mail de verdade: o link fica na caixa de saída de testes
       EMAIL_TRANSPORT: outbox
-      BILLING_SELF_SERVE: "true"
+      # cobrança: começa no modo manual com pagamento simulado; o teste de fumaça liga a Efí
+      # (homologação) apontada para a Efí de teste local (apps/api/scripts/fake-efi.mjs)
+      BILLING_PROVIDER: manual
+      BILLING_ALLOW_SIMULATED_PAYMENTS: "true"
+      EFI_PIX_URL: http://localhost:4010
+      EFI_CHARGES_URL: http://localhost:4010
+      FAKE_EFI: http://localhost:4010
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,6 +75,7 @@ jobs:
           ENCRYPTION_KEY: Y2ktZW5jcnlwdGlvbi1rZXktY2ktZW5jcnlwdGlvbiE=
           FLOW_TEMPLATES_DIR: ${{ github.workspace }}/examples/flows
         run: |
+          nohup node scripts/fake-efi.mjs 4010 > /tmp/fake-efi.log 2>&1 &
           nohup node dist/main.js all > /tmp/api.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:3000/api/health && break; sleep 1; done
       - name: Teste de fumaça da API
@@ -91,7 +98,7 @@ jobs:
           retention-days: 7
       - name: Logs da API
         if: failure()
-        run: cat /tmp/api.log
+        run: cat /tmp/api.log; echo ----- Efí de teste; cat /tmp/fake-efi.log || true
 
   docker:
     name: Build das imagens Docker

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Card, cx, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea } from '../components/ui';
 import { api, brl } from '../lib/api';
+import { BillingProfileForm } from '../components/billing/BillingProfileForm';
+import { dueLabel, maskDocument, maskPhone, STATUS_LABEL, useBillingProfile, useInvoices, useSubscription } from '../lib/billing';
 import { Icon } from '../components/icons';
 import { useAuth } from '../lib/auth';
 import type { Usage, User } from '../lib/types';
@@ -14,7 +16,7 @@ type Tab = (typeof tabs)[number][0];
 
 export default function SettingsPage() {
   const [params] = useSearchParams();
-  const [tab, setTab] = useState<Tab>(params.get('google') ? 'google' : 'company');
+  const [tab, setTab] = useState<Tab>(params.get('google') ? 'google' : params.get('aba') === 'plano' ? 'plan' : 'company');
   return (
     <>
       <PageHeader title="Configurações" />
@@ -276,7 +278,18 @@ function ApiAndWebhooks() {
 
 function Plan() {
   const usage = useQuery({ queryKey: ['usage'], queryFn: () => api<Usage>('/billing/usage') });
+  const { user } = useAuth();
+  const canBuy = user?.role === 'owner' || user?.role === 'admin';
+  const sub = useSubscription();
+  const invoices = useInvoices();
+  const qc = useQueryClient();
+  const [editProfile, setEditProfile] = useState(false);
+  const cancel = useMutation({
+    mutationFn: (stop: boolean) => api(stop ? '/billing/cancel' : '/billing/resume', { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['subscription'] }),
+  });
   const u = usage.data;
+  const s = sub.data;
   const bar = (k: string, label: string) => {
     const used = u?.usage[k] ?? 0;
     const max = Number(u?.limits[k] ?? 1);
@@ -288,20 +301,89 @@ function Plan() {
       </div>
     );
   };
+  const paid = s && s.plan !== 'trial' && s.currentPeriodEnd;
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card title={`Seu plano: ${String(u?.limits.name ?? '')}`}>
         <div className="space-y-3">{bar('instances', 'Números de WhatsApp')}{bar('resources', 'Profissionais / recursos')}{bar('users', 'Acessos ao painel')}{bar('flows', 'Robôs')}{bar('monthlyMessages', 'Mensagens do robô no mês')}</div>
       </Card>
-      <Card title="Mudar de plano">
-        <p className="text-sm text-zinc-600">Veja o que cada plano inclui, compare lado a lado e mude quando quiser.</p>
-        <Link to="/planos" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-solid-hover">
-          <Icon name="crown" className="h-4 w-4" /> Ver planos
-        </Link>
+      <Card title="Assinatura">
+        {s && (
+          <div className="space-y-3 text-sm" data-testid="assinatura">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-600">Situação</span>
+              <Badge color={s.status === 'active' ? 'green' : s.status === 'past_due' ? 'yellow' : 'red'}>{s.plan === 'trial' && s.status === 'active' ? 'Teste grátis' : STATUS_LABEL[s.status]}</Badge>
+            </div>
+            {paid && (
+              <div className="flex justify-between gap-2"><span className="text-zinc-600">{s.cancelAtPeriodEnd ? 'Termina em' : 'Próxima fatura'}</span><span className="font-medium">{new Date(s.currentPeriodEnd!).toLocaleDateString('pt-BR')} ({s.interval === 'yearly' ? 'anual' : 'mensal'})</span></div>
+            )}
+            {s.pendingPlan && <p className="rounded-lg bg-zinc-100 p-3 text-zinc-700">Na renovação, muda para o plano {PLAN_NAMES[s.pendingPlan] ?? s.pendingPlan} ({s.pendingInterval === 'yearly' ? 'anual' : 'mensal'}).</p>}
+            {s.openInvoiceId && (
+              <Link to={`/planos/fatura/${s.openInvoiceId}`} className="flex items-center justify-between rounded-lg bg-amber-50 p-3 font-semibold text-amber-900 hover:bg-amber-100">
+                Você tem uma fatura em aberto <Icon name="chevronRight" className="h-4 w-4" />
+              </Link>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Link to="/planos" className="inline-flex items-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-solid-hover">
+                <Icon name="crown" className="h-4 w-4" /> {s.plan === 'trial' ? 'Assinar um plano' : 'Mudar de plano'}
+              </Link>
+              {canBuy && paid && !s.cancelAtPeriodEnd && s.status !== 'cancelled' && (
+                <Button variant="ghost" onClick={() => confirm('Cancelar a assinatura? Ela continua valendo até o fim do período já pago.') && cancel.mutate(true)}>Cancelar assinatura</Button>
+              )}
+              {canBuy && s.cancelAtPeriodEnd && <Button variant="secondary" onClick={() => cancel.mutate(false)}>Continuar assinando</Button>}
+            </div>
+            <ErrorText error={cancel.error} />
+          </div>
+        )}
+      </Card>
+      {canBuy && (
+        <Card title="Dados para a fatura" actions={!editProfile && <Button variant="ghost" size="sm" onClick={() => setEditProfile(true)}>Editar</Button>}>
+          {editProfile ? <BillingProfileForm onSaved={() => setEditProfile(false)} /> : <ProfileSummary />}
+        </Card>
+      )}
+      <Card title="Faturas">
+        {invoices.data?.length ? (
+          <ul className="divide-y divide-zinc-100 text-sm" data-testid="faturas">
+            {invoices.data.map((i) => (
+              <li key={i.id}>
+                <Link to={`/planos/fatura/${i.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:text-brand-700">
+                  <span>
+                    <span className="block font-medium">{i.number} · {i.description}</span>
+                    <span className="text-xs text-zinc-500">{i.status === 'paid' && i.paidAt ? `Paga em ${new Date(i.paidAt).toLocaleDateString('pt-BR')}` : `Vence em ${dueLabel(i.dueDate)}`}</span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block font-semibold">{brl(i.amountCents)}</span>
+                    <Badge color={i.status === 'paid' ? 'green' : i.status === 'void' ? 'gray' : i.overdue ? 'red' : 'yellow'}>{i.status === 'paid' ? 'Paga' : i.status === 'void' ? 'Cancelada' : i.overdue ? 'Vencida' : 'Em aberto'}</Badge>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-zinc-500">Nenhuma fatura ainda.</p>
+        )}
       </Card>
     </div>
   );
 }
+
+function ProfileSummary() {
+  const q = useBillingProfile();
+  const p = q.data?.profile;
+  if (!p) return null;
+  if (!p.name) return <p className="text-sm text-zinc-500">Ainda não preenchido. Pedimos na hora de assinar.</p>;
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+      <dt className="text-zinc-500">Nome</dt><dd>{p.name}</dd>
+      <dt className="text-zinc-500">CPF/CNPJ</dt><dd>{maskDocument(p.document)}</dd>
+      <dt className="text-zinc-500">E-mail</dt><dd>{p.email}</dd>
+      {p.phone && (<><dt className="text-zinc-500">Telefone</dt><dd>{maskPhone(p.phone)}</dd></>)}
+      {p.paymentMethod && (<><dt className="text-zinc-500">Pagamento</dt><dd>{p.paymentMethod === 'pix' ? 'Pix' : 'Boleto'}</dd></>)}
+    </dl>
+  );
+}
+
+const PLAN_NAMES: Record<string, string> = { starter: 'Essencial', pro: 'Profissional', business: 'Equipe', enterprise: 'Rede' };
 
 function Account() {
   const [f, setF] = useState({ current: '', next: '' });

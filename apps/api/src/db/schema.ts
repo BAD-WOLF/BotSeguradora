@@ -1,12 +1,14 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
   primaryKey,
+  serial,
   text,
   timestamp,
   uniqueIndex,
@@ -63,6 +65,20 @@ export const tenants = pgTable('tenants', {
   settings: jsonb('settings').$type<TenantSettings>().notNull().default({}),
   trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
   billingCustomerId: text('billing_customer_id'),
+  /** dados de quem paga (nome, CPF/CNPJ, e-mail, telefone, forma de pagamento), criptografados */
+  billingProfile: text('billing_profile'),
+  /** monthly | yearly */
+  billingInterval: text('billing_interval'),
+  currentPeriodStart: timestamp('current_period_start', { withTimezone: true }),
+  currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
+  /** troca de plano/ciclo agendada para a próxima renovação (descer de plano, mensal <-> anual) */
+  pendingPlan: planEnum('pending_plan'),
+  pendingInterval: text('pending_interval'),
+  cancelAtPeriodEnd: boolean('cancel_at_period_end').notNull().default(false),
+  /** fatura de renovação vencida desde (suspende depois de BILLING_SUSPEND_AFTER_DAYS) */
+  pastDueSince: timestamp('past_due_since', { withTimezone: true }),
+  /** conta cortesia: renova sem cobrar */
+  billingExempt: boolean('billing_exempt').notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -404,3 +420,52 @@ export const auditLogs = pgTable(
   },
   (t) => [index('audit_tenant_idx').on(t.tenantId, t.createdAt)],
 );
+
+/** Faturas da assinatura: cada uma vira uma cobrança Pix (cobv) ou um boleto com Pix na Efí. */
+export const invoices = pgTable(
+  'invoices',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    /** número sequencial, para o "VG000001A" que aparece para o cliente */
+    seq: serial('seq').notNull(),
+    number: text('number'),
+    /** subscription (período do plano) | upgrade (diferença proporcional) */
+    type: text('type').notNull(),
+    plan: planEnum('plan').notNull(),
+    billingInterval: text('billing_interval').notNull(),
+    periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
+    periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    lines: jsonb('lines').$type<{ code: string; description: string; amountCents: number }[]>().notNull().default([]),
+    /** open | paid | void */
+    status: text('status').notNull().default('open'),
+    dueDate: date('due_date', { mode: 'string' }).notNull(),
+    /** efi | manual */
+    provider: text('provider').notNull(),
+    /** txid (Pix) ou charge_id (boleto) */
+    providerReference: text('provider_reference'),
+    providerStatus: text('provider_status'),
+    /** pix_copia_e_cola, linha_digitavel, boleto_url, instructions */
+    paymentDetails: jsonb('payment_details').$type<Record<string, string>>(),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    amountPaidCents: integer('amount_paid_cents'),
+    paymentMethod: text('payment_method'),
+    syncedAt: timestamp('synced_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('invoices_tenant_idx').on(t.tenantId, t.createdAt),
+    index('invoices_open_idx').on(t.status, t.dueDate),
+    uniqueIndex('invoices_provider_ref_uq').on(t.provider, t.providerReference),
+  ],
+);
+
+/** Configurações do dono da plataforma (credenciais da Efí por ambiente etc.), valores criptografados. */
+export const platformSettings = pgTable('platform_settings', {
+  key: text('key').primaryKey(),
+  value: text('value'),
+  updatedAt: updatedAt(),
+});

@@ -5,25 +5,13 @@ import { randomToken, sha256 } from '../../lib/crypto.js';
 import { AppError } from '../../lib/errors.js';
 import type { Mail } from '../../lib/mailer.js';
 import { emailQueue } from '../../lib/queues.js';
+import { BRAND } from '../../lib/brand.js';
+import { emailLayout } from '../../lib/email-layout.js';
 
-const BRAND = 'Vagalu';
 const TTL = { verify: 48 * 3600_000, reset: 60 * 60_000 } as const;
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-/** E-mail simples e legível em qualquer aplicativo (tabelas + estilos inline). */
 function layout(title: string, intro: string, button: string, link: string, outro: string): Pick<Mail, 'html' | 'text'> {
-  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;padding:32px">
-<tr><td style="font-size:22px;font-weight:800;color:#0f766e">${BRAND.slice(0, -1)}<span style="color:#ff6b4a">${BRAND.slice(-1)}</span></td></tr>
-<tr><td style="padding-top:20px;font-size:20px;font-weight:700">${esc(title)}</td></tr>
-<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${esc(intro)}</td></tr>
-<tr><td style="padding:28px 0"><a href="${esc(link)}" style="background:#0f766e;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 24px;border-radius:12px;display:inline-block">${esc(button)}</a></td></tr>
-<tr><td style="font-size:13px;line-height:1.5;color:#71717a">${esc(outro)}<br><br>Se o botão não funcionar, copie e cole este endereço no navegador:<br><span style="word-break:break-all;color:#0f766e">${esc(link)}</span></td></tr>
-</table></td></tr></table></body></html>`;
-  const text = `${title}\n\n${intro}\n\n${button}: ${link}\n\n${outro}`;
-  return { html, text };
+  return emailLayout({ title, intro, button: { label: button, link }, outro });
 }
 
 async function issueToken(userId: string, kind: 'verify' | 'reset'): Promise<string> {
@@ -56,8 +44,8 @@ export async function sendVerification(user: { id: string; name: string; email: 
   const link = `${env.WEB_URL}/verificar-email?token=${encodeURIComponent(token)}`;
   await queue({
     to: user.email,
-    subject: `Confirme seu e-mail no ${BRAND}`,
-    ...layout(`Oi, ${user.name.split(' ')[0]}! Confirme seu e-mail`, `Falta só um passo para começar a usar o ${BRAND}: toque no botão abaixo para confirmar que este e-mail é seu.`, 'Confirmar meu e-mail', link, 'O link vale por 48 horas. Se você não criou uma conta, ignore este e-mail.'),
+    subject: `Confirme seu e-mail no ${BRAND.name}`,
+    ...layout(`Oi, ${user.name.split(' ')[0]}! Confirme seu e-mail`, `Falta só um passo para começar a usar o ${BRAND.name}: toque no botão abaixo para confirmar que este e-mail é seu.`, 'Confirmar meu e-mail', link, 'O link vale por 48 horas. Se você não criou uma conta, ignore este e-mail.'),
   });
 }
 
@@ -66,7 +54,7 @@ export async function sendPasswordReset(user: { id: string; name: string; email:
   const link = `${env.WEB_URL}/redefinir-senha?token=${encodeURIComponent(token)}`;
   await queue({
     to: user.email,
-    subject: `Redefinir sua senha do ${BRAND}`,
+    subject: `Redefinir sua senha do ${BRAND.name}`,
     ...layout('Vamos criar uma senha nova', `Recebemos um pedido para redefinir a senha da sua conta. Toque no botão para escolher uma senha nova.`, 'Criar senha nova', link, 'O link vale por 1 hora e só pode ser usado uma vez. Se não foi você, ignore este e-mail: sua senha continua a mesma.'),
   });
 }

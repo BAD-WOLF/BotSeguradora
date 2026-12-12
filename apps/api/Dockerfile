@@ -14,7 +14,7 @@ RUN npm run build -w @vagalu/flow-engine && npm run build -w @vagalu/api
 RUN npm prune --omit=dev --workspace @vagalu/flow-engine --workspace @vagalu/api --include-workspace-root
 
 FROM node:22-alpine AS runtime
-RUN apk add --no-cache tini
+RUN apk add --no-cache tini openssl
 ENV NODE_ENV=production \
     FLOW_TEMPLATES_DIR=/app/examples/flows
 WORKDIR /app

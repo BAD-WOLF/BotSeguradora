@@ -93,10 +93,22 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/verify-email" 
 [ "$code" = 400 ] || fail "link de confirmação usado duas vezes ($code)"
 echo "ok cadastro só Gmail + confirmação de e-mail"
 
-# planos: o Essencial (entrada) bloqueia fotos no robô no servidor, o Profissional libera
+# planos e cobrança. A API do CI roda com BILLING_PROVIDER=manual e BILLING_ALLOW_SIMULATED_PAYMENTS=true;
+# depois o Admin troca para a Efí (homologação), apontada para a Efí de teste (scripts/fake-efi.mjs).
 j3() { curl -sS -H "authorization: Bearer $T3" -H 'content-type: application/json' "$@"; }
-j3 -X POST "$BASE/billing/checkout" -d '{"plan":"starter","cycle":"monthly"}' | jq -e '.changed == true and .plan == "starter"' >/dev/null || fail "mudar para o Essencial"
+code=$(j3 -o /dev/null -w '%{http_code}' -X POST "$BASE/billing/checkout" -d '{"plan":"starter","cycle":"monthly"}')
+[ "$code" = 400 ] || fail "contratou sem dados de cobrança ($code)"
+code=$(j3 -o /dev/null -w '%{http_code}' -X PUT "$BASE/billing/profile" -d '{"name":"Cliente CI","document":"111.111.111-11","email":"ci@gmail.com","phone":"11988887777","paymentMethod":"pix"}')
+[ "$code" = 400 ] || fail "aceitou CPF inválido ($code)"
+j3 -X PUT "$BASE/billing/profile" -d '{"name":"Cliente CI","document":"529.982.247-25","email":"ci@gmail.com","phone":"(11) 98888-7777","paymentMethod":"pix"}' | jq -e '.missing == []' >/dev/null || fail "dados de cobrança"
+CK=$(j3 -X POST "$BASE/billing/checkout" -d '{"plan":"starter","cycle":"monthly"}')
+jq -e '.action == "checkout" and .invoice.status == "open" and .invoice.amountCents == 4990 and .invoice.rail == "manual" and .invoice.canSimulate == true' <<<"$CK" >/dev/null || fail "fatura do Essencial: $CK"
+INV=$(jq -r .invoice.id <<<"$CK")
+j3 "$BASE/billing/usage" | jq -e '.plan != "starter"' >/dev/null || fail "liberou o plano antes de pagar"
+SIM=$(j3 -X POST "$BASE/billing/invoices/$INV/simulate"); jq -e '.status == "paid"' <<<"$SIM" >/dev/null || fail "simular pagamento: $SIM"
 j3 "$BASE/billing/usage" | jq -e '.plan == "starter" and .limits.images == false and .limits.reminders == false and .limits.priceCents == 4990' >/dev/null || fail "limites do Essencial"
+j3 "$BASE/billing/subscription" | jq -e '.status == "active" and .interval == "monthly" and .currentPeriodEnd != null' >/dev/null || fail "assinatura ativa"
+echo "ok fatura manual: emitida, paga (simulada) e plano liberado"
 UP3=$(curl -sS -X POST "$BASE/media" -H "authorization: Bearer $T3" -F "file=@$IMG"); MREF3=$(jq -r .ref <<<"$UP3")
 WITHIMG=$(jq -nc --arg img "$MREF3" '{kind:"menu-tree",name:"Com foto",greeting:"",menu:{type:"menu",id:"m",text:"Escolha:",options:[{id:"a",label:"Corte",image:$img,step:{type:"end",id:"e",text:"ok"}}]}}')
 FID=$(j3 "$BASE/flows" | jq -r '.[0].id')
@@ -107,10 +119,50 @@ code=$(j3 -o /dev/null -w '%{http_code}' -X PUT "$BASE/flows/$FID" -d "$(jq -nc 
 [ "$code" = 200 ] || fail "Essencial não salvou robô só com texto ($code)"
 code=$(j3 -o /dev/null -w '%{http_code}' -X POST "$BASE/flows" -d "$(jq -nc --arg s "$NOIMG" '{name:"Outro",source:$s}')")
 [ "$code" = 402 ] || fail "Essencial passou do limite de 1 robô ($code)"
-j3 -X POST "$BASE/billing/checkout" -d '{"plan":"pro","cycle":"yearly"}' | jq -e '.changed == true' >/dev/null || fail "mudar para o Profissional"
-code=$(j3 -o /dev/null -w '%{http_code}' -X PUT "$BASE/flows/$FID" -d "$(jq -nc --arg s "$WITHIMG" '{name:"Com foto",source:$s}')")
-[ "$code" = 200 ] || fail "Profissional não salvou foto no robô ($code)"
-echo "ok planos: Essencial bloqueia fotos, Profissional libera"
+j3 -X POST "$BASE/billing/checkout" -d '{"plan":"starter","cycle":"yearly"}' | jq -e '.action == "scheduled"' >/dev/null || fail "trocar para anual deveria valer na renovação"
+echo "ok planos: Essencial bloqueia fotos; mudar para anual fica para a renovação"
+
+# Efí (homologação) apontada para a Efí de teste
+if [ -n "${FAKE_EFI:-}" ]; then
+  CERTDIR=$(mktemp -d)
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "$CERTDIR/k.pem" -out "$CERTDIR/c.pem" -days 30 -subj /CN=ci-efi >/dev/null 2>&1
+  openssl pkcs12 -export -inkey "$CERTDIR/k.pem" -in "$CERTDIR/c.pem" -out "$CERTDIR/c.p12" -passout pass: >/dev/null 2>&1
+  json -X PUT "$BASE/admin/billing" -d '{"provider":"efi","environment":"sandbox","credentials":{"environment":"sandbox","clientId":"Client_Id_teste","clientSecret":"Client_Secret_teste","pixKey":"ci@sempraberto.com.br"}}' | jq -e .ok >/dev/null || fail "configurar Efí"
+  json -X POST "$BASE/admin/billing/certificate" -d "$(jq -nc --arg f "$(base64 -w0 "$CERTDIR/c.p12")" '{environment:"sandbox",fileBase64:$f,password:""}')" | jq -e '.certificate.subject != null' >/dev/null || fail "enviar certificado .p12"
+  T=$(json -X POST "$BASE/admin/billing/test")
+  jq -e '.boleto.status == "ok" and .pix.status == "ok" and .webhook.status == "skipped"' <<<"$T" >/dev/null || fail "teste de conexão da Efí: $T"
+  echo "ok Efí: credenciais, certificado .p12 e teste de conexão"
+
+  # Pix com vencimento: upgrade proporcional para o Profissional
+  CK=$(j3 -X POST "$BASE/billing/checkout" -d '{"plan":"pro","cycle":"monthly"}')
+  jq -e '.action == "upgrade" and .invoice.rail == "pix" and (.invoice.pixCode | startswith("000201")) and (.invoice.qrSvg | startswith("<svg")) and .invoice.amountCents > 0 and .invoice.amountCents <= 5000' <<<"$CK" >/dev/null || fail "fatura Pix: $CK"
+  INV=$(jq -r .invoice.id <<<"$CK"); TXID=$(curl -sS "$FAKE_EFI/_test/state" | jq -r '.cobv[-1].txid')
+  curl -sS -X POST "$FAKE_EFI/_test/pay/$TXID" >/dev/null
+  json -X POST "$BASE/admin/invoices/$INV/sync" | jq -e '.status == "paid" and .paymentMethod == "PIX"' >/dev/null || fail "baixa do Pix"
+  j3 "$BASE/billing/usage" | jq -e '.plan == "pro"' >/dev/null || fail "upgrade pelo Pix não liberou o Profissional"
+  code=$(j3 -o /dev/null -w '%{http_code}' -X PUT "$BASE/flows/$FID" -d "$(jq -nc --arg s "$WITHIMG" '{name:"Com foto",source:$s}')")
+  [ "$code" = 200 ] || fail "Profissional não salvou foto no robô ($code)"
+  echo "ok Efí Pix: cobrança com vencimento, QR Code, pagamento e upgrade"
+
+  # boleto com Pix: aviso da Efí (notification=<token>) -> fila -> conferência na Efí -> baixa
+  j3 -X PUT "$BASE/billing/profile" -d '{"name":"Cliente CI","document":"11.222.333/0001-81","email":"ci@gmail.com","phone":"(11) 98888-7777","paymentMethod":"boleto"}' >/dev/null
+  CK=$(j3 -X POST "$BASE/billing/checkout" -d '{"plan":"business","cycle":"monthly"}')
+  jq -e '.invoice.rail == "boleto" and (.invoice.boletoLine | length) > 10 and (.invoice.boletoUrl | startswith("https://"))' <<<"$CK" >/dev/null || fail "boleto: $CK"
+  INV=$(jq -r .invoice.id <<<"$CK"); CH=$(curl -sS "$FAKE_EFI/_test/state" | jq -r '.charges[-1].charge_id')
+  curl -sS "$FAKE_EFI/_test/state" | jq -e '.charges[-1] | (.notification_url | test("/api/billing/webhooks/efi/[^/]+/charges$"))' >/dev/null || fail "boleto sem endereço de aviso"
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/billing/webhooks/efi/token-errado-123/charges" -d notification=x)
+  [ "$code" = 404 ] || fail "aviso com token errado aceito ($code)"
+  curl -sS -X POST "$FAKE_EFI/_test/pay/$CH" | jq -e '.delivered == 200' >/dev/null || fail "aviso do boleto não entregue"
+  for i in $(seq 1 20); do ST=$(j3 "$BASE/billing/invoices/$INV" | jq -r .status); [ "$ST" = paid ] && break; sleep 1; done
+  [ "$ST" = paid ] || fail "boleto pago não deu baixa pelo aviso"
+  j3 "$BASE/billing/usage" | jq -e '.plan == "business"' >/dev/null || fail "boleto pago não liberou o Equipe"
+  echo "ok Efí boleto: aviso do banco, conferência e baixa"
+
+  j3 -X POST "$BASE/billing/cancel" | jq -e .ok >/dev/null && j3 "$BASE/billing/subscription" | jq -e '.cancelAtPeriodEnd == true' >/dev/null || fail "cancelar no fim do período"
+  j3 -X POST "$BASE/billing/resume" | jq -e .ok >/dev/null || fail "desistir do cancelamento"
+  json -X PUT "$BASE/admin/billing" -d '{"provider":"manual"}' >/dev/null
+  echo "ok cancelamento no fim do período"
+fi
 
 curl -sS -X POST "$BASE/auth/forgot-password" -H 'content-type: application/json' -d "{\"email\":\"$GM\"}" | jq -e .ok >/dev/null || fail "esqueci senha"
 curl -sS -X POST "$BASE/auth/forgot-password" -H 'content-type: application/json' -d '{"email":"naoexiste123@gmail.com"}' | jq -e .ok >/dev/null || fail "esqueci senha revela conta"
