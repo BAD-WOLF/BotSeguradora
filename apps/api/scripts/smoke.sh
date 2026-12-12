@@ -174,7 +174,70 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/login" -H 'con
 [ "$code" = 401 ] || fail "senha antiga ainda entra ($code)"
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/login" -H 'content-type: application/json' -d "{\"email\":\"$GM\",\"password\":\"novasenha456\"}")
 [ "$code" = 200 ] || fail "senha nova não entra ($code)"
-echo "ok esqueci/redefinir senha"
+R=$(curl -sS "$BASE/services" -H "authorization: Bearer $T3")
+jq -e '.error == "session_revoked"' <<<"$R" >/dev/null || fail "token de antes da redefinição de senha continua valendo: $R"
+echo "ok esqueci/redefinir senha (e o token antigo deixa de valer na hora)"
+T3=$(curl -sS -X POST "$BASE/auth/login" -H 'content-type: application/json' -d "{\"email\":\"$GM\",\"password\":\"novasenha456\"}" | jq -r .accessToken)
+
+# ---------- segurança: tentativas de acesso indevido ----------
+# outra empresa: conversa, mensagens e contato do cliente de outra empresa não aparecem
+CONV=$(json "$BASE/conversations" | jq -r '.[0].id'); CID=$(json "$BASE/contacts" | jq -r '.[0].id')
+[ "$CONV" != null ] && [ "$CID" != null ] || fail "demo sem conversa para o teste"
+code=$(j3 -o /dev/null -w '%{http_code}' "$BASE/conversations/$CONV/messages"); [ "$code" = 404 ] || fail "leu mensagens de outra empresa ($code)"
+code=$(j3 -o /dev/null -w '%{http_code}' -X POST "$BASE/conversations/$CONV/reply" -d '{"text":"oi"}'); [ "$code" = 404 ] || fail "respondeu conversa de outra empresa ($code)"
+code=$(j3 -o /dev/null -w '%{http_code}' "$BASE/contacts/$CID/export"); [ "$code" = 404 ] || fail "exportou contato de outra empresa ($code)"
+R=$(j3 -X POST "$BASE/appointments" -d "{\"contactId\":\"$CID\",\"start\":\"2030-01-07T13:00:00Z\"}")
+jq -e '.message == "Contato inválido"' <<<"$R" >/dev/null || fail "agendamento aceitou contato de outra empresa: $R"
+j3 "$BASE/tenant" | jq -e 'has("billingProfile") | not' >/dev/null || fail "/tenant expõe dados de cobrança"
+echo "ok isolamento entre empresas (conversas, mensagens, contatos, agenda)"
+
+# força bruta: 10 senhas erradas na mesma conta bloqueiam, mesmo trocando o IP informado no X-Forwarded-For
+LK="lock$(date +%s)@gmail.com"
+for i in $(seq 1 10); do curl -s -o /dev/null -X POST "$BASE/auth/login" -H 'content-type: application/json' -H "x-forwarded-for: 203.0.113.$i" -d "{\"email\":\"$LK\",\"password\":\"errada$i\"}"; done
+R=$(curl -sS -X POST "$BASE/auth/login" -H 'content-type: application/json' -H 'x-forwarded-for: 198.51.100.7' -d "{\"email\":\"$LK\",\"password\":\"outra\"}")
+jq -e '.error == "account_locked"' <<<"$R" >/dev/null || fail "conta não bloqueou depois de 10 senhas erradas: $R"
+echo "ok bloqueio de força bruta por conta"
+
+# métricas não ficam abertas na internet
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/metrics"); [ "$code" = 404 ] || fail "/api/metrics aberto ($code)"
+
+# refresh token copiado: reapresentar um token já trocado encerra todas as sessões da pessoa
+JAR=$(mktemp)
+curl -sS -c "$JAR" -X POST "$BASE/auth/login" -H 'content-type: application/json' -d "{\"email\":\"$GM\",\"password\":\"novasenha456\"}" >/dev/null
+OLD=$(awk '$6 == "ab_refresh" {print $7}' "$JAR")
+curl -sS -b "$JAR" -c "$JAR" -X POST "$BASE/auth/refresh" | jq -e .accessToken >/dev/null || fail "refresh"
+sleep 11
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/refresh" -H "cookie: ab_refresh=$OLD"); [ "$code" = 401 ] || fail "refresh token reaproveitado ($code)"
+code=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X POST "$BASE/auth/refresh"); [ "$code" = 401 ] || fail "sessão continuou depois do roubo do refresh token ($code)"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/services" -H "authorization: Bearer $T3"); [ "$code" = 401 ] || fail "access token continuou depois do roubo ($code)"
+echo "ok refresh token roubado derruba todas as sessões"
+T3=$(curl -sS -X POST "$BASE/auth/login" -H 'content-type: application/json' -d "{\"email\":\"$GM\",\"password\":\"novasenha456\"}" | jq -r .accessToken)
+
+# pessoa da equipe desativada perde o acesso na hora (token e tempo real)
+AG="atendente$(date +%s)@gmail.com"
+AGID=$(j3 -X POST "$BASE/users" -d "{\"name\":\"Atendente\",\"email\":\"$AG\",\"password\":\"senhaatendente1\",\"role\":\"agent\"}" | jq -r .id)
+[ "$AGID" != null ] || fail "criar atendente"
+TA=$(curl -sS -X POST "$BASE/auth/login" -H 'content-type: application/json' -d "{\"email\":\"$AG\",\"password\":\"senhaatendente1\"}" | jq -r .accessToken)
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/auth/me" -H "authorization: Bearer $TA"); [ "$code" = 200 ] || fail "atendente não entrou ($code)"
+j3 -X PATCH "$BASE/users/$AGID" -d '{"active":false}' >/dev/null
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/auth/me" -H "authorization: Bearer $TA"); [ "$code" = 401 ] || fail "atendente desativado continuou com acesso ($code)"
+echo "ok desativar alguém da equipe corta o acesso na hora"
+
+if [ -n "${FAKE_EFI:-}" ]; then
+  # webhook não pode apontar para a rede interna (SSRF)
+  for u in "https://127.0.0.1/x" "https://169.254.169.254/latest/meta-data" "http://example.com/x" "https://localhost/x"; do
+    code=$(j3 -o /dev/null -w '%{http_code}' -X POST "$BASE/webhooks" -d "{\"url\":\"$u\"}"); [ "$code" = 400 ] || fail "webhook aceitou $u ($code)"
+  done
+  echo "ok webhooks não alcançam a rede interna"
+
+  # chave de API deixa de valer quando a empresa desce para um plano sem API
+  KEY=$(j3 -X POST "$BASE/api-keys" -d '{"name":"ci"}' | jq -r .key)
+  code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/services" -H "x-api-key: $KEY"); [ "$code" = 200 ] || fail "chave de API no Equipe ($code)"
+  TID3=$(j3 "$BASE/auth/me" | jq -r .tenant.id)
+  json -X PATCH "$BASE/admin/tenants/$TID3" -d '{"plan":"starter"}' >/dev/null
+  code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/services" -H "x-api-key: $KEY"); [ "$code" = 402 ] || fail "chave de API continuou no Essencial ($code)"
+  echo "ok chave de API respeita o plano"
+fi
 
 curl -sf "$BASE/docs/json" | jq -e '.paths | length > 30' >/dev/null || fail swagger
 echo "ok swagger"

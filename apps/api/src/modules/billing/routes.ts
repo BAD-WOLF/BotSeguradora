@@ -90,7 +90,7 @@ export default async function billingRoutes(app: FastifyInstance) {
   });
 
   // ---------- faturas ----------
-  app.get('/billing/invoices', { preHandler: authenticate, ...docs({ tags: ['billing'], summary: 'Faturas da empresa' }) }, async (req) => {
+  app.get('/billing/invoices', { ...owner, ...docs({ tags: ['billing'], summary: 'Faturas da empresa' }) }, async (req) => {
     const rows = await db.select().from(schema.invoices).where(eq(schema.invoices.tenantId, req.auth.tenantId)).orderBy(desc(schema.invoices.createdAt)).limit(100);
     return rows.map((i) => ({
       id: i.id,
@@ -110,12 +110,12 @@ export default async function billingRoutes(app: FastifyInstance) {
     return inv;
   };
 
-  app.get('/billing/invoices/:id', { preHandler: authenticate, ...docs({ tags: ['billing'], summary: 'Fatura com Pix/boleto para pagar', params: IdParams }) }, async (req) =>
+  app.get('/billing/invoices/:id', { ...owner, ...docs({ tags: ['billing'], summary: 'Fatura com Pix/boleto para pagar', params: IdParams }) }, async (req) =>
     billing.invoiceView(await load(parse(IdParams, req.params).id, req.auth.tenantId)),
   );
 
   // a tela de pagamento pergunta a cada poucos segundos; na Efí no máximo a cada 20 s
-  app.post('/billing/invoices/:id/check', { preHandler: authenticate, config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, ...docs({ tags: ['billing'], summary: 'Conferir o pagamento na Efí', params: IdParams }) }, async (req) =>
+  app.post('/billing/invoices/:id/check', { ...owner, config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, ...docs({ tags: ['billing'], summary: 'Conferir o pagamento na Efí', params: IdParams }) }, async (req) =>
     billing.invoiceView(await billing.checkFromScreen(await load(parse(IdParams, req.params).id, req.auth.tenantId))),
   );
 

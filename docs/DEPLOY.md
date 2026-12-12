@@ -77,13 +77,21 @@ Com `METRICS_TOKEN` definido, configure `authorization` no job `api` do Promethe
 
 ## 7. Backup e restauração
 
-O serviço `backup` faz `pg_dump` diário em `./backups` (7 diários, 4 semanais, 6 mensais). Copie essa pasta para fora
-do servidor (S3/Backblaze com `rclone`, por exemplo). Guarde a `ENCRYPTION_KEY` junto, em local seguro e separado.
+O serviço `backup` faz `pg_dump` diário em `./backups` (7 diários, 4 semanais, 6 mensais).
+
+**O dump tem as conversas e os contatos dos clientes em texto puro** (as sessões do WhatsApp e os tokens do Google vão
+criptografados). Nunca leve `./backups` para fora do servidor assim: gere a cópia criptografada e envie só ela.
 
 ```bash
 make backup-now
+BACKUP_PASSPHRASE='frase longa guardada fora do servidor' make backup-encrypt
+rclone copy backups/encrypted remoto:sempraberto        # S3, Backblaze B2, Google Drive...
 make restore FILE=backups/daily/sempraberto-20261210.sql.gz
+BACKUP_PASSPHRASE='...' make restore-encrypted FILE=backups/encrypted/sempraberto-20261210.sql.gz.enc
 ```
+
+Guarde a `ENCRYPTION_KEY` e a `BACKUP_PASSPHRASE` em local seguro e separado do servidor (gerenciador de senhas):
+sem elas, o backup não volta.
 
 ## 8. CI/CD
 

@@ -104,6 +104,11 @@ const Env = z.object({
     .transform((v) => v === 'true'),
   /** tamanho máximo de cada imagem enviada (MB) */
   MEDIA_MAX_MB: z.coerce.number().default(8),
+  /**
+   * Quantos proxies confiáveis ficam na frente da API (Traefik = 1). O IP do cliente vem do X-Forwarded-For
+   * só até esse número de saltos: um visitante não consegue inventar outro IP para fugir do limite de tentativas.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
   /** tentativas de login/cadastro por minuto por IP (proteção contra força bruta) */
   AUTH_RATE_LIMIT: z.coerce.number().default(10),
 });
@@ -114,6 +119,11 @@ export const emailTransport: 'smtp' | 'outbox' = env.EMAIL_TRANSPORT ?? (env.SMT
 
 if (isProd && emailTransport === 'outbox' && process.env.CI !== 'true') {
   throw new Error('Configure o envio de e-mails (SMTP_HOST, SMTP_USER, SMTP_PASS, MAIL_FROM) para produção');
+}
+
+// pagamento simulado em produção liberaria qualquer plano de graça
+if (isProd && env.BILLING_ALLOW_SIMULATED_PAYMENTS === 'true' && process.env.CI !== 'true') {
+  throw new Error('BILLING_ALLOW_SIMULATED_PAYMENTS=true não pode ser usado em produção');
 }
 
 if (isProd && env.JWT_SECRET.startsWith('dev-secret')) {

@@ -2,7 +2,7 @@ import { Emitter } from '@socket.io/redis-emitter';
 import { newRedis } from '../lib/redis.js';
 
 /** Qualquer processo (gateway, worker, api) publica eventos para o painel via Redis. */
-const emitter = new Emitter(newRedis());
+export const emitter = new Emitter(newRedis());
 
 export type RealtimeEvent =
   | 'wa:status'

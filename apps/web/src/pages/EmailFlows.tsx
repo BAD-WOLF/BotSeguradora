@@ -55,7 +55,7 @@ export function VerifyEmailPending() {
           Enviamos um link para <b>{user?.email}</b>. Abra o e-mail e toque em <b>“Confirmar meu e-mail”</b>.
         </p>
         <p className="text-sm text-zinc-500">Não achou? Olhe também em “Promoções” e “Spam”. O link vale por 48 horas.</p>
-        <a href="https://mail.google.com/mail/u/0/#search/Marca%C3%AD" target="_blank" rel="noreferrer" className="flex w-full items-center justify-center rounded-lg bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-solid-hover">
+        <a href="https://mail.google.com/mail/u/0/#search/Sempraberto" target="_blank" rel="noreferrer" className="flex w-full items-center justify-center rounded-lg bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-solid-hover">
           Abrir o Gmail
         </a>
         <Button variant="secondary" className="w-full" onClick={() => resend.mutate()} disabled={resend.isPending || cooldown > 0}>

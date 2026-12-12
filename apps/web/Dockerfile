@@ -14,6 +14,7 @@ RUN npm run build -w @sempraberto/web
 
 FROM nginx:1.27-alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1

@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { parseFlow } from '@sempraberto/flow-engine';
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
-import { env } from '../config/env.js';
+import { env, isProd } from '../config/env.js';
 import { db, schema, sqlClient } from './client.js';
 import { runMigrations } from './migrate.js';
 
@@ -16,6 +16,11 @@ async function main() {
   await runMigrations();
   const email = env.SUPERADMIN_EMAIL ?? 'admin@sempraberto.local';
   const password = env.SUPERADMIN_PASSWORD ?? 'admin12345';
+  // o super admin enxerga todas as empresas: em produção, nada de e-mail/senha de exemplo
+  if (isProd && process.env.CI !== 'true') {
+    if (!env.SUPERADMIN_EMAIL || !env.SUPERADMIN_PASSWORD) throw new Error('Defina SUPERADMIN_EMAIL e SUPERADMIN_PASSWORD para criar o super admin em produção');
+    if (password.length < 12 || password === 'admin12345') throw new Error('SUPERADMIN_PASSWORD precisa ter pelo menos 12 caracteres');
+  }
 
   const [exists] = await db.select().from(schema.users).where(eq(schema.users.email, email));
   if (exists) {

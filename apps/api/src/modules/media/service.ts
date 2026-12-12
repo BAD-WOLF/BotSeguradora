@@ -5,7 +5,7 @@ import { env } from '../../config/env.js';
 import { db, schema } from '../../db/client.js';
 import { badRequest, notFound, planLimit } from '../../lib/errors.js';
 import { redis } from '../../lib/redis.js';
-import { assertPublicUrl } from '../../lib/ssrf.js';
+import { safeFetch } from '../../lib/ssrf.js';
 import { storage } from '../../lib/storage.js';
 import { getPlan } from '../billing/plans.js';
 
@@ -78,14 +78,12 @@ export async function readMedia(m: Media): Promise<Buffer> {
 export async function loadImage(tenantId: string, ref: string): Promise<Buffer> {
   const id = mediaIdOf(ref);
   if (id) return readMedia(await getMedia(id, tenantId));
-  const url = await assertPublicUrl(ref);
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  const res = await safeFetch(ref, { timeoutMs: 10_000, maxBytes: env.MEDIA_MAX_MB * 1024 * 1024 });
   if (!res.ok) throw new Error(`imagem respondeu ${res.status}`);
-  const len = Number(res.headers.get('content-length') ?? 0);
-  if (len > env.MEDIA_MAX_MB * 1024 * 1024) throw new Error('imagem externa muito grande');
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > env.MEDIA_MAX_MB * 1024 * 1024) throw new Error('imagem externa muito grande');
-  return buf;
+  // só imagem de verdade segue para o WhatsApp (nada de páginas ou arquivos internos)
+  const meta = await sharp(res.body).metadata().catch(() => null);
+  if (!meta?.format) throw new Error('o link não é uma imagem');
+  return res.body;
 }
 
 /** Todas as referências "media:<id>" em qualquer objeto (fluxo compilado, serviço...). */

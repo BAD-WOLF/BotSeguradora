@@ -1,8 +1,8 @@
 global: { scrape_interval: 15s }
 scrape_configs:
+  # porta interna de métricas da API (não passa pelo Traefik)
   - job_name: api
-    metrics_path: /api/metrics
-    dns_sd_configs: [{ names: [api], type: A, port: 3000 }]
+    dns_sd_configs: [{ names: [api], type: A, port: 9100 }]
   - job_name: gateway
     dns_sd_configs: [{ names: [gateway], type: A, port: 9101 }]
   - job_name: worker

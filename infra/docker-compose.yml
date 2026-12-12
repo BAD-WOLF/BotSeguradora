@@ -11,8 +11,8 @@ x-app: &app
   env_file: ../.env
   environment:
     NODE_ENV: production
-    DATABASE_URL: postgres://sempraberto:${POSTGRES_PASSWORD}@postgres:5432/sempraberto
-    REDIS_URL: redis://redis:6379
+    DATABASE_URL: postgres://sempraberto:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/sempraberto
+    REDIS_URL: redis://:${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}@redis:6379
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -34,6 +34,8 @@ services:
       - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
       - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
       - --accesslog=true
+      # X-Forwarded-For enviado pelo visitante é descartado (só o Traefik informa o IP real para a API)
+      - --entrypoints.websecure.forwardedHeaders.insecure=false
     ports: ["80:80", "443:443"]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -45,7 +47,7 @@ services:
     environment:
       POSTGRES_DB: sempraberto
       POSTGRES_USER: sempraberto
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U sempraberto"], interval: 5s, retries: 10 }
     shm_size: 256mb
@@ -53,9 +55,12 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    # senha mesmo sem porta publicada: um container comprometido na mesma rede não lê filas e sessões
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}
     volumes: [redisdata:/data]
-    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }
+    healthcheck: { test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"], interval: 5s, retries: 10 }
 
   # HTTP + Socket.IO (stateless). Aumente "replicas" para escalar.
   api:
@@ -71,6 +76,7 @@ services:
       # sticky para o fallback de long-polling do Socket.IO
       - traefik.http.services.api.loadbalancer.sticky.cookie=true
       - traefik.http.services.api.loadbalancer.healthcheck.path=/api/health
+      - traefik.http.routers.api.middlewares=hsts
 
   # Conexões WhatsApp (Baileys). Stateful: 1 réplica por shard (gateway-1, gateway-2... ver docs/DEPLOY.md)
   gateway:
@@ -78,8 +84,8 @@ services:
     command: ["gateway"]
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgres://sempraberto:${POSTGRES_PASSWORD}@postgres:5432/sempraberto
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://sempraberto:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/sempraberto
+      REDIS_URL: redis://:${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}@redis:6379
       GATEWAY_SHARD_INDEX: 0
       GATEWAY_SHARD_COUNT: 1
       MIGRATE_ON_START: "false"
@@ -102,6 +108,10 @@ services:
       - traefik.http.routers.web.tls.certresolver=le
       - traefik.http.routers.web.priority=1
       - traefik.http.services.web.loadbalancer.server.port=80
+      - traefik.http.routers.web.middlewares=hsts
+      # HTTPS obrigatório no navegador por 1 ano (vale para o painel e a API)
+      - traefik.http.middlewares.hsts.headers.stsSeconds=31536000
+      - traefik.http.middlewares.hsts.headers.stsIncludeSubdomains=true
 
   # Backup diário do Postgres (inclui as sessões do WhatsApp, criptografadas). Retém 7 dias, 4 semanas, 6 meses.
   backup:
@@ -111,7 +121,7 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_DB: sempraberto
       POSTGRES_USER: sempraberto
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
       SCHEDULE: "@daily"
       BACKUP_KEEP_DAYS: 7
       BACKUP_KEEP_WEEKS: 4
@@ -130,7 +140,9 @@ services:
     image: grafana/grafana:11.4.0
     restart: unless-stopped
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?defina GRAFANA_PASSWORD no .env (o Grafana fica na internet)}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_SERVER_ROOT_URL: https://${DOMAIN}/grafana
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
     volumes: [./grafana/provisioning:/etc/grafana/provisioning:ro, grafanadata:/var/lib/grafana]

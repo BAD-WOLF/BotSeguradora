@@ -34,6 +34,7 @@ export async function startGateway() {
           const [inst] = await db.select().from(schema.waInstances).where(eq(schema.waInstances.id, c.instanceId));
           if (!inst) return;
           const jid = c.to.includes('@') ? c.to : `${c.to.replace(/\D/g, '')}@s.whatsapp.net`;
+          if (!/@(s\.whatsapp\.net|lid)$/.test(jid)) throw new Error('destino não permitido');
           const waId = c.image
             ? await manager.sendImage(c.instanceId, jid, await loadImage(inst.tenantId, c.image), c.text || undefined)
             : await manager.sendText(c.instanceId, jid, c.text);

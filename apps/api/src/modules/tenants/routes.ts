@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db, schema } from '../../db/client.js';
 import { authenticate, requireRole } from '../../http/auth.js';
 import { docs, parse } from '../../http/zod.js';
+import { publicTenant } from './dto.js';
 
 const Settings = z.object({
   name: z.string().min(2).max(80).optional(),
@@ -29,7 +30,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
 
   app.get('/tenant', docs({ tags: ['tenant'], summary: 'Dados da empresa' }), async (req) => {
     const [t] = await db.select().from(schema.tenants).where(eq(schema.tenants.id, req.auth.tenantId));
-    return t;
+    return publicTenant(t!);
   });
 
   app.patch('/tenant', { preHandler: requireRole('owner', 'admin'), ...docs({ tags: ['tenant'], summary: 'Atualiza dados e configurações', body: Settings }) }, async (req) => {
@@ -51,6 +52,6 @@ export default async function tenantRoutes(app: FastifyInstance) {
       })
       .where(eq(schema.tenants.id, req.auth.tenantId))
       .returning();
-    return t;
+    return publicTenant(t!);
   });
 }

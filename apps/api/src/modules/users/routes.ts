@@ -3,7 +3,8 @@ import { and, eq, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db, schema } from '../../db/client.js';
-import { authenticate, requireRole } from '../../http/auth.js';
+import { authenticate, forgetUserState, requireRole, revokeUserSessions } from '../../http/auth.js';
+import { audit } from '../../lib/audit.js';
 import { docs, IdParams, parse } from '../../http/zod.js';
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { checkEmail } from '../../lib/email-address.js';
@@ -29,6 +30,7 @@ export default async function userRoutes(app: FastifyInstance) {
 
   app.post('/users', { preHandler: requireRole('owner', 'admin'), ...docs({ tags: ['users'], summary: 'Adicionar membro', body: Create }) }, async (req, reply) => {
     const b = parse(Create, req.body);
+    if (b.role === 'admin' && req.auth.role !== 'owner' && !req.auth.isSuperAdmin) throw forbidden('Só o dono da conta cria administradores');
     await assertWithinLimit(req.auth.tenantId, 'users');
     const check = checkEmail(b.email);
     if (!check.ok) throw new AppError(400, check.message, 'email_not_allowed');
@@ -50,12 +52,20 @@ export default async function userRoutes(app: FastifyInstance) {
     const [target] = await db.select().from(schema.users).where(and(eq(schema.users.id, id), eq(schema.users.tenantId, req.auth.tenantId)));
     if (!target) throw notFound('Usuário');
     if (target.role === 'owner') throw forbidden('O dono da conta não pode ser alterado aqui');
+    // administrador não mexe em outro administrador nem cria administradores: isso é com o dono
+    const actorIsOwner = req.auth.role === 'owner' || req.auth.isSuperAdmin;
+    if (!actorIsOwner && target.id !== req.auth.userId && (target.role === 'admin' || b.role === 'admin')) {
+      throw forbidden('Só o dono da conta altera administradores');
+    }
     const [u] = await db
       .update(schema.users)
       .set({ ...(b.name ? { name: b.name } : {}), ...(b.role ? { role: b.role } : {}), ...(b.active !== undefined ? { active: b.active } : {}), ...(b.password ? { passwordHash: await bcrypt.hash(b.password, 11) } : {}) })
       .where(eq(schema.users.id, id))
       .returning(cols);
-    if (b.active === false) await db.update(schema.refreshTokens).set({ revokedAt: new Date() }).where(eq(schema.refreshTokens.userId, id));
+    // desativar ou trocar a senha de alguém derruba as sessões dela na hora; mudar o papel vale no próximo pedido
+    if (b.active === false || b.password) await revokeUserSessions(id);
+    else await forgetUserState(id);
+    await audit(req.auth.tenantId, req.auth.userId, 'user.update', { id, role: b.role, active: b.active, passwordReset: !!b.password });
     return u;
   });
 
@@ -64,7 +74,11 @@ export default async function userRoutes(app: FastifyInstance) {
     const [target] = await db.select().from(schema.users).where(and(eq(schema.users.id, id), eq(schema.users.tenantId, req.auth.tenantId)));
     if (!target) throw notFound('Usuário');
     if (target.role === 'owner') throw forbidden('O dono da conta não pode ser removido');
+    if (target.role === 'admin' && req.auth.role !== 'owner' && !req.auth.isSuperAdmin) throw forbidden('Só o dono da conta remove administradores');
+    await revokeUserSessions(id);
     await db.delete(schema.users).where(eq(schema.users.id, id));
+    await forgetUserState(id);
+    await audit(req.auth.tenantId, req.auth.userId, 'user.delete', { id, email: target.email });
     return { ok: true };
   });
 }

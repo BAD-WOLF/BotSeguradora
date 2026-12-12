@@ -23,8 +23,18 @@ async function main() {
     await app.ready();
     const io = attachSocket(app.server);
     await app.listen({ port: env.PORT, host: env.HOST });
+    // métricas só na rede interna (o Prometheus lê aqui; a porta não passa pelo Traefik)
+    const { createServer } = await import('node:http');
+    const { registry } = await import('./lib/metrics.js');
+    const metricsSrv = createServer(async (req, res) => {
+      if (req.url === '/metrics') return void res.writeHead(200, { 'content-type': registry.contentType }).end(await registry.metrics());
+      res.writeHead(404).end();
+    });
+    metricsSrv.on('error', (err) => logger.warn({ err }, 'porta de métricas 9100 indisponível'));
+    metricsSrv.listen(9100, '0.0.0.0');
     stops.push(async () => {
       io.close();
+      metricsSrv.close();
       await app.close();
     });
   }
