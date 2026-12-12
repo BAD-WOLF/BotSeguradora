@@ -1,6 +1,8 @@
 node_modules
 dist
 .env
+.env.dev
+infra/docker-compose.dev.local.yml
 *.log
 coverage
 backups/

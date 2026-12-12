@@ -18,6 +18,8 @@ export default defineConfig({
   preview: { headers: securityHeaders },
   server: {
     port: 5173,
+    // no make dev com o repositório no disco do Windows (/mnt/c), o Docker não recebe aviso de arquivo alterado
+    watch: process.env.VITE_USE_POLLING === 'true' ? { usePolling: true, interval: 300 } : undefined,
     proxy: {
       '/api': { target: process.env.VITE_API_PROXY ?? 'http://localhost:3000', changeOrigin: true, ws: true },
     },

@@ -3,7 +3,8 @@
 # Roda sozinho no "npm install" (script "prepare"); pode rodar à mão: sh scripts/git/install-hooks.sh
 # Hooks que já existiam são guardados como <nome>.local e continuam rodando antes dos nossos.
 set -u
-[ -n "${CI:-}" ] && exit 0
+# CI, ou dentro do container do make dev (lá o usuário é root e o .git é o seu: quem instala é o make dev, fora)
+[ -n "${CI:-}${SEMPRABERTO_SEM_HOOKS:-}" ] && exit 0
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0   # fora de um repositório git (ex.: build do Docker)
 HOOKS=$(cd "$ROOT" && git rev-parse --git-path hooks)
 case "$HOOKS" in /*) ;; *) HOOKS="$ROOT/$HOOKS" ;; esac
