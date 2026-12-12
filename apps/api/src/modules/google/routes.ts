@@ -9,7 +9,7 @@ import { docs, parse } from '../../http/zod.js';
 import { encrypt, randomToken, safeEqual, sha256 } from '../../lib/crypto.js';
 import { AppError } from '../../lib/errors.js';
 import { assertFeature } from '../billing/plans.js';
-import { calendarFor, googleEnabled, oauthClient, SCOPES } from './google.js';
+import { calendarFor, googleCredentials, googleEnabled, oauthClient, SCOPES } from './google.js';
 
 const GOOGLE_COOKIE = 'g_oauth';
 
@@ -18,18 +18,18 @@ export default async function googleRoutes(app: FastifyInstance) {
 
   app.get('/google/status', { preHandler: authenticate, ...docs({ tags: ['google'], summary: 'Status da integração com o Google Agenda' }) }, async (req) => {
     const [gi] = await db.select().from(schema.googleIntegrations).where(eq(schema.googleIntegrations.tenantId, req.auth.tenantId));
-    return { available: googleEnabled(), connected: !!gi, email: gi?.email ?? null, defaultCalendarId: gi?.defaultCalendarId ?? null };
+    return { available: await googleEnabled(), connected: !!gi, email: gi?.email ?? null, defaultCalendarId: gi?.defaultCalendarId ?? null };
   });
 
   app.post('/google/connect', { ...guard, ...docs({ tags: ['google'], summary: 'Gera a URL de autorização OAuth' }) }, async (req, reply) => {
-    if (!googleEnabled()) throw new AppError(501, 'Integração Google não configurada no servidor');
+    if (!(await googleEnabled())) throw new AppError(501, 'A integração com o Google Agenda ainda não foi configurada (Admin do SaaS > Google Agenda).');
     await assertFeature(req.auth.tenantId, 'googleCalendar');
     // o "state" fica preso a este navegador (cookie): um link de autorização gerado por outra pessoa
     // não consegue ligar a agenda Google de quem clicou à empresa dela
     const nonce = randomToken(24);
     reply.setCookie(GOOGLE_COOKIE, nonce, { httpOnly: true, secure: isProd, sameSite: 'lax', path: '/api/google', maxAge: 600 });
     const state = await signState({ tid: req.auth.tenantId, uid: req.auth.userId ?? '', n: sha256(nonce) });
-    const url = oauthClient().generateAuthUrl({ access_type: 'offline', prompt: 'consent', scope: SCOPES, state, include_granted_scopes: true });
+    const url = (await oauthClient()).generateAuthUrl({ access_type: 'offline', prompt: 'consent', scope: SCOPES, state, include_granted_scopes: true });
     return { url };
   });
 
@@ -47,12 +47,12 @@ export default async function googleRoutes(app: FastifyInstance) {
       return reply.redirect(`${env.WEB_URL}/settings?google=error`);
     }
     reply.clearCookie(GOOGLE_COOKIE, { path: '/api/google' });
-    const client = oauthClient();
+    const client = await oauthClient();
     const { tokens } = await client.getToken(q.code);
     if (!tokens.refresh_token) return reply.redirect(`${env.WEB_URL}/settings?google=norefresh`);
     let email: string | null = null;
     if (tokens.id_token) {
-      const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: env.GOOGLE_CLIENT_ID });
+      const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: (await googleCredentials())?.clientId });
       email = ticket.getPayload()?.email ?? null;
     }
     await db

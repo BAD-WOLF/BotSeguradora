@@ -47,6 +47,11 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: |
+            set -e
+            # login no GHCR com o token desta execução: nada para fazer à mão no servidor
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            # primeira vez: clona o repositório (a instalação em si é o infra/instalar.sh, ver a wiki)
+            [ -d /opt/sempraberto/.git ] || git clone "https://github.com/${{ github.repository }}.git" /opt/sempraberto
             cd /opt/sempraberto
             git fetch --tags && git checkout ${{ github.ref_name }}
             export TAG=${{ github.ref_name }} REGISTRY=${{ env.REGISTRY }}
@@ -55,3 +60,4 @@ jobs:
             docker compose -f infra/docker-compose.yml --env-file .env up -d --no-build api web
             docker compose -f infra/docker-compose.yml --env-file .env up -d --no-build worker gateway
             docker image prune -f
+            docker logout ghcr.io

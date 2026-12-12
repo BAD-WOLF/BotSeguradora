@@ -1,4 +1,5 @@
 import { env } from './config/env.js';
+import { ensureSuperAdmin } from './db/bootstrap.js';
 import { runMigrations } from './db/migrate.js';
 import { sqlClient } from './db/client.js';
 import { logger } from './lib/logger.js';
@@ -17,6 +18,7 @@ async function main() {
 
   if (role === 'api' || role === 'all') {
     if (process.env.MIGRATE_ON_START !== 'false') await runMigrations();
+    await ensureSuperAdmin();
     const { buildServer } = await import('./http/server.js');
     const { attachSocket } = await import('./realtime/socket.js');
     const app = await buildServer();

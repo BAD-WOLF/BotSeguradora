@@ -1,7 +1,6 @@
-# Produção em uma VPS (ex.: 4 vCPU / 8 GB atende centenas de números).
-#   cp .env.example .env && editar
-#   docker compose -f infra/docker-compose.yml --env-file .env up -d
-#   docker compose -f infra/docker-compose.yml --env-file .env --profile monitoring up -d   (com Prometheus + Grafana)
+# Produção em uma VPS (ex.: 4 vCPU / 8 GB atende centenas de números). Instalação em um comando, sem editar nada:
+#   DOMAIN=app.seudominio.com.br SUPERADMIN_EMAIL=voce@gmail.com SMTP_USER=voce@gmail.com SMTP_PASS='...' sh infra/instalar.sh
+# (gera o .env com os segredos, sobe tudo e espera a API responder; MONITORING=true inclui Prometheus + Grafana)
 name: sempraberto
 
 x-app: &app
@@ -128,6 +127,15 @@ services:
       BACKUP_KEEP_MONTHS: 6
     volumes: [../backups:/backups]
     depends_on: [postgres]
+
+  # Cópia criptografada de cada backup (o dump acima tem as conversas em texto) e, se BACKUP_RCLONE_REMOTE
+  # estiver definido, envio automático para fora do servidor. Ver infra/scripts/backup-cripto.sh.
+  backup-cripto:
+    image: alpine:3.20
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/scripts/backup-cripto.sh"]
+    env_file: ../.env
+    volumes: [../backups:/backups, ./scripts/backup-cripto.sh:/scripts/backup-cripto.sh:ro]
 
   prometheus:
     profiles: [monitoring]

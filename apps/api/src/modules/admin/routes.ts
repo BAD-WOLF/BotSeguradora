@@ -7,6 +7,7 @@ import { docs, IdParams, parse } from '../../http/zod.js';
 import { audit } from '../../lib/audit.js';
 import { forgetPlan, getUsage, PLANS, type PlanId } from '../billing/plans.js';
 import * as billing from '../billing/service.js';
+import { googleCredentials, googleRedirectUri } from '../google/google.js';
 import { provider } from '../billing/profile.js';
 import { lastCheck, runCheck } from '../../lib/efi/check.js';
 import { EfiError } from '../../lib/efi/errors.js';
@@ -151,6 +152,31 @@ export default async function adminRoutes(app: FastifyInstance) {
     if (action === 'reissue') await billing.reissue(inv);
     if (action === 'sync') await billing.sync(inv);
     return billing.invoiceView((await billing.getInvoice(id))!);
+  });
+
+  // ---------- Google Agenda (cliente OAuth da plataforma) ----------
+  app.get('/admin/google', docs({ tags: ['admin'], summary: 'Cliente OAuth do Google Agenda' }), async () => {
+    const c = await googleCredentials();
+    return {
+      configured: !!c,
+      source: c?.source ?? null,
+      clientId: c ? `${c.clientId.slice(0, 16)}…${c.clientId.slice(-28)}` : null,
+      redirectUri: googleRedirectUri(),
+    };
+  });
+  const GoogleBody = z.object({ clientId: z.string().trim().min(10).max(300), clientSecret: z.string().trim().min(6).max(300) });
+  app.put('/admin/google', docs({ tags: ['admin'], summary: 'Salvar o cliente OAuth do Google Agenda (vale na hora)', body: GoogleBody }), async (req) => {
+    const b = parse(GoogleBody, req.body);
+    if (!b.clientId.endsWith('.apps.googleusercontent.com')) throw new AppError(400, 'O ID do cliente termina em .apps.googleusercontent.com. Confira se copiou o campo certo.');
+    await putSetting('google.client_id', b.clientId);
+    await putSetting('google.client_secret', b.clientSecret);
+    await audit(null, req.auth.userId, 'admin.google.update', {});
+    return { ok: true };
+  });
+  app.delete('/admin/google', docs({ tags: ['admin'], summary: 'Remover o cliente OAuth salvo (volta para as variáveis GOOGLE_*)' }), async () => {
+    await putSetting('google.client_id', null);
+    await putSetting('google.client_secret', null);
+    return { ok: true };
   });
 
   void ENVIRONMENTS;

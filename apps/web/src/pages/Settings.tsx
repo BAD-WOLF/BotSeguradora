@@ -163,7 +163,7 @@ function Google({ status }: { status: string | null }) {
       {status === 'ok' && <div className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">Conta Google conectada!</div>}
       {status === 'norefresh' && <div className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">O Google não liberou acesso offline. Remova o app em myaccount.google.com/permissions e conecte de novo.</div>}
       {!s.data?.available ? (
-        <p className="text-sm text-zinc-500">A integração não está habilitada neste servidor (configure GOOGLE_CLIENT_ID/SECRET).</p>
+        <p className="text-sm text-zinc-500">O Google Agenda ainda não foi liberado nesta plataforma. Quem administra o Sempraberto ativa em Admin do SaaS > Google Agenda, e esta tela passa a funcionar na hora.</p>
       ) : s.data.connected ? (
         <div className="space-y-4 text-sm">
           <p>Conectado como <b>{s.data.email}</b>. Cada agendamento vira um evento; eventos nas agendas próprias de cada profissional bloqueiam horários.</p>
