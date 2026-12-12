@@ -24,14 +24,15 @@ async function issueToken(userId: string, kind: 'verify' | 'reset'): Promise<str
 
 /** Valida e consome (uso único) um link recebido por e-mail. */
 export async function consumeToken(token: string, kind: 'verify' | 'reset'): Promise<string> {
+  // atômico: dois pedidos com o mesmo link não passam os dois
   const [t] = await db
-    .select()
-    .from(schema.emailTokens)
-    .where(and(eq(schema.emailTokens.tokenHash, sha256(token)), eq(schema.emailTokens.kind, kind), isNull(schema.emailTokens.usedAt), gt(schema.emailTokens.expiresAt, new Date())));
+    .update(schema.emailTokens)
+    .set({ usedAt: new Date() })
+    .where(and(eq(schema.emailTokens.tokenHash, sha256(token)), eq(schema.emailTokens.kind, kind), isNull(schema.emailTokens.usedAt), gt(schema.emailTokens.expiresAt, new Date())))
+    .returning();
   if (!t) {
     throw new AppError(400, kind === 'verify' ? 'Este link de confirmação expirou ou já foi usado. Peça um novo.' : 'Este link de redefinição expirou ou já foi usado. Peça um novo.', 'invalid_token');
   }
-  await db.update(schema.emailTokens).set({ usedAt: new Date() }).where(eq(schema.emailTokens.id, t.id));
   return t.userId;
 }
 

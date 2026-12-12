@@ -5,7 +5,7 @@ import { db, schema } from '../../db/client.js';
 import { authenticate, invalidateTenantStatus, requireSuperAdmin } from '../../http/auth.js';
 import { docs, IdParams, parse } from '../../http/zod.js';
 import { audit } from '../../lib/audit.js';
-import { getUsage, PLANS, type PlanId } from '../billing/plans.js';
+import { forgetPlan, getUsage, PLANS, type PlanId } from '../billing/plans.js';
 import * as billing from '../billing/service.js';
 import { provider } from '../billing/profile.js';
 import { lastCheck, runCheck } from '../../lib/efi/check.js';
@@ -43,6 +43,7 @@ export default async function adminRoutes(app: FastifyInstance) {
       .where(eq(schema.tenants.id, id))
       .returning();
     await invalidateTenantStatus(id);
+    forgetPlan(id);
     await audit(id, req.auth.userId, 'admin.tenant.update', b);
     return t;
   });

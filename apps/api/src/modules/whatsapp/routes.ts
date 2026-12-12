@@ -14,7 +14,10 @@ const Create = z.object({ name: z.string().min(1).max(60), flowId: z.string().uu
 const Update = z.object({ name: z.string().min(1).max(60).optional(), flowId: z.string().uuid().nullable().optional() });
 const Connect = z.object({ pairingPhone: z.string().regex(/^\+?\d{10,15}$/).optional() });
 const Send = z
-  .object({ to: z.string().min(8).max(80), text: z.string().max(4096).default(''), image: z.string().regex(/^(media:[0-9a-fA-F-]{36}|https:\/\/\S+)$/).optional() })
+  .object({
+    // número com DDI (5511999998888) ou o jid de uma pessoa; grupos, listas e canais não
+    to: z.string().min(8).max(80).regex(/^(\+?\d{8,15}|\d{8,20}@(s\.whatsapp\.net|lid))$/, 'Informe o número com DDI, ex.: 5511999998888'),
+    text: z.string().max(4096).default(''), image: z.string().regex(/^(media:[0-9a-fA-F-]{36}|https:\/\/\S+)$/).optional() })
   .refine((b) => b.text.trim() || b.image, 'Envie um texto ou uma imagem');
 
 export default async function whatsappRoutes(app: FastifyInstance) {

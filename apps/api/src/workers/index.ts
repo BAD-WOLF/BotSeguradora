@@ -9,7 +9,7 @@ import { registry } from '../lib/metrics.js';
 import { newRedis } from '../lib/redis.js';
 import { billingQueue, sendWaCommand, type BillingJob, type CalendarJob, type ReminderJob, type WebhookJob } from '../lib/queues.js';
 import * as billing from '../modules/billing/service.js';
-import { assertPublicUrl } from '../lib/ssrf.js';
+import { safeFetch } from '../lib/ssrf.js';
 import { calendarFor } from '../modules/google/google.js';
 import { dateLabel } from '../modules/scheduling/slots.js';
 import { canSendMessages, hasFeature, incrementMessageUsage } from '../modules/billing/plans.js';
@@ -117,10 +117,9 @@ async function processCalendar(job: CalendarJob) {
 async function processWebhook(job: WebhookJob) {
   const [h] = await db.select().from(schema.webhooks).where(eq(schema.webhooks.id, job.webhookId));
   if (!h || !h.active) return 'inactive';
-  const url = await assertPublicUrl(h.url);
   const body = JSON.stringify({ id: job.deliveryId, event: job.event, createdAt: new Date().toISOString(), data: job.payload });
   const ts = Math.floor(Date.now() / 1000).toString();
-  const res = await fetch(url, {
+  const res = await safeFetch(h.url, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -131,7 +130,8 @@ async function processWebhook(job: WebhookJob) {
       'x-sempraberto-signature': hmacSign(h.secret, `${ts}.${body}`),
     },
     body,
-    signal: AbortSignal.timeout(10_000),
+    timeoutMs: 10_000,
+    maxBytes: 64 * 1024,
   });
   if (!res.ok) throw new Error(`webhook respondeu ${res.status}`);
   return res.status;

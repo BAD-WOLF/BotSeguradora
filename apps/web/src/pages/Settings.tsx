@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Card, cx, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea } from '../components/ui';
-import { api, brl } from '../lib/api';
+import { api, brl, setToken } from '../lib/api';
 import { BillingProfileForm } from '../components/billing/BillingProfileForm';
 import { dueLabel, maskDocument, maskPhone, STATUS_LABEL, useBillingProfile, useInvoices, useSubscription } from '../lib/billing';
 import { Icon } from '../components/icons';
@@ -387,7 +387,8 @@ const PLAN_NAMES: Record<string, string> = { starter: 'Essencial', pro: 'Profiss
 
 function Account() {
   const [f, setF] = useState({ current: '', next: '' });
-  const m = useMutation({ mutationFn: () => api('/auth/password', { body: f }) });
+  // trocar a senha encerra as outras sessões; este navegador recebe uma sessão nova
+  const m = useMutation({ mutationFn: () => api<{ accessToken?: string }>('/auth/password', { body: f }), onSuccess: (r) => r.accessToken && setToken(r.accessToken) });
   useEffect(() => { if (m.isSuccess) setF({ current: '', next: '' }); }, [m.isSuccess]);
   return (
     <Card title="Alterar senha">

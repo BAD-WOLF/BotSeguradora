@@ -107,6 +107,7 @@ Passo a passo, escala e backups em [docs/DEPLOY.md](docs/DEPLOY.md).
 - [docs/API.md](docs/API.md): autenticação, endpoints principais, webhooks e verificação de assinatura
 - [docs/ARQUITETURA.md](docs/ARQUITETURA.md): componentes, escalabilidade, segurança
 - [docs/DEPLOY.md](docs/DEPLOY.md): VPS, HTTPS, Google OAuth, sharding do gateway, monitoramento, backup/restore
+- [docs/SEGURANCA.md](docs/SEGURANCA.md): como os dados de cada empresa ficam protegidos e o checklist de segurança do servidor
 - [docs/COMERCIAL.md](docs/COMERCIAL.md): riscos do WhatsApp não oficial, LGPD, planos e o que ajustar antes de vender
 
 ## Estrutura

@@ -4,7 +4,8 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { env, isProd } from '../../config/env.js';
 import { db, schema } from '../../db/client.js';
-import { authenticate } from '../../http/auth.js';
+import { authenticate, forgetUserState, revokeUserSessions } from '../../http/auth.js';
+import { redis } from '../../lib/redis.js';
 import { signAccessToken } from '../../http/tokens.js';
 import { docs, parse } from '../../http/zod.js';
 import { randomToken, sha256 } from '../../lib/crypto.js';
@@ -14,6 +15,7 @@ import { checkEmail } from '../../lib/email-address.js';
 import { consumeToken, sendPasswordReset, sendVerification } from './email-flows.js';
 import { parseFlow } from '@sempraberto/flow-engine';
 import { builderTemplateFor } from '../flows/templates.js';
+import { publicTenant } from '../tenants/dto.js';
 
 const RESOURCE_LABEL: Record<string, string> = {
   barbearia: 'Barbeiro',
@@ -26,6 +28,10 @@ const RESOURCE_LABEL: Record<string, string> = {
 const REFRESH_DAYS = 30;
 const DUMMY_HASH = bcrypt.hashSync('dummy-password', 11);
 const COOKIE = 'ab_refresh';
+/** força bruta numa conta: depois de N senhas erradas seguidas, a conta espera (o limite por IP é burlável com muitos IPs) */
+const MAX_FAILS = 10;
+const LOCK_SECONDS = 15 * 60;
+const failKey = (login: string) => `login-fail:${sha256(login)}`;
 
 const Register = z.object({
   company: z.string().min(2).max(80),
@@ -120,10 +126,20 @@ export default async function authRoutes(app: FastifyInstance) {
     const b = parse(Login, req.body);
     const login = b.email.trim().toLowerCase();
     const canon = checkEmail(login);
+    const key = failKey(canon.ok ? canon.canonical : login);
+    if (Number(await redis.get(key)) >= MAX_FAILS) {
+      throw new AppError(429, 'Muitas tentativas erradas nesta conta. Aguarde 15 minutos ou use “Esqueci minha senha”.', 'account_locked');
+    }
     const [user] = await db.select().from(schema.users).where(canon.ok ? or(eq(schema.users.email, login), eq(schema.users.emailCanonical, canon.canonical)) : eq(schema.users.email, login));
     // compara mesmo sem usuário para não vazar quais e-mails existem via tempo de resposta
     const ok = await bcrypt.compare(b.password, user?.passwordHash ?? DUMMY_HASH);
-    if (!user || !ok || !user.active) throw new AppError(401, 'E-mail ou senha inválidos', 'invalid_credentials');
+    if (!user || !ok || !user.active) {
+      const n = await redis.incr(key);
+      if (n === 1) await redis.expire(key, LOCK_SECONDS);
+      if (user && n === MAX_FAILS) await audit(user.tenantId, user.id, 'user.login_locked', { ip: req.ip });
+      throw new AppError(401, 'E-mail ou senha inválidos', 'invalid_credentials');
+    }
+    await redis.del(key);
     await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
     return issueSession(reply, user);
   });
@@ -131,13 +147,24 @@ export default async function authRoutes(app: FastifyInstance) {
   app.post('/auth/refresh', docs({ tags: ['auth'], summary: 'Renova o access token (cookie httpOnly)', security: false }), async (req, reply) => {
     const token = req.cookies[COOKIE];
     if (!token) throw new AppError(401, 'Sem sessão', 'unauthorized');
+    const [found] = await db.select().from(schema.refreshTokens).where(eq(schema.refreshTokens.tokenHash, sha256(token)));
+    if (found?.revokedAt) {
+      // token já trocado sendo usado de novo: alguém copiou o cookie. Encerra todas as sessões da pessoa.
+      // (10 s de folga para duas abas renovando ao mesmo tempo)
+      if (Date.now() - found.revokedAt.getTime() > 10_000) {
+        await revokeUserSessions(found.userId);
+        const [u] = await db.select({ tenantId: schema.users.tenantId }).from(schema.users).where(eq(schema.users.id, found.userId));
+        if (u) await audit(u.tenantId, found.userId, 'user.refresh_reuse', { ip: req.ip });
+      }
+      throw new AppError(401, 'Sessão expirada', 'unauthorized');
+    }
+    // rotação atômica: só um pedido consegue trocar este token
     const [rt] = await db
-      .select()
-      .from(schema.refreshTokens)
-      .where(and(eq(schema.refreshTokens.tokenHash, sha256(token)), isNull(schema.refreshTokens.revokedAt), gt(schema.refreshTokens.expiresAt, new Date())));
+      .update(schema.refreshTokens)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(schema.refreshTokens.tokenHash, sha256(token)), isNull(schema.refreshTokens.revokedAt), gt(schema.refreshTokens.expiresAt, new Date())))
+      .returning();
     if (!rt) throw new AppError(401, 'Sessão expirada', 'unauthorized');
-    // rotação: o token usado é revogado
-    await db.update(schema.refreshTokens).set({ revokedAt: new Date() }).where(eq(schema.refreshTokens.id, rt.id));
     const [user] = await db.select().from(schema.users).where(eq(schema.users.id, rt.userId));
     if (!user || !user.active) throw new AppError(401, 'Usuário inativo', 'unauthorized');
     return issueSession(reply, user);
@@ -155,7 +182,7 @@ export default async function authRoutes(app: FastifyInstance) {
     const user = req.auth.userId
       ? (await db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, role: schema.users.role, isSuperAdmin: schema.users.isSuperAdmin, guideSeenAt: schema.users.guideSeenAt, emailVerifiedAt: schema.users.emailVerifiedAt }).from(schema.users).where(eq(schema.users.id, req.auth.userId)))[0]
       : null;
-    return { user, tenant };
+    return { user, tenant: tenant ? publicTenant(tenant) : null };
   });
 
   // ---------- confirmação de e-mail ----------
@@ -164,6 +191,7 @@ export default async function authRoutes(app: FastifyInstance) {
     const { token } = parse(TokenBody, req.body);
     const userId = await consumeToken(token, 'verify');
     const [user] = await db.update(schema.users).set({ emailVerifiedAt: new Date() }).where(eq(schema.users.id, userId)).returning();
+    await forgetUserState(userId);
     await audit(user!.tenantId, user!.id, 'user.email_verified');
     return issueSession(reply, user!);
   });
@@ -199,7 +227,8 @@ export default async function authRoutes(app: FastifyInstance) {
       .set({ passwordHash: await bcrypt.hash(b.password, 11), emailVerifiedAt: sql`coalesce(${schema.users.emailVerifiedAt}, now())` })
       .where(eq(schema.users.id, userId))
       .returning();
-    await db.update(schema.refreshTokens).set({ revokedAt: new Date() }).where(eq(schema.refreshTokens.userId, userId));
+    await revokeUserSessions(userId);
+    await redis.del(failKey(user!.emailCanonical ?? user!.email));
     await audit(user!.tenantId, user!.id, 'user.password_reset');
     return issueSession(reply, user!);
   });
@@ -211,13 +240,15 @@ export default async function authRoutes(app: FastifyInstance) {
   });
 
   const ChangePwd = z.object({ current: z.string(), next: z.string().min(8).max(128) });
-  app.post('/auth/password', { preHandler: authenticate, ...docs({ tags: ['auth'], summary: 'Trocar senha', body: ChangePwd }) }, async (req) => {
+  app.post('/auth/password', { preHandler: authenticate, ...strict, ...docs({ tags: ['auth'], summary: 'Trocar senha (encerra as outras sessões e devolve uma nova)', body: ChangePwd }) }, async (req, reply) => {
     const b = parse(ChangePwd, req.body);
     if (!req.auth.userId) throw forbidden();
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, req.auth.userId));
     if (!u || !(await bcrypt.compare(b.current, u.passwordHash))) throw new AppError(400, 'Senha atual incorreta');
-    await db.update(schema.users).set({ passwordHash: await bcrypt.hash(b.next, 11) }).where(eq(schema.users.id, u.id));
-    await db.update(schema.refreshTokens).set({ revokedAt: new Date() }).where(eq(schema.refreshTokens.userId, u.id));
-    return { ok: true };
+    const [nu] = await db.update(schema.users).set({ passwordHash: await bcrypt.hash(b.next, 11) }).where(eq(schema.users.id, u.id)).returning();
+    // quem tinha a senha antiga (outro celular, alguém que viu) sai de todos os lugares; este navegador recebe sessão nova
+    await revokeUserSessions(u.id);
+    await audit(u.tenantId, u.id, 'user.password_changed');
+    return { ok: true, ...(await issueSession(reply, nu!)) };
   });
 }

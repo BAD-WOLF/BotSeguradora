@@ -8,6 +8,7 @@ import Fastify, { type FastifyError } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { env } from '../config/env.js';
 import { db } from '../db/client.js';
+import { safeEqual } from '../lib/crypto.js';
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { httpDuration, registry } from '../lib/metrics.js';
@@ -31,7 +32,8 @@ import devOutboxRoutes from '../modules/auth/dev-outbox.js';
 export async function buildServer() {
   const app = Fastify({
     loggerInstance: logger,
-    trustProxy: true,
+    // confia só no(s) proxy(s) da frente (Traefik): X-Forwarded-For inventado pelo visitante não muda o IP
+    trustProxy: (_address: string, hop: number) => hop < env.TRUST_PROXY_HOPS,
     bodyLimit: 2 * 1024 * 1024,
   });
   // POST sem corpo com "content-type: application/json" (botões de ação) vale como {}
@@ -59,7 +61,8 @@ export async function buildServer() {
     max: 300,
     timeWindow: '1 minute',
     redis,
-    keyGenerator: (req) => (req.headers['x-api-key'] as string | undefined)?.slice(0, 16) ?? req.ip,
+    // por IP. (Antes usava o começo do X-Api-Key: qualquer valor inventado ganhava uma cota nova.)
+    keyGenerator: (req) => req.ip,
     errorResponseBuilder: (_req, ctx) => ({
       statusCode: 429,
       error: 'rate_limited',
@@ -105,8 +108,9 @@ export async function buildServer() {
     return { ok: true };
   });
 
+  // métricas pela internet só com token; o Prometheus lê pela porta interna 9100 (ver main.ts)
   app.get('/api/metrics', { schema: { hide: true } }, async (req, reply) => {
-    if (env.METRICS_TOKEN && req.headers.authorization !== `Bearer ${env.METRICS_TOKEN}`) return reply.code(401).send();
+    if (!env.METRICS_TOKEN || !safeEqual(String(req.headers.authorization ?? ''), `Bearer ${env.METRICS_TOKEN}`)) return reply.code(404).send();
     reply.header('content-type', registry.contentType);
     return registry.metrics();
   });

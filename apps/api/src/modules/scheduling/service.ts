@@ -190,6 +190,11 @@ export interface CreateInput {
 }
 
 export async function createAppointment(tenantId: string, input: CreateInput) {
+  // o contato tem que ser desta empresa (senão a agenda mostraria nome e telefone de cliente de outra empresa)
+  if (input.contactId) {
+    const [own] = await db.select({ id: schema.contacts.id }).from(schema.contacts).where(and(eq(schema.contacts.id, input.contactId), eq(schema.contacts.tenantId, tenantId)));
+    if (!own) throw badRequest('Contato inválido');
+  }
   const tenant = await getTenant(tenantId);
   const svc = await resolveService(tenantId, input);
   const start = new Date(input.start);
@@ -287,12 +292,23 @@ export async function updateAppointment(
   return updated;
 }
 
+/** Pelo WhatsApp, o cliente só mexe nos próprios agendamentos (o id pode vir de algo que ele digitou). */
+async function assertContactOwns(tenantId: string, id: string, contactId: string) {
+  const [a] = await db
+    .select({ id: schema.appointments.id })
+    .from(schema.appointments)
+    .where(and(eq(schema.appointments.id, id), eq(schema.appointments.tenantId, tenantId), eq(schema.appointments.contactId, contactId)));
+  if (!a) throw new AppError(404, 'Agendamento não encontrado');
+}
+
 export async function cancelAppointment(tenantId: string, id: string, contactId?: string) {
-  if (contactId) {
-    const [a] = await db.select().from(schema.appointments).where(and(eq(schema.appointments.id, id), eq(schema.appointments.contactId, contactId)));
-    if (!a) throw new AppError(404, 'Agendamento não encontrado');
-  }
+  if (contactId) await assertContactOwns(tenantId, id, contactId);
   return updateAppointment(tenantId, id, { status: 'cancelled' });
+}
+
+export async function confirmAppointment(tenantId: string, id: string, contactId?: string) {
+  if (contactId) await assertContactOwns(tenantId, id, contactId);
+  return updateAppointment(tenantId, id, { status: 'confirmed' });
 }
 
 export async function upcomingForContact(tenantId: string, contactId: string) {

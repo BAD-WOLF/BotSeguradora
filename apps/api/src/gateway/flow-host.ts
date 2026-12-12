@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { DateTime } from 'luxon';
 import { db, schema } from '../db/client.js';
 import { logger } from '../lib/logger.js';
-import { assertPublicUrl } from '../lib/ssrf.js';
+import { safeFetch } from '../lib/ssrf.js';
 import {
   availableDates,
   availableSlots,
@@ -13,7 +13,7 @@ import {
   money,
   resourcesForService,
   upcomingForContact,
-  updateAppointment,
+  confirmAppointment,
 } from '../modules/scheduling/service.js';
 import { emitToTenant } from '../realtime/events.js';
 
@@ -107,13 +107,21 @@ export function createFlowHost(o: HostOptions): FlowHost {
         case 'appointment.cancel': {
           const id = str(params.appointmentId);
           if (!id) return { ok: false };
-          await cancelAppointment(o.tenantId, id, o.contactId);
+          try {
+            await cancelAppointment(o.tenantId, id, o.contactId);
+          } catch {
+            return { ok: false, message: 'Não encontrei esse agendamento.' };
+          }
           return { ok: true };
         }
         case 'appointment.confirm': {
           const id = str(params.appointmentId);
           if (!id) return { ok: false };
-          await updateAppointment(o.tenantId, id, { status: 'confirmed' });
+          try {
+            await confirmAppointment(o.tenantId, id, o.contactId);
+          } catch {
+            return { ok: false, message: 'Não encontrei esse agendamento.' };
+          }
           return { ok: true };
         }
         case 'contact.update': {
@@ -137,14 +145,20 @@ export function createFlowHost(o: HostOptions): FlowHost {
         case 'http.request': {
           // integra com sistemas do cliente (ERP, CRM, cotação...). Protegido contra SSRF.
           try {
-            const url = await assertPublicUrl(String(params.url));
-            const res = await fetch(url, {
-              method: String(params.method ?? 'POST'),
-              headers: { 'content-type': 'application/json', ...((params.headers as Record<string, string>) ?? {}) },
-              body: params.body !== undefined ? JSON.stringify(params.body) : undefined,
-              signal: AbortSignal.timeout(8000),
+            const method = String(params.method ?? 'POST').toUpperCase();
+            if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return { ok: false, message: 'Método não permitido.' };
+            const headers: Record<string, string> = { 'content-type': 'application/json' };
+            for (const [k, v] of Object.entries((params.headers as Record<string, unknown>) ?? {})) {
+              if (/^[A-Za-z0-9-]{1,64}$/.test(k) && !/^(host|content-length|transfer-encoding|connection)$/i.test(k)) headers[k] = String(v).slice(0, 1000);
+            }
+            const res = await safeFetch(String(params.url), {
+              method,
+              headers,
+              body: params.body !== undefined && method !== 'GET' ? JSON.stringify(params.body) : undefined,
+              timeoutMs: 8000,
+              maxBytes: 512 * 1024,
             });
-            const text = await res.text();
+            const text = res.text();
             let data: unknown = text;
             try {
               data = JSON.parse(text);
