@@ -1,7 +1,7 @@
 # Ambiente de desenvolvimento completo em containers: make dev (ou make dev-d, em segundo plano).
 #
 #   http://localhost:5173   painel (Vite, recarrega ao salvar)        admin@sempraberto.local / admin12345
-#   http://localhost:3000   API (tsx watch, reinicia ao salvar)       /docs: Swagger
+#   http://localhost:3000   API (tsx watch, reinicia ao salvar)       /api/docs: Swagger
 #   http://localhost:8025   Mailpit: todos os e-mails enviados (confirmação de cadastro, senha, faturas)
 #   http://localhost:8080   Adminer (banco), só com make dev-ferramentas
 #

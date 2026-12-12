@@ -1,3 +1,7 @@
+# As receitas rodam sempre com /bin/sh, seja qual for o seu shell (bash, zsh, fish...): o make não usa o shell do
+# terminal. Por isso todos os comandos daqui funcionam igual em qualquer um.
+SHELL := /bin/sh
+
 COMPOSE = docker compose -f infra/docker-compose.yml --env-file .env
 # frase dos backups criptografados, lida do .env (gerada pelo infra/instalar.sh)
 BACKUP_PASSPHRASE ?= $(shell sed -n 's/^BACKUP_PASSPHRASE=//p' .env 2>/dev/null | tail -1)
@@ -43,6 +47,11 @@ dev-local:      ## Postgres, Redis e Mailpit em containers; API e painel na sua 
 	@npm run dev:api & api=$$!; trap 'kill $$api 2>/dev/null' EXIT INT TERM; npm run dev:web
 dev-infra:      ## só Postgres, Redis e Mailpit
 	$(DEV) up -d --wait postgres redis mailpit
+prints:         ## regera os prints do guia "Como usar" (make dev no ar e node_modules no projeto: ver a wiki, Testes)
+	npm run seed
+	cd apps/api && npx tsx scripts/simulate-inbound.ts
+	npm run build -w @sempraberto/web
+	@cd apps/web && { npx vite preview --port 4173 --strictPort & p=$$!; trap 'kill $$p 2>/dev/null' EXIT INT TERM; sleep 3; BASE_URL=http://localhost:4173 npm run prints; }
 seed:
 	npm run seed
 test:
@@ -76,5 +85,5 @@ restore:        ## make restore FILE=backups/daily/sempraberto-XXXX.sql.gz
 restore-encrypted: ## make restore-encrypted FILE=backups/encrypted/....sql.gz.enc (frase lida do .env)
 	openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in $(FILE) | gunzip -c | $(COMPOSE) exec -T postgres psql -U sempraberto sempraberto
 
-PHONY_DEV = dev dev-d dev-parar dev-logs dev-logs-ci dev-status dev-sh dev-test dev-simular dev-ferramentas dev-reinstalar dev-modules-fora dev-zerar dev-ajuda dev-local
+PHONY_DEV = prints dev dev-d dev-parar dev-logs dev-logs-ci dev-status dev-sh dev-test dev-simular dev-ferramentas dev-reinstalar dev-modules-fora dev-zerar dev-ajuda dev-local
 .PHONY: $(PHONY_DEV) dev-infra seed test instalar atualizar up up-monitoring logs backup-now backup-uploads backup-encrypt restore restore-encrypted

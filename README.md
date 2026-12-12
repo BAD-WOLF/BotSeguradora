@@ -88,20 +88,14 @@ make dev
 Painel em http://localhost:5173 (`admin@sempraberto.local` / `admin12345`), API em http://localhost:3000 e todos os
 e-mails enviados no Mailpit, em http://localhost:8025. Salvar um arquivo recarrega a API e o painel. O `node_modules`
 fica num volume: se o seu repositório já tiver um que sirva, ele é aproveitado; senão, é instalado dentro do container.
-`make dev-ajuda` lista os outros comandos. Detalhes na wiki: [Primeiros passos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Primeiros-passos).
+`make dev-ajuda` lista os outros comandos. Passo a passo do zero (Windows, Linux e macOS) na wiki: [Primeiros passos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Primeiros-passos). Os comandos funcionam em bash, zsh e fish.
 
-Abra **WhatsApp → Conectar**, leia o QR Code e mande "oi" de outro celular, ou simule com `make dev-simular`.
+Abra **Meu WhatsApp > Conectar**, leia o QR Code e mande "oi" de outro celular, ou simule com `make dev-simular`.
 
 ### Prints do guia "Como usar"
 
-As imagens em `apps/web/public/como-usar/` são geradas do painel de verdade. Depois de mudar telas, gere de novo
-(com a API no ar, seed aplicado e o painel em `vite preview`):
-
-```bash
-npm run seed && (cd apps/api && npx tsx scripts/simulate-inbound.ts)
-cd apps/web && npm run build && npx vite preview --port 4173 &
-BASE_URL=http://localhost:4173 npm run prints -w @sempraberto/web
-```
+As imagens em `apps/web/public/como-usar/` são geradas do painel de verdade. Depois de mudar telas, com o `make dev` no
+ar: `make prints` (passo a passo em [Testes](https://github.com/BAD-WOLF/BotSeguradora/wiki/Testes#prints-do-guia-como-usar)).
 
 ### Testes
 
@@ -126,7 +120,7 @@ SMTP_USER=voce@gmail.com SMTP_PASS='senha de app' sh infra/instalar.sh
 
 Gera os segredos, sobe tudo com HTTPS e cria o super admin, sem editar arquivo nenhum. Atualizar: `make atualizar`.
 
-Passo a passo, escala e backups na wiki: [Deploy](https://github.com/BAD-WOLF/BotSeguradora/wiki/Deploy).
+Roteiro completo, do servidor vazio ao lançamento: [Produção](https://github.com/BAD-WOLF/BotSeguradora/wiki/Deploy).
 
 ## Documentação
 
@@ -134,15 +128,16 @@ Fica na **[wiki](https://github.com/BAD-WOLF/BotSeguradora/wiki)**, que também 
 ou pelo repositório: os scripts de git instalados no primeiro `make dev` juntam as duas edições a cada pull, commit e push
 (ver [Contribuindo](https://github.com/BAD-WOLF/BotSeguradora/wiki/Contribuindo)).
 
-- [Primeiros passos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Primeiros-passos): `make dev` (tudo em Docker), node_modules de fora ou de dentro, testes, prints do guia
-- [Arquitetura](https://github.com/BAD-WOLF/BotSeguradora/wiki/Arquitetura): processos, caminho de uma mensagem, agenda, filas, observabilidade
-- [Fluxos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Fluxos): formato visual `menu-tree` e YAML/JSON de nós, com exemplos
-- [API](https://github.com/BAD-WOLF/BotSeguradora/wiki/API): autenticação, endpoints, tempo real, webhooks e verificação de assinatura
-- [Planos e cobrança](https://github.com/BAD-WOLF/BotSeguradora/wiki/Planos-e-cobranca): planos, limites, Efí Bank (Pix e boleto), renovação e atraso
-- [Deploy](https://github.com/BAD-WOLF/BotSeguradora/wiki/Deploy): instalação em um comando, atualização, e-mail, Google, escala, monitoramento, backup automático, CI/CD
-- [Segurança](https://github.com/BAD-WOLF/BotSeguradora/wiki/Seguranca): isolamento entre empresas, sessões, SSRF, criptografia, checklist do servidor
-- [Comercial e LGPD](https://github.com/BAD-WOLF/BotSeguradora/wiki/Comercial-e-LGPD): WhatsApp não oficial, LGPD, revenda, checklist de lançamento
-- [Contribuindo](https://github.com/BAD-WOLF/BotSeguradora/wiki/Contribuindo): PRs, diagramas em Mermaid, a wiki como submódulo e os scripts que a sincronizam
+Organizada em trilhas, para quem chega sem saber nada do projeto:
+
+| Trilha | Páginas |
+|---|---|
+| Comece aqui | [Glossário](https://github.com/BAD-WOLF/BotSeguradora/wiki/Glossario) · [Primeiros passos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Primeiros-passos) (do computador vazio ao painel aberto) · [Solução de problemas](https://github.com/BAD-WOLF/BotSeguradora/wiki/Solucao-de-problemas) |
+| Desenvolver | [Ambiente de desenvolvimento](https://github.com/BAD-WOLF/BotSeguradora/wiki/Ambiente-de-desenvolvimento) · [Testes](https://github.com/BAD-WOLF/BotSeguradora/wiki/Testes) · [Contribuindo](https://github.com/BAD-WOLF/BotSeguradora/wiki/Contribuindo) · [Documentação](https://github.com/BAD-WOLF/BotSeguradora/wiki/Documentacao) |
+| Como funciona | [Arquitetura](https://github.com/BAD-WOLF/BotSeguradora/wiki/Arquitetura) · [Agenda](https://github.com/BAD-WOLF/BotSeguradora/wiki/Agenda) · [Fluxos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Fluxos) · [Segurança](https://github.com/BAD-WOLF/BotSeguradora/wiki/Seguranca) |
+| Integrar | [API](https://github.com/BAD-WOLF/BotSeguradora/wiki/API) · [Tempo real e webhooks](https://github.com/BAD-WOLF/BotSeguradora/wiki/Tempo-real-e-webhooks) |
+| Produção | [Roteiro](https://github.com/BAD-WOLF/BotSeguradora/wiki/Deploy) · [Instalação](https://github.com/BAD-WOLF/BotSeguradora/wiki/Instalacao) · [Serviços externos](https://github.com/BAD-WOLF/BotSeguradora/wiki/Servicos-externos) · [Backup e restauração](https://github.com/BAD-WOLF/BotSeguradora/wiki/Backup-e-restauracao) · [Atualização e CI/CD](https://github.com/BAD-WOLF/BotSeguradora/wiki/Atualizacao-e-CI-CD) · [Escala e monitoramento](https://github.com/BAD-WOLF/BotSeguradora/wiki/Escala-e-monitoramento) |
+| Negócio | [Planos e cobrança](https://github.com/BAD-WOLF/BotSeguradora/wiki/Planos-e-cobranca) · [Comercial e LGPD](https://github.com/BAD-WOLF/BotSeguradora/wiki/Comercial-e-LGPD) |
 
 ## Estrutura
 
