@@ -127,8 +127,9 @@ function ModalBody({ onClose, title, children, wide }: { onClose: () => void; ti
   const titleId = useId();
   const close = useRef(onClose);
   close.current = onClose;
+  // quem abriu a janela: lido no primeiro render, antes de um campo com autoFocus pegar o foco
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     const el = box.current!;
     if (!el.contains(document.activeElement)) (el.querySelector<HTMLElement>('[autofocus]') ?? el.querySelector<HTMLElement>(FOCUSABLE) ?? el).focus();
     const onKey = (e: KeyboardEvent) => {
@@ -149,15 +150,21 @@ function ModalBody({ onClose, title, children, wide }: { onClose: () => void; ti
         first.focus();
       }
     };
+    // se o foco sair da janela por qualquer caminho (Tab, clique fora, leitor de tela), volta para dentro dela
+    const onFocusIn = (e: FocusEvent) => {
+      if (!el.contains(e.target as Node)) (el.querySelector<HTMLElement>(FOCUSABLE) ?? el).focus();
+    };
     document.addEventListener('keydown', onKey);
+    document.addEventListener('focusin', onFocusIn);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('focusin', onFocusIn);
       document.body.style.overflow = overflow;
       opener?.focus?.();
     };
-  }, []);
+  }, [opener]);
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 pt-16" onMouseDown={onClose}>
       <div

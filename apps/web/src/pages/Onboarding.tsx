@@ -56,9 +56,10 @@ export default function OnboardingPage() {
   }, [q.data]);
 
   // a cada passo, o foco vai para o título: quem usa leitor de tela ouve onde está
+  const ready = !!q.data;
   useEffect(() => {
     heading.current?.focus();
-  }, [step]);
+  }, [step, ready]);
 
   const save = useMutation({
     mutationFn: () =>

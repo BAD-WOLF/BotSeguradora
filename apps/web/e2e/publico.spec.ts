@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { HOME } from './helpers';
 
 test('visitante vê a apresentação com a marca e o botão "Como usar"', async ({ page }) => {
   await page.goto('/');
@@ -34,11 +35,11 @@ test('esqueci minha senha', async ({ page }) => {
   await expect(page.getByText(/você vai receber um e-mail com um link/)).toBeVisible();
 });
 
-test('primeiro acesso: confirma o e-mail, vai ao guia e só sai ao concluir', async ({ page }) => {
+test('primeiro acesso: confirma o e-mail e o assistente deixa o robô pronto em 3 telas', async ({ page }) => {
   const email = `teste${Date.now()}@gmail.com`;
   await page.goto('/register');
-  await page.getByLabel('Nome da empresa').fill('Salão Teste');
-  await page.getByLabel('Seu nome').fill('Ana');
+  await page.getByLabel('Nome da empresa').fill('Barbearia Teste');
+  await page.getByLabel('Seu nome').fill('Ana Souza');
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel(/^Senha/).fill('senhaforte123');
   await page.getByLabel('Confirme a senha').fill('senhaforte123');
@@ -57,15 +58,40 @@ test('primeiro acesso: confirma o e-mail, vai ao guia e só sai ao concluir', as
     .not.toBe('');
   await page.goto(`/${link}`);
   await expect(page.getByText(/E-mail confirmado/)).toBeVisible();
-  await expect(page).toHaveURL(/\/como-usar$/);
-  await expect(page.getByText(/Bem-vindo\(a\) ao Sempraberto/)).toBeVisible();
 
-  // tentar fugir para outra tela volta para o guia
-  await page.getByRole('link', { name: 'Agenda', exact: true }).click();
-  await expect(page).toHaveURL(/\/como-usar$/);
+  // o assistente: tudo sugerido pelo ramo, com o nome da pessoa
+  await expect(page).toHaveURL(/\/comecar$/);
+  await expect(page.getByRole('heading', { name: /Oi, Ana!/ })).toBeFocused();
+  // tentar fugir para outra tela volta para o assistente
+  await page.goto('/agenda');
+  await expect(page).toHaveURL(/\/comecar$/);
+  await page.getByLabel('Endereço').fill('Rua das Flores, 120 - Centro');
+  await page.getByRole('checkbox', { name: 'Sábado' }).uncheck();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('heading', { name: 'O que os clientes podem agendar?' })).toBeFocused();
+  await expect(page.getByLabel('Serviço').first()).toHaveValue('Corte');
+  await page.getByLabel('Preço (R$)').first().fill('45');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByLabel('Barbeiro')).toHaveValue('Ana');
+  await page.getByRole('button', { name: /Salvar e testar o robô/ }).click();
 
-  await page.getByRole('button', { name: /Entendi, vamos começar/ }).click();
-  await expect(page.getByRole('heading', { name: /Olá/ })).toBeVisible();
+  // o robô já responde com os dados reais, nada de exemplo
+  await expect(page.getByRole('heading', { name: 'Seu robô já marca horários!' })).toBeVisible();
+  const msg = page.getByLabel(/Mensagem de teste/);
+  await msg.fill('oi');
+  await msg.press('Enter');
+  await expect(page.getByText('Como posso te ajudar?')).toBeVisible();
+  await msg.fill('4');
+  await msg.press('Enter');
+  await expect(page.getByText(/Rua das Flores, 120 - Centro/)).toBeVisible();
+  await expect(page.getByText(/Segunda a sexta, das 9h às 19h/)).toBeVisible();
+  await expect(page.getByText(/Rua Exemplo/)).toHaveCount(0);
+  await msg.fill('3');
+  await msg.press('Enter');
+  await expect(page.getByText(/\*?Corte\*?: R\$\s?45,00/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Ir para o painel' }).click();
+  await expect(page.getByRole('heading', { name: HOME })).toBeVisible();
   await page.getByRole('link', { name: 'Agenda', exact: true }).click();
   await expect(page).toHaveURL(/\/agenda$/);
   // o guia continua acessível pelo menu

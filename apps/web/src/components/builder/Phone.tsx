@@ -30,10 +30,13 @@ function Frame({ title, children, footer }: { title: string; children: ReactNode
         <div className="grid h-8 w-8 place-items-center rounded-full bg-white/20"><Bot className="h-4 w-4" aria-hidden="true" /></div>
         <div className="min-w-0">
           <div className="truncate text-sm font-medium">{title}</div>
-          <div className="text-[11px] opacity-80">online</div>
+          <div className="text-[11px]">online</div>
         </div>
       </div>
-      <div className="h-[460px] space-y-2 overflow-y-auto p-3">{children}</div>
+      {/* rolável pelo teclado; como "log", o leitor de tela anuncia as respostas novas do robô */}
+      <div className="h-[460px] space-y-2 overflow-y-auto p-3 outline-none focus-visible:ring-2 focus-visible:ring-brand-500" tabIndex={0} role="log" aria-live="polite" aria-label={`Conversa com ${title}`}>
+        {children}
+      </div>
       {footer}
     </div>
   );

@@ -1,15 +1,18 @@
 import { expect, type Page } from '@playwright/test';
 
+/** Título da tela inicial: "Bom dia, Ana!", "Boa tarde, Ana!" ou "Boa noite, Ana!" */
+export const HOME = /^(Bom dia|Boa tarde|Boa noite)/;
+
 export async function login(page: Page) {
   await page.goto('/login');
   await page.getByLabel('E-mail').fill('admin@sempraberto.local');
   await page.getByLabel('Senha').fill('admin12345');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  const home = page.getByRole('heading', { name: /Olá/ });
-  const guide = page.getByRole('button', { name: /Entendi, vamos começar/ });
-  await expect(home.or(guide)).toBeVisible();
-  // no primeiro acesso o painel obriga a passar pelo guia
-  if (await guide.isVisible()) await guide.click();
+  const home = page.getByRole('heading', { name: HOME });
+  const setup = page.getByRole('button', { name: 'Configurar depois' });
+  await expect(home.or(setup)).toBeVisible();
+  // no primeiro acesso de quem é dono, abre o assistente; aqui a empresa de exemplo já está configurada
+  if (await setup.isVisible()) await setup.click();
   await expect(home).toBeVisible();
 }
 
@@ -33,7 +36,8 @@ export async function newAccount(page: Page, company = 'Barbearia Plano') {
     })
     .not.toBe('');
   await page.goto(`/${link}`);
-  await page.getByRole('button', { name: /Entendi, vamos começar/ }).click();
-  await expect(page.getByRole('heading', { name: /Olá/ })).toBeVisible();
+  // primeiro acesso: o assistente; estes testes não precisam dele
+  await page.getByRole('button', { name: 'Configurar depois' }).click();
+  await expect(page.getByRole('heading', { name: HOME })).toBeVisible();
   return email;
 }

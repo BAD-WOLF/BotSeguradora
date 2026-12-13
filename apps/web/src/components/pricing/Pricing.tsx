@@ -78,7 +78,7 @@ export function PlanCards({ plans, cycle, current, highlight, action }: { plans:
               )}
             >
               {isRec && <span className="absolute -top-3 left-6 rounded-full bg-brand-solid px-3 py-1 text-xs font-bold text-white">Recomendado</span>}
-              {current === p.id && <span className="absolute -top-3 right-6 rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold text-white">Seu plano</span>}
+              {current === p.id && <span className="absolute -top-3 right-6 rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold text-zinc-50">Seu plano</span>}
               <div className="text-lg font-bold">{p.name}</div>
               <p className="mt-1 min-h-[2.5rem] text-sm text-zinc-600">{p.audience}</p>
               <div className="mt-4">
