@@ -34,6 +34,12 @@ code=$(json -o /dev/null -w '%{http_code}' -X POST "$BASE/appointments" -d "$for
 [ "$code" = 409 ] || fail "constraint do banco não barrou sobreposição ($code)"
 echo "ok agendamento + bloqueio de duplicidade"
 
+# bolinhas: o que foi marcado pelo painel já nasce visto; abrir a Agenda zera os novos
+N=$(json "$BASE/notifications"); jq -e '(.agenda|type)=="number" and (.conversas|type)=="number"' <<<"$N" >/dev/null || fail "contadores: $N"
+json -X POST "$BASE/appointments/seen" -d '{}' | jq -e '.seen >= 0' >/dev/null || fail "marcar como visto"
+json "$BASE/notifications" | jq -e '.agenda == 0' >/dev/null || fail "Agenda continuou com bolinha depois de vista"
+echo "ok contadores da barra lateral"
+
 FLOW=$(json "$BASE/flows" | jq -r '.[0].id')
 S=null
 for t in oi 1; do
@@ -188,6 +194,10 @@ code=$(j3 -o /dev/null -w '%{http_code}' -X POST "$BASE/conversations/$CONV/repl
 code=$(j3 -o /dev/null -w '%{http_code}' "$BASE/contacts/$CID/export"); [ "$code" = 404 ] || fail "exportou contato de outra empresa ($code)"
 R=$(j3 -X POST "$BASE/appointments" -d "{\"contactId\":\"$CID\",\"start\":\"2030-01-07T13:00:00Z\"}")
 jq -e '.message == "Contato inválido"' <<<"$R" >/dev/null || fail "agendamento aceitou contato de outra empresa: $R"
+code=$(j3 -o /dev/null -w '%{http_code}' -X POST "$BASE/conversations/$CONV/read"); [ "$code" = 404 ] || fail "marcou como lida conversa de outra empresa ($code)"
+code=$(j3 -o /dev/null -w '%{http_code}' "$BASE/conversations/$CONV/appointments"); [ "$code" = 404 ] || fail "viu agendamentos de conversa de outra empresa ($code)"
+json "$BASE/conversations/$CONV/appointments" | jq -e 'type == "array"' >/dev/null || fail "agendamentos da conversa"
+json "$BASE/conversations" | jq -e '.[0] | has("appointment")' >/dev/null || fail "conversa sem etiqueta de agendamento"
 j3 "$BASE/tenant" | jq -e 'has("billingProfile") | not' >/dev/null || fail "/tenant expõe dados de cobrança"
 echo "ok isolamento entre empresas (conversas, mensagens, contatos, agenda)"
 

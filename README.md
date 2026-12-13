@@ -12,7 +12,7 @@ O mesmo sistema atende barbearia, salão, restaurante, clínica, seguradora, del
 
 Vendável em duas frentes:
 
-- **Site público**: página de apresentação (`/`) e guia **Como usar** (`/como-usar`) com prints reais, passo a passo.
+- **Site público**: página de apresentação (`/`) e guia **Como usar** (`/como-usar`) com vídeo tutorial e prints reais, passo a passo.
   No primeiro acesso, todo usuário é levado ao guia e só segue ao concluir; depois ele fica no menu.
 - **Painel (front)**: feito para quem não entende de tecnologia. Login por empresa, QR Code, **construtor visual de menus**
   (recursivo, com prévia do WhatsApp e teste ao vivo), modelos prontos por ramo, "Primeiros passos" guiado,
@@ -27,7 +27,7 @@ Vendável em duas frentes:
 | Imagens | Foto em cada opção do menu, capa do menu, foto nas mensagens, fotos de serviços e profissionais; o atendente também envia fotos. Upload com ajuste automático para o WhatsApp, armazenamento local ou S3/R2 |
 | Construtor visual | Menus dentro de menus, cartões "o que acontece" (agendar, submenu, mensagem, perguntas, atendente...), vocabulário adaptado ao ramo (barbeiro, mesa, consulta), prévia e teste sem salvar, avisos em linguagem simples |
 | Fluxos (API) | Formatos `menu-tree`, YAML/JSON de nós e legado; nós `message, menu, question, list, action, condition, handoff, end, goto`; validações (CPF, CNPJ, e-mail, data…); palavras-chave globais (menu, voltar, sair, atendente, parar); importa o formato em árvore do BotSeguradora; **simulador** no painel |
-| Agenda | Serviços, profissionais/mesas/salas, expediente por dia, folgas/feriados, "qualquer profissional", buffer, antecedência mínima, **trava contra horário duplicado no banco**, lembretes com confirmação (1/2) |
+| Agenda | Visão do mês inteiro, **bolinha vermelha** com os agendamentos novos (e com as conversas com mensagem nova), marcação do agendamento dentro da conversa, serviços, profissionais/mesas/salas, expediente por dia, folgas/feriados, "qualquer profissional", buffer, antecedência mínima, **trava contra horário duplicado no banco**, lembretes com confirmação (1/2) |
 | Google Agenda | OAuth por empresa (cliente OAuth configurado no Admin do SaaS, sem reiniciar), cria/atualiza/cancela eventos, eventos externos bloqueiam horários |
 | Atendimento | Caixa de entrada em tempo real, assumir/devolver conversa ao bot, alerta de "pediu atendente" |
 | Contas | Cadastro só com @gmail.com (barra e-mails temporários; "+" e pontos do Gmail não geram contas repetidas), confirmação de e-mail obrigatória, "esqueci minha senha" — por SMTP real (seu Gmail com senha de app ou Brevo/SES/Resend/SendGrid) |
@@ -96,6 +96,8 @@ Abra **Meu WhatsApp > Conectar**, leia o QR Code e mande "oi" de outro celular, 
 
 As imagens em `apps/web/public/como-usar/` são geradas do painel de verdade. Depois de mudar telas, com o `make dev` no
 ar: `make prints` (passo a passo em [Testes](https://github.com/BAD-WOLF/BotSeguradora/wiki/Testes#prints-do-guia-como-usar)).
+O vídeo tutorial da mesma página (`tutorial.mp4`) também: `make video`, que precisa do `ffmpeg`
+(ver [Testes](https://github.com/BAD-WOLF/BotSeguradora/wiki/Testes#vídeo-tutorial-do-como-usar)).
 
 ### Testes
 

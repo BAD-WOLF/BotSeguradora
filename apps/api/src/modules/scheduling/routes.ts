@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db, schema } from '../../db/client.js';
@@ -73,6 +73,16 @@ export default async function schedulingRoutes(app: FastifyInstance) {
     const r = await createAppointment(req.auth.tenantId, { ...b, source: req.auth.via === 'apikey' ? 'api' : 'panel' });
     reply.code(201);
     return r.appointment;
+  });
+
+  // abrir a Agenda marca os novos como vistos (apaga a bolinha); ids limita a alguns
+  const Seen = z.object({ ids: z.array(z.string().uuid()).max(500).optional() });
+  app.post('/appointments/seen', docs({ tags: ['agenda'], summary: 'Marcar agendamentos novos como vistos', body: Seen }), async (req) => {
+    const b = parse(Seen, req.body ?? {});
+    const conds = [eq(schema.appointments.tenantId, req.auth.tenantId), isNull(schema.appointments.seenAt)];
+    if (b.ids) conds.push(inArray(schema.appointments.id, b.ids));
+    const rows = await db.update(schema.appointments).set({ seenAt: new Date() }).where(and(...conds)).returning({ id: schema.appointments.id });
+    return { seen: rows.length };
   });
 
   app.patch('/appointments/:id', docs({ tags: ['agenda'], summary: 'Atualizar / remarcar / cancelar', params: IdParams, body: Update }), async (req) => {

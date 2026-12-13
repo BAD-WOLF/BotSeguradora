@@ -53,6 +53,10 @@ prints:         ## regera os prints do guia "Como usar" (make dev no ar e node_m
 	cd apps/api && npx tsx scripts/simulate-inbound.ts
 	npm run build -w @sempraberto/web
 	@cd apps/web && { npx vite preview --port 4173 --strictPort & p=$$!; trap 'kill $$p 2>/dev/null' EXIT INT TERM; sleep 3; BASE_URL=http://localhost:4173 npm run prints; }
+video:          ## regrava o vídeo tutorial do "Como usar" (make dev no ar, node_modules no projeto e ffmpeg: ver a wiki, Testes)
+	npm run seed
+	npm run build -w @sempraberto/web
+	@cd apps/web && { npx vite preview --port 4173 --strictPort & p=$$!; trap 'kill $$p 2>/dev/null' EXIT INT TERM; sleep 3; BASE_URL=http://localhost:4173 npm run video; }
 seed:
 	npm run seed
 test:
@@ -86,5 +90,5 @@ restore:        ## make restore FILE=backups/daily/sempraberto-XXXX.sql.gz
 restore-encrypted: ## make restore-encrypted FILE=backups/encrypted/....sql.gz.enc (frase lida do .env)
 	openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in $(FILE) | gunzip -c | $(COMPOSE) exec -T postgres psql -U sempraberto sempraberto
 
-PHONY_DEV = prints dev dev-d dev-parar dev-logs dev-logs-ci dev-status dev-sh dev-test dev-simular dev-ferramentas dev-reinstalar dev-modules-fora dev-zerar dev-ajuda dev-local
+PHONY_DEV = prints video dev dev-d dev-parar dev-logs dev-logs-ci dev-status dev-sh dev-test dev-simular dev-ferramentas dev-reinstalar dev-modules-fora dev-zerar dev-ajuda dev-local
 .PHONY: $(PHONY_DEV) dev-infra seed test instalar atualizar up up-monitoring logs backup-now backup-uploads backup-encrypt restore restore-encrypted

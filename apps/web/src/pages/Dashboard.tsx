@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Badge, Card, PageHeader } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useNotifications } from '../lib/notifications';
+import { Icon } from '../components/icons';
 import type { Appointment, Conversation, Instance, Usage } from '../lib/types';
 import { FirstSteps } from './FirstSteps';
 import { statusBadge } from './Connections';
@@ -19,6 +21,7 @@ export default function DashboardPage() {
   const instances = useQuery({ queryKey: ['instances'], queryFn: () => api<Instance[]>('/instances') });
   const human = useQuery({ queryKey: ['conversations', 'human'], queryFn: () => api<Conversation[]>('/conversations?status=human') });
   const usage = useQuery({ queryKey: ['usage'], queryFn: () => api<Usage>('/billing/usage') });
+  const counts = useNotifications();
 
   const active = (appts.data ?? []).filter((a) => a.status !== 'cancelled');
   const msgPct = usage.data ? Math.min(100, Math.round(((usage.data.usage.monthlyMessages ?? 0) / Number(usage.data.limits.monthlyMessages)) * 100)) : 0;
@@ -28,9 +31,25 @@ export default function DashboardPage() {
       <PageHeader title={`${greeting()}${user?.name ? `, ${user.name.split(' ')[0]}` : ''}!`} subtitle={`Resumo de hoje na ${tenant?.name ?? 'sua empresa'}`} />
       <FirstSteps />
       <div className="mb-6"><StatusStrip /></div>
+      {(counts.agenda > 0 || counts.conversas > 0) && (
+        <div className="mb-6 flex flex-wrap gap-3" data-testid="novidades">
+          {counts.agenda > 0 && (
+            <Link to="/agenda" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900 hover:underline">
+              <Icon name="calendar" className="h-4 w-4" />
+              {counts.agenda === 1 ? 'Chegou 1 agendamento novo' : `Chegaram ${counts.agenda} agendamentos novos`}. Ver na agenda →
+            </Link>
+          )}
+          {counts.conversas > 0 && (
+            <Link to="/inbox" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900 hover:underline">
+              <Icon name="chat" className="h-4 w-4" />
+              {counts.conversas === 1 ? '1 conversa com mensagem nova' : `${counts.conversas} conversas com mensagens novas`}. Abrir conversas →
+            </Link>
+          )}
+        </div>
+      )}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Agendamentos hoje" value={active.length} />
-        <Stat label="Aguardando atendente" value={human.data?.length ?? 0} highlight={(human.data?.length ?? 0) > 0} />
+        <Stat label="Agendamentos hoje" value={active.length} to="/agenda" />
+        <Stat label="Aguardando atendente" value={human.data?.length ?? 0} highlight={(human.data?.length ?? 0) > 0} to="/inbox" />
         <Stat label="WhatsApps conectados" value={`${instances.data?.filter((i) => i.status === 'connected').length ?? 0}/${instances.data?.length ?? 0}`} />
         <div className="rounded-xl border border-zinc-200 bg-surface p-4">
           <div className="text-sm text-zinc-500">Mensagens do mês</div>
@@ -75,13 +94,15 @@ export default function DashboardPage() {
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: number | string; highlight?: boolean }) {
-  return (
-    <div className={`rounded-xl border p-4 ${highlight ? 'border-amber-300 bg-amber-50' : 'border-zinc-200 bg-surface'}`}>
+function Stat({ label, value, highlight, to }: { label: string; value: number | string; highlight?: boolean; to?: string }) {
+  const cls = `block rounded-xl border p-4 ${highlight ? 'border-amber-300 bg-amber-50' : 'border-zinc-200 bg-surface'} ${to ? 'hover:border-brand-500' : ''}`;
+  const body = (
+    <>
       <div className="text-sm text-zinc-500">{label}</div>
       <div className="mt-1 text-2xl font-semibold">{value}</div>
-    </div>
+    </>
   );
+  return to ? <Link to={to} className={cls}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
 /** Bom dia, boa tarde ou boa noite, pelo relógio de quem está usando. */
