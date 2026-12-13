@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { localPhone, validCnpj, validCpf, validDocument, validPhone } from './documents.js';
 import { boletoDetails, newTxid, periodEnd, priceCents, proratedDifference, toCents } from './math.js';
+import { PLANS } from './plans-data.js';
 
 describe('documentos', () => {
   it('valida CPF e CNPJ pelos dígitos verificadores', () => {
@@ -31,11 +32,26 @@ describe('cobrança', () => {
     expect(periodEnd(new Date('2028-02-29T10:00:00Z'), 'yearly').toISOString().slice(0, 10)).toBe('2029-02-28');
   });
 
-  it('preço do plano: anual = 10 mensalidades; teste grátis e Rede não são vendidos pelo painel', () => {
+  it('preço do plano: anual = 10 mensalidades; o teste grátis não é vendido', () => {
     expect(priceCents('starter', 'monthly')).toBe(4990);
     expect(priceCents('starter', 'yearly')).toBe(49900);
     expect(priceCents('trial', 'monthly')).toBeNull();
-    expect(priceCents('enterprise', 'monthly')).toBeNull();
+    expect(priceCents('enterprise', 'monthly')).toBe(9990);
+  });
+
+  it('quatro planos, cada um cerca de um quarto acima do anterior e com novidades próprias', () => {
+    const order = ['starter', 'pro', 'business', 'enterprise'] as const;
+    for (let i = 1; i < order.length; i++) {
+      const lo = PLANS[order[i - 1]!];
+      const hi = PLANS[order[i]!];
+      const step = hi.priceCents / lo.priceCents;
+      expect(step).toBeGreaterThan(1.15);
+      expect(step).toBeLessThan(1.35);
+      // o de cima nunca tem menos que o de baixo
+      for (const k of ['instances', 'resources', 'users', 'flows', 'monthlyMessages', 'storageMb'] as const) expect(hi[k]).toBeGreaterThanOrEqual(lo[k]);
+      for (const f of ['images', 'reminders', 'forms', 'googleCalendar', 'apiAccess', 'webhooks'] as const) if (lo[f]) expect(hi[f]).toBe(true);
+    }
+    expect(PLANS.starter.priceCents).toBe(4990);
   });
 
   it('upgrade cobra só a diferença do que resta do período', () => {
