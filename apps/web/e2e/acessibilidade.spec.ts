@@ -49,7 +49,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     test('telas do painel', async ({ page }) => {
       await login(page);
-      for (const path of ['/', '/inbox', '/agenda', '/flows', '/connections', '/catalog', '/submissions', '/settings', '/planos', '/como-usar', '/admin']) {
+      for (const path of ['/', '/inbox', '/agenda', '/flows', '/connections', '/catalog', '/submissions', '/settings', '/settings?aba=google', '/planos', '/como-usar', '/admin', '/admin?aba=empresas', '/admin?aba=historico']) {
         await page.goto(path);
         await page.waitForLoadState('networkidle');
         // as histórias de novidades do plano podem abrir sozinhas: fecha para auditar a tela

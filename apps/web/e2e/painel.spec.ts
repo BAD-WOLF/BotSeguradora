@@ -4,7 +4,7 @@ import { login } from './helpers';
 test('login e menu principal em linguagem simples', async ({ page }) => {
   await login(page);
   for (const item of ['Início', 'Conversas', 'Agenda', 'Robô de atendimento', 'Meu WhatsApp', 'Serviços e equipe']) {
-    await expect(page.getByRole('link', { name: item, exact: true })).toBeVisible();
+    await expect(page.getByRole('complementary').getByRole('link', { name: new RegExp(`^${item}`) })).toBeVisible();
   }
 });
 
@@ -92,7 +92,7 @@ test('robô: colocar foto numa opção e na capa do menu', async ({ page }) => {
 
 test('admin do SaaS: Google Agenda configurado pelo painel', async ({ page }) => {
   await login(page);
-  await page.goto('/admin');
+  await page.goto('/admin?aba=plataforma');
   await expect(page.getByTestId('google-redirect')).toContainText('/api/google/callback');
   await page.getByLabel('ID do cliente').fill('456-e2e.apps.googleusercontent.com');
   await page.getByLabel('Chave secreta do cliente').fill('GOCSPX-e2e');
@@ -106,7 +106,7 @@ test('admin do SaaS: Google Agenda configurado pelo painel', async ({ page }) =>
 
 test('admin do SaaS: confirmação do número no teste grátis', async ({ page }) => {
   await login(page);
-  await page.goto('/admin');
+  await page.goto('/admin?aba=plataforma');
   const card = page.getByRole('heading', { name: 'Confirmação do número no teste grátis' }).locator('xpath=ancestor::*[.//button[normalize-space()="Salvar"]][1]');
   // no CI nada sai de verdade: o envio é simulado até configurar o WhatsApp ou o SMS
   await expect(card.getByText('Simulada (desenvolvimento)')).toBeVisible();
