@@ -121,8 +121,25 @@ jobs:
           context: .
           file: ${{ matrix.file }}
           push: false
+          load: ${{ matrix.name == 'web' }}
+          tags: sempraberto-${{ matrix.name }}:ci
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      # o nginx do painel entrega cada arquivo com o tipo certo (vídeo e legenda do "Como usar") e com os cabeçalhos de segurança
+      - name: Painel servido pelo nginx
+        if: matrix.name == 'web'
+        run: |
+          docker run -d --name web -p 8080:80 sempraberto-web:ci
+          for i in $(seq 1 20); do curl -sf localhost:8080/ >/dev/null && break; sleep 1; done
+          check() { t=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "localhost:8080$1"); echo "$1 -> $t"; case "$t" in "200 $2"*) ;; *) echo "esperado 200 $2"; exit 1;; esac; }
+          check /como-usar/tutorial.mp4 video/mp4
+          check /como-usar/tutorial.vtt text/vtt
+          check /como-usar/tutorial.jpg image/jpeg
+          check /como-usar/01-cadastro.webp image/webp
+          check /como-usar text/html
+          check /agenda text/html
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-99' localhost:8080/como-usar/tutorial.mp4)" = 206 ] || { echo "vídeo sem suporte a Range"; exit 1; }
+          curl -sI localhost:8080/como-usar/tutorial.vtt | grep -qi '^x-content-type-options: nosniff' || { echo "faltou cabeçalho de segurança"; exit 1; }
 
   dev:
     name: Ambiente de desenvolvimento (make dev)
