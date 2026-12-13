@@ -3,6 +3,7 @@ import { useSubscription } from '../lib/billing';
 import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useState } from 'react';
 import { useAuth } from '../lib/auth';
+import { countLabel, useNotifications, type NotificationCounts } from '../lib/notifications';
 import { useRealtime } from '../lib/socket';
 import { ThemeSwitcher } from '../lib/theme';
 import { Icon, type IconName } from './icons';
@@ -11,10 +12,10 @@ import { cx } from './ui';
 import { StatusRing } from './upsell/Upsell';
 
 // nomes pensados para quem nunca usou um sistema desses
-const nav: { to: string; label: string; icon: IconName; end?: boolean }[] = [
+const nav: { to: string; label: string; icon: IconName; end?: boolean; count?: keyof NotificationCounts }[] = [
   { to: '/', label: 'Início', icon: 'home', end: true },
-  { to: '/inbox', label: 'Conversas', icon: 'chat' },
-  { to: '/agenda', label: 'Agenda', icon: 'calendar' },
+  { to: '/inbox', label: 'Conversas', icon: 'chat', count: 'conversas' },
+  { to: '/agenda', label: 'Agenda', icon: 'calendar', count: 'agenda' },
   { to: '/flows', label: 'Robô de atendimento', icon: 'bot' },
   { to: '/connections', label: 'Meu WhatsApp', icon: 'phone' },
   { to: '/catalog', label: 'Serviços e equipe', icon: 'list' },
@@ -22,6 +23,23 @@ const nav: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/settings', label: 'Configurações', icon: 'settings' },
   { to: '/planos', label: 'Planos', icon: 'crown' },
 ];
+
+/** Bolinha vermelha com a quantidade de itens não vistos. */
+function CountDot({ n, label, small }: { n: number; label: string; small?: boolean }) {
+  if (n <= 0) return null;
+  return (
+    <span
+      data-testid="bolinha"
+      className={cx(
+        'grid place-items-center rounded-full bg-red-600 font-bold leading-none text-white tabular-nums ring-2 ring-surface',
+        small ? 'absolute -right-2 -top-1 h-4 min-w-4 px-1 text-[10px]' : 'ml-auto h-5 min-w-5 px-1.5 text-[11px]',
+      )}
+    >
+      <span aria-hidden="true">{n > 99 ? '99+' : n}</span>
+      <span className="sr-only">, {label}</span>
+    </span>
+  );
+}
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   cx('flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm', isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-zinc-600 hover:bg-zinc-100');
@@ -31,8 +49,14 @@ export function Layout() {
   const qc = useQueryClient();
   const [alert, setAlert] = useState<string | null>(null);
 
-  useRealtime('appointment:update', () => void qc.invalidateQueries({ queryKey: ['appointments'] }));
+  const counts = useNotifications();
+  useRealtime('appointment:update', () => {
+    void qc.invalidateQueries({ queryKey: ['appointments'] });
+    void qc.invalidateQueries({ queryKey: ['notifications'] });
+    void qc.invalidateQueries({ queryKey: ['conversations'] });
+  });
   useRealtime('conversation:update', () => void qc.invalidateQueries({ queryKey: ['conversations'] }));
+  useRealtime('message:new', () => void qc.invalidateQueries({ queryKey: ['notifications'] }));
   useRealtime('wa:status', () => void qc.invalidateQueries({ queryKey: ['instances'] }));
   useRealtime<{ contact?: { name?: string; phone?: string } }>('handoff:requested', (p) => {
     setAlert(`${p.contact?.name ?? p.contact?.phone ?? 'Um cliente'} quer falar com uma pessoa`);
@@ -56,6 +80,7 @@ export function Layout() {
             <NavLink key={n.to} to={n.to} end={n.end} className={linkCls}>
               <Icon name={n.icon} className="h-[18px] w-[18px] opacity-80" />
               {n.label}
+              {n.count && <CountDot n={counts[n.count]} label={countLabel(n.count, counts[n.count])} />}
             </NavLink>
           ))}
           <NavLink
@@ -113,7 +138,10 @@ export function Layout() {
         <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-zinc-200 bg-surface md:hidden">
           {nav.slice(0, 5).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('flex flex-col items-center gap-0.5 py-2 text-[10px]', isActive ? 'text-brand-700' : 'text-zinc-500')}>
-              <Icon name={n.icon} className="h-5 w-5" />
+              <span className="relative">
+                <Icon name={n.icon} className="h-5 w-5" />
+                {n.count && <CountDot small n={counts[n.count]} label={countLabel(n.count, counts[n.count])} />}
+              </span>
               <span className="truncate px-1">{n.label.split(' ')[0]}</span>
             </NavLink>
           ))}
