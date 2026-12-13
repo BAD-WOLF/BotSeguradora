@@ -54,7 +54,7 @@ export function CycleToggle({ cycle, onChange }: { cycle: Cycle; onChange: (c: C
 /**
  * Cards dos planos. `action` decide o botão de cada card (site público x painel).
  */
-export function PlanCards({ plans, cycle, current, highlight, action }: { plans: PlanInfo[]; cycle: Cycle; current?: PlanId; highlight?: PlanId; action: (p: PlanInfo) => ReactNode }) {
+export function PlanCards({ plans, cycle, current, highlight, action, watch }: { plans: PlanInfo[]; cycle: Cycle; current?: PlanId; highlight?: PlanId; action: (p: PlanInfo) => ReactNode; watch?: (plan: PlanId) => void }) {
   const paid = plans.filter((p) => p.priceCents > 0);
   const custom = plans.find((p) => !p.priceCents);
   return (
@@ -81,6 +81,11 @@ export function PlanCards({ plans, cycle, current, highlight, action }: { plans:
               {current === p.id && <span className="absolute -top-3 right-6 rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold text-zinc-50">Seu plano</span>}
               <div className="text-lg font-bold">{p.name}</div>
               <p className="mt-1 min-h-[2.5rem] text-sm text-zinc-600">{p.audience}</p>
+              {watch && (
+                <button type="button" onClick={() => watch(p.id)} className="mt-2 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-brand-700 hover:underline">
+                  <Icon name="play" className="h-4 w-4" /> Ver funcionando<span className="sr-only">: plano {p.name}</span>
+                </button>
+              )}
               <div className="mt-4">
                 <span className="text-4xl font-extrabold tracking-tight">{price.main}</span>
                 <div className="mt-1 text-xs text-zinc-500">{price.sub}</div>
@@ -105,9 +110,21 @@ export function PlanCards({ plans, cycle, current, highlight, action }: { plans:
             <div className="flex items-center gap-2 text-lg font-bold"><Icon name="building" className="h-5 w-5 text-brand-700" /> {custom.name}</div>
             <p className="mt-1 text-sm text-zinc-600">{custom.audience}. Números de WhatsApp e mensagens sob medida, contrato e pessoa dedicada.</p>
           </div>
-          <a href={`mailto:${BRAND.supportEmail}?subject=${encodeURIComponent(`Plano ${custom.name}`)}`} className="shrink-0 rounded-xl border-2 border-zinc-300 px-5 py-2.5 text-sm font-semibold hover:border-zinc-400">
-            Falar com a gente
-          </a>
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            {watch && (
+              <button type="button" onClick={() => watch(custom.id)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
+                <Icon name="play" className="h-4 w-4" /> Ver funcionando<span className="sr-only">: plano {custom.name}</span>
+              </button>
+            )}
+            <a
+              href={`https://wa.me/${BRAND.company.whatsapp}?text=${encodeURIComponent(`Olá! Quero saber do plano ${custom.name} do ${BRAND.name}.`)}`}
+              target="_blank"
+              rel="noopener"
+              className="rounded-xl border-2 border-zinc-300 px-5 py-2.5 text-sm font-semibold hover:border-zinc-400"
+            >
+              Falar com a {BRAND.company.name}
+            </a>
+          </div>
         </div>
       )}
     </div>

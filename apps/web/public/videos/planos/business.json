@@ -1,0 +1,27 @@
+{
+  "plan": "business",
+  "title": "Plano Equipe funcionando",
+  "duration": 41,
+  "chapters": [
+    {
+      "id": "multiNumbers",
+      "label": "Vários números de WhatsApp",
+      "start": 3.8
+    },
+    {
+      "id": "robos",
+      "label": "Um robô para cada número",
+      "start": 10.9
+    },
+    {
+      "id": "equipe",
+      "label": "Login para cada pessoa",
+      "start": 17.1
+    },
+    {
+      "id": "apiAccess",
+      "label": "API e webhooks",
+      "start": 29.2
+    }
+  ]
+}

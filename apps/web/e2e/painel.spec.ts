@@ -53,11 +53,48 @@ test('robô: editar, criar submenu recursivo, testar conversa e salvar', async (
   await expect(page.getByPlaceholder('Nome da opção').last()).toHaveValue('Mais opções');
 });
 
+test('robô: perguntas antes de confirmar o agendamento (observação e pergunta do negócio)', async ({ page }) => {
+  await login(page);
+  await page.getByRole('link', { name: 'Robô de atendimento', exact: true }).click();
+  await page.getByTitle('O que acontece quando o cliente escolhe').first().click();
+  const box = page.getByRole('region', { name: /Perguntas antes de confirmar/ });
+  await box.getByRole('switch', { name: /Pedir uma observação/ }).click();
+  await box.getByLabel('O que o robô pergunta').fill('Quer avisar algo ao barbeiro?');
+  // sugestões prontas do ramo: um toque e a pergunta entra
+  await box.getByRole('button', { name: 'É a sua primeira vez aqui?' }).click();
+  await expect(box.getByLabel('Pergunta 1', { exact: true })).toHaveValue('É a sua primeira vez aqui?');
+  await expect(box.getByRole('checkbox', { name: /pode pular/ }).first()).toBeChecked();
+  await expect(page.getByText('Alterações não salvas')).toBeVisible();
+
+  // conversa de teste (com o rascunho, sem salvar): depois do horário, o robô faz as perguntas e mostra as respostas no resumo
+  await page.getByRole('button', { name: 'Testar conversa' }).click();
+  const msg = page.getByLabel('Mensagem de teste, escrita como se fosse o cliente');
+  const say = async (t: string) => {
+    await msg.fill(t);
+    await msg.press('Enter');
+  };
+  await say('oi');
+  await expect(page.getByText('Como posso te ajudar?').last()).toBeVisible();
+  // agendar, serviço, profissional, dia e horário: sempre a primeira opção
+  const asked = page.getByText('É a sua primeira vez aqui?').last();
+  for (let i = 0; i < 7 && !(await asked.isVisible()); i++) {
+    await say('1');
+    await page.waitForTimeout(400);
+  }
+  await expect(asked).toBeVisible();
+  await say('sim');
+  await expect(page.getByText('Quer avisar algo ao barbeiro?').last()).toBeVisible();
+  await say('Degradê baixo');
+  await expect(page.getByText('Degradê baixo').last()).toBeVisible();
+  await expect(page.getByText(/É a sua primeira vez aqui:/).last()).toBeVisible();
+});
+
 test('agenda e conexões abrem sem erro', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await login(page);
-  await page.getByRole('link', { name: 'Agenda', exact: true }).click();
+  // o nome do link inclui o aviso de novos ("Agenda, 1 agendamento novo")
+  await page.getByRole('link', { name: /^Agenda/ }).first().click();
   await expect(page.getByRole('button', { name: /Agendar/ })).toBeVisible();
   await page.getByRole('link', { name: 'Meu WhatsApp' }).click();
   await expect(page.getByText('WhatsApp principal')).toBeVisible();

@@ -186,6 +186,8 @@ export interface CreateInput {
   partySize?: number | null;
   customerName?: string | null;
   notes?: string | null;
+  /** respostas às perguntas do agendamento */
+  answers?: { label: string; value: string }[] | null;
   /** painel pode forçar encaixe fora da grade de horários */
   force?: boolean;
 }
@@ -231,6 +233,7 @@ export async function createAppointment(tenantId: string, input: CreateInput) {
         partySize: input.partySize ?? null,
         customerName: input.customerName ?? null,
         notes: input.notes ? String(input.notes).slice(0, 500) : null,
+        answers: input.answers?.length ? input.answers.slice(0, 10).map((x) => ({ label: String(x.label).slice(0, 200), value: String(x.value).slice(0, 1000) })) : null,
         // quem marcou pelo painel já viu; os do robô e da API contam como novos
         seenAt: input.source === 'panel' ? new Date() : null,
       })

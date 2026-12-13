@@ -9,7 +9,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { FEATURE_INFO, useAllPlans, usePlan, usePlans, type Feature, type PlanId, type PlanInfo } from '../lib/plans';
 import { useUpsell } from '../components/upsell/Upsell';
-import type { StoryId } from '../components/upsell/StoryViewer';
+import type { StoryId } from '../components/upsell/Upsell';
 
 interface Step {
   id: string;

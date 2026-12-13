@@ -28,12 +28,24 @@ export type BuilderStep =
       askResource: boolean;
       askPartySize?: boolean;
       askNotes?: boolean;
+      /** a pergunta da observação, com as palavras do negócio (vazio: texto padrão) */
+      notesText?: string;
+      /** perguntas do negócio feitas antes de confirmar; as respostas ficam no agendamento */
+      questions?: BookingQuestion[];
       doneText?: string;
     }
   | { type: 'appointments'; id: string }
   | { type: 'form'; id: string; intro?: string; questions: BuilderQuestion[]; doneText: string; notifyTeam?: boolean; sendTo?: string | null }
   | { type: 'human'; id: string; text?: string }
   | { type: 'end'; id: string; text: string };
+
+export interface BookingQuestion {
+  id: string;
+  label: string;
+  kind: QuestionKind;
+  /** o cliente pode pular */
+  optional?: boolean;
+}
 
 export interface BuilderOption {
   id: string;
@@ -71,6 +83,8 @@ const Step: z.ZodType<BuilderStep> = z.lazy(() =>
       askResource: z.boolean().default(true),
       askPartySize: z.boolean().optional(),
       askNotes: z.boolean().optional(),
+      notesText: z.string().max(300).optional(),
+      questions: z.array(Question.extend({ optional: z.boolean().optional() })).max(5).optional(),
       doneText: z.string().max(1000).optional(),
     }),
     z.object({ type: z.literal('appointments'), id: Id }),
@@ -127,6 +141,12 @@ const VALIDATION: Record<QuestionKind, Record<string, unknown>> = {
   number: { type: 'number' },
   yesno: { type: 'yesno' },
 };
+
+/** Rótulo curto para o resumo: "Qual o seu tipo de cabelo?" -> "Qual o seu tipo de cabelo" */
+function shortLabel(label: string): string {
+  const one = label.split('\n')[0]!.trim().replace(/[?:.!]+$/, '');
+  return one.length > 60 ? `${one.slice(0, 57)}...` : one;
+}
 
 /** "Qual o seu nome completo?" -> "qual_o_seu_nome_completo" (chave das respostas salvas) */
 export function slugKey(label: string): string {
@@ -248,6 +268,9 @@ export function compileBuilder(flow: BuilderFlow): FlowDocumentInput {
         if (s.askPartySize) order.push(ids.party);
         if (s.askResource) order.push(ids.res);
         order.push(ids.day, ids.time);
+        const qs = s.questions ?? [];
+        const qIds = qs.map((q) => nid(`${p}_pergunta_${q.id}`));
+        order.push(...qIds);
         if (s.askNotes) order.push(ids.notes);
         order.push(ids.confirm);
         const after = (id: string) => order[order.indexOf(id) + 1]!;
@@ -289,14 +312,27 @@ export function compileBuilder(flow: BuilderFlow): FlowDocumentInput {
           emptyText: 'Esse dia acabou de lotar. Escolha outro.',
           onEmpty: ids.day,
         };
+        qs.forEach((q, i) => {
+          nodes[qIds[i]!] = {
+            type: 'question',
+            text: q.optional ? `${q.label}\n_(se preferir não responder, digite *pular*)_` : q.label,
+            var: `${p}.resp.${q.id}`,
+            validate: VALIDATION[q.kind],
+            optional: !!q.optional,
+            next: after(qIds[i]!),
+          };
+        });
         if (s.askNotes) {
-          nodes[ids.notes] = { type: 'question', text: 'Quer deixar alguma observação? (ou responda *não*)', var: `${p}.obs`, validate: { type: 'text', maxLength: 300 }, next: ids.confirm };
+          const ask = s.notesText?.trim() || 'Quer deixar alguma observação para o seu horário?';
+          nodes[ids.notes] = { type: 'question', text: `${ask}\n_(se não tiver, responda *não*)_`, var: `${p}.obs`, validate: { type: 'text', maxLength: 300 }, optional: true, next: ids.confirm };
         }
         const lines = [
           s.serviceId ? null : `*Serviço:* {{vars.${p}.servico.meta.name}}`,
           s.askPartySize ? `*Pessoas:* {{vars.${p}.pessoas}}` : null,
           `*Com:* {{vars.${p}.hora.meta.resourceName}}`,
           `*Quando:* {{vars.${p}.dia.label}} às {{vars.${p}.hora.label}}`,
+          ...qs.map((q) => `*${shortLabel(q.label)}:* {{vars.${p}.resp.${q.id}}}`),
+          s.askNotes ? `*Observação:* {{vars.${p}.obs}}` : null,
         ].filter(Boolean);
         nodes[ids.confirm] = {
           type: 'menu',
@@ -316,6 +352,7 @@ export function compileBuilder(flow: BuilderFlow): FlowDocumentInput {
             start: `{{vars.${p}.hora.id}}`,
             ...(s.askPartySize ? { partySize: `{{vars.${p}.pessoas}}` } : {}),
             ...(s.askNotes ? { notes: `{{vars.${p}.obs}}` } : {}),
+            ...(qs.length ? { answers: qs.map((q) => ({ label: q.label, value: `{{vars.${p}.resp.${q.id}}}` })) } : {}),
           },
           successText: s.doneText || `Agendamento confirmado para {{vars.${p}.dia.label}} às {{vars.${p}.hora.label}}. Você vai receber um lembrete antes.`,
           errorText: 'Esse horário acabou de ser ocupado. Por favor, escolha outro.',

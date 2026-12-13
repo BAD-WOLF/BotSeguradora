@@ -106,6 +106,8 @@ export default async function contactRoutes(app: FastifyInstance) {
         createdAt: schema.appointments.createdAt,
         status: schema.appointments.status,
         source: schema.appointments.source,
+        notes: schema.appointments.notes,
+        answers: schema.appointments.answers,
         service: schema.services.name,
         resource: schema.resources.name,
       })

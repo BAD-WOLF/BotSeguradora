@@ -136,6 +136,9 @@ jobs:
           check /como-usar/tutorial.vtt text/vtt
           check /como-usar/tutorial.jpg image/jpeg
           check /como-usar/01-cadastro.webp image/webp
+          check /videos/planos/pro.mp4 video/mp4
+          check /videos/planos/pro.vtt text/vtt
+          check /videos/planos/pro.json application/json
           check /como-usar text/html
           check /agenda text/html
           [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-99' localhost:8080/como-usar/tutorial.mp4)" = 206 ] || { echo "vídeo sem suporte a Range"; exit 1; }

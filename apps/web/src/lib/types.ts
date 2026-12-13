@@ -10,11 +10,11 @@ export interface Service { id: string; key: string | null; name: string; descrip
 export interface Availability { weekday: number; start: string; end: string }
 export interface Resource { id: string; name: string; kind: string; capacity: number | null; image: string | null; googleCalendarId: string | null; active: boolean; sort: number; serviceIds: string[]; availability: Availability[] }
 export type ApptStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show';
-export interface Appointment { id: string; startsAt: string; endsAt: string; status: ApptStatus; source: string; service: string; resource: string; resourceId: string; contactName: string | null; contactPhone: string | null; notes: string | null; partySize: number | null; googleEventId: string | null; seenAt: string | null }
+export interface Appointment { id: string; startsAt: string; endsAt: string; status: ApptStatus; source: string; service: string; resource: string; resourceId: string; contactName: string | null; contactPhone: string | null; notes: string | null; partySize: number | null; googleEventId: string | null; seenAt: string | null; answers?: { label: string; value: string }[] | null }
 export interface Contact { id: string; jid: string; phone: string | null; name: string | null; optOut: boolean; lastMessageAt: string | null }
 export interface ConversationAppointment { id: string; startsAt: string; status: ApptStatus; service: string; isNew: boolean }
 export interface Conversation { id: string; status: 'bot' | 'human' | 'closed'; unread: number; lastMessageAt: string | null; contact: Contact; instanceName: string; instanceId: string; appointment: ConversationAppointment | null }
-export interface ChatAppointment { id: string; startsAt: string; createdAt: string; status: ApptStatus; source: string; service: string; resource: string }
+export interface ChatAppointment { id: string; startsAt: string; createdAt: string; status: ApptStatus; source: string; service: string; resource: string; notes?: string | null; answers?: { label: string; value: string }[] | null }
 export interface Message { id: string; conversationId: string; direction: 'in' | 'out'; body: string; image: string | null; fromBot: boolean; createdAt: string }
 export interface Usage { plan: string; limits: Record<string, number | boolean | string>; trialEndsAt: string | null; usage: Record<string, number> }
 export interface MediaItem { id: string; ref: string; url: string; size: number; width: number | null; height: number | null; name: string | null; createdAt: string }

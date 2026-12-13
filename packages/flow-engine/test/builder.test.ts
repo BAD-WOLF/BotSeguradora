@@ -143,3 +143,68 @@ describe('estilo dos números', () => {
     expect(out[0]).toBe('Escolha:\n\n1️⃣ Agendar');
   });
 });
+
+describe('agendamento com perguntas e observação', () => {
+  const flow = JSON.stringify({
+    kind: 'menu-tree',
+    version: 1,
+    name: 'Barbearia',
+    greeting: '',
+    menu: {
+      type: 'menu',
+      id: 'main',
+      text: 'Como posso ajudar?',
+      options: [
+        {
+          id: 'o1',
+          label: 'Agendar',
+          step: {
+            type: 'schedule',
+            id: 'ag',
+            askResource: false,
+            askNotes: true,
+            notesText: 'Quer avisar algo ao barbeiro? Ex.: o tipo de corte.',
+            questions: [
+              { id: 'cabelo', label: 'Qual o seu tipo de cabelo?', kind: 'text' },
+              { id: 'email', label: 'Qual o seu e-mail?', kind: 'email', optional: true },
+              { id: 'primeira', label: 'É a sua primeira vez aqui?', kind: 'yesno', optional: true },
+            ],
+          },
+        },
+      ],
+    },
+  });
+
+  it('pergunta na ordem, aceita pular as opcionais e grava as respostas no agendamento', async () => {
+    calls.length = 0;
+    // um serviço só (o robô já escolhe), dia, horário, cabelo, e-mail (pula), primeira vez ("não" é resposta), observação
+    const { out } = await talk(flow, ['oi', '1', '1', '1', 'Cacheado', 'pular', 'não', 'Degradê na máquina 2', '1']);
+    const all = out.join('\n');
+    expect(all).toContain('Qual o seu tipo de cabelo?');
+    expect(all).toContain('se preferir não responder, digite *pular*');
+    expect(all).toContain('Quer avisar algo ao barbeiro?');
+    // o resumo mostra as respostas antes de confirmar
+    expect(all).toMatch(/\*Qual o seu tipo de cabelo:\* Cacheado/);
+    expect(all).toMatch(/\*Qual o seu e-mail:\* \(sem resposta\)/);
+    expect(all).toMatch(/\*É a sua primeira vez aqui:\* não/);
+    expect(all).toMatch(/\*Observação:\* Degradê na máquina 2/);
+    const create = calls.find((c) => c.name === 'appointment.create')!;
+    expect(create.params.notes).toBe('Degradê na máquina 2');
+    expect(create.params.answers).toEqual([
+      { label: 'Qual o seu tipo de cabelo?', value: 'Cacheado' },
+      { label: 'Qual o seu e-mail?', value: '(sem resposta)' },
+      // sim ou não chega como verdadeiro/falso; o servidor grava "sim" ou "não"
+      { label: 'É a sua primeira vez aqui?', value: false },
+    ]);
+  });
+
+  it('observação e perguntas opcionais puladas ficam como (sem resposta)', async () => {
+    calls.length = 0;
+    const { out } = await talk(flow, ['oi', '1', '1', '1', 'Liso', 'pular', 'pular', 'não', '1']);
+    const create = calls.find((c) => c.name === 'appointment.create')!;
+    expect(create.params.notes).toBe('(sem resposta)');
+    expect((create.params.answers as { value: unknown }[]).map((a) => a.value)).toEqual(['Liso', '(sem resposta)', '(sem resposta)']);
+    expect(out.join('\n')).toContain('*Observação:* (sem resposta)');
+  });
+
+});

@@ -1,4 +1,18 @@
 import { durationLabel } from '../modules/catalog/duration.js';
+import { SKIPPED } from '@sempraberto/flow-engine';
+
+/**
+ * Resposta do cliente a gravar: "sim"/"não" para sim ou não; nada quando pulou.
+ * Na observação, "não"/"nada" também é "sem observação"; numa pergunta, "não" é resposta.
+ */
+function answered(v: unknown, isNote = false): string | null {
+  if (typeof v === 'boolean') return v ? 'sim' : 'não';
+  if (v == null) return null;
+  const s = String(v).trim();
+  if (!s || s === SKIPPED) return null;
+  if (isNote && /^(n(a|ã)o|nada|nenhuma?|pular)$/i.test(s)) return null;
+  return s;
+}
 import type { ActionResult, FlowHost, ListItem } from '@sempraberto/flow-engine';
 import { eq } from 'drizzle-orm';
 import { DateTime } from 'luxon';
@@ -98,7 +112,12 @@ export function createFlowHost(o: HostOptions): FlowHost {
               source: 'whatsapp',
               partySize: params.partySize ? Number(params.partySize) : null,
               customerName: str(params.customerName) ?? ctx.contact.name ?? null,
-              notes: str(params.notes) && !/^n(a|ã)o$/i.test(String(params.notes)) ? String(params.notes) : null,
+              notes: answered(params.notes, true),
+              answers: Array.isArray(params.answers)
+                ? (params.answers as { label?: unknown; value?: unknown }[])
+                    .map((x) => ({ label: String(x.label ?? ''), value: answered(x.value) ?? '' }))
+                    .filter((x) => x.label && x.value)
+                : null,
             });
             return { ok: true, data: { id: r.appointment.id, summary: r.summary } };
           } catch (e) {

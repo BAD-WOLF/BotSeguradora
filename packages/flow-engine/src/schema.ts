@@ -75,6 +75,8 @@ export const QuestionNode = z.object({
   text: z.string(),
   var: z.string(),
   validate: ValidationSchema.optional(),
+  /** o cliente pode pular ("pular", "não", "nada"): a variável fica com SKIPPED */
+  optional: z.boolean().optional(),
   next: NodeId,
   maxRetries: z.number().int().min(0).default(3),
   onMaxRetries: NodeId.optional(),

@@ -28,6 +28,7 @@ const Create = z.object({
   customerName: z.string().max(100).optional(),
   partySize: z.number().int().min(1).optional(),
   notes: z.string().max(500).optional(),
+  answers: z.array(z.object({ label: z.string().min(1).max(200), value: z.string().max(1000) })).max(10).optional(),
   force: z.boolean().default(false),
 });
 const Update = z.object({

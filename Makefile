@@ -53,7 +53,7 @@ prints:         ## regera os prints do guia "Como usar" (make dev no ar e node_m
 	cd apps/api && npx tsx scripts/simulate-inbound.ts
 	npm run build -w @sempraberto/web
 	@cd apps/web && { npx vite preview --port 4173 --strictPort & p=$$!; trap 'kill $$p 2>/dev/null' EXIT INT TERM; sleep 3; BASE_URL=http://localhost:4173 npm run prints; }
-video:          ## regrava o vídeo tutorial do "Como usar" (make dev no ar, node_modules no projeto e ffmpeg: ver a wiki, Testes)
+video:          ## regrava o vídeo tutorial do "Como usar" e os vídeos de cada plano (make dev no ar, node_modules no projeto e ffmpeg: ver a wiki, Testes)
 	npm run seed
 	npm run build -w @sempraberto/web
 	@cd apps/web && { npx vite preview --port 4173 --strictPort & p=$$!; trap 'kill $$p 2>/dev/null' EXIT INT TERM; sleep 3; BASE_URL=http://localhost:4173 npm run video; }

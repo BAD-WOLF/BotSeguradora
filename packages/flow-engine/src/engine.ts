@@ -355,6 +355,12 @@ class Runner {
     }
 
     if (n.type === 'question' && s.awaiting === 'question') {
+      // numa pergunta de sim ou não, "não" é resposta: só "pular" pula
+      const skip = n.validate?.type === 'yesno' ? /^pular?$/i.test(text.trim()) : SKIP_WORDS.test(text.trim());
+      if (n.optional && skip) {
+        setPath(s.vars, n.var, SKIPPED);
+        return this.run(n.next);
+      }
       const res = validate(text, n.validate, this.now, this.settings.timezone);
       if (!res.ok) {
         s.retries++;
@@ -374,6 +380,11 @@ class Runner {
     return this.run(this.flow.start);
   }
 }
+
+/** Respostas que pulam uma pergunta opcional. */
+export const SKIP_WORDS = /^(pular|pula|n[aã]o|nada|nenhuma?|sem observa[cç][aã]o|n)$/i;
+/** Valor guardado quando o cliente pulou a pergunta (aparece assim no resumo). */
+export const SKIPPED = '(sem resposta)';
 
 function evalRule(left: unknown, op: string, right: unknown): boolean {
   switch (op) {

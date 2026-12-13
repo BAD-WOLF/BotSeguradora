@@ -1,0 +1,17 @@
+{
+  "plan": "enterprise",
+  "title": "Plano Rede funcionando",
+  "duration": 29,
+  "chapters": [
+    {
+      "id": "unidades",
+      "label": "Todas as unidades juntas",
+      "start": 3.8
+    },
+    {
+      "id": "contrato",
+      "label": "Contrato e atendimento dedicado",
+      "start": 16.5
+    }
+  ]
+}

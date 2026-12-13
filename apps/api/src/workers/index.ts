@@ -1,7 +1,5 @@
 import { Worker } from 'bullmq';
-import { and, eq } from 'drizzle-orm';
-import { DateTime } from 'luxon';
-import { render } from '@sempraberto/flow-engine';
+import { eq } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
 import { hmacSign } from '../lib/crypto.js';
 import { logger } from '../lib/logger.js';
@@ -11,55 +9,18 @@ import { billingQueue, sendWaCommand, type BillingJob, type CalendarJob, type Re
 import * as billing from '../modules/billing/service.js';
 import { safeFetch } from '../lib/ssrf.js';
 import { calendarFor } from '../modules/google/google.js';
-import { dateLabel } from '../modules/scheduling/slots.js';
-import { canSendMessages, hasFeature, incrementMessageUsage } from '../modules/billing/plans.js';
+import { incrementMessageUsage } from '../modules/billing/plans.js';
+import { prepareReminder } from '../modules/scheduling/reminders.js';
 import { createServer } from 'node:http';
 import { sendMail, verifySmtp, type Mail } from '../lib/mailer.js';
 
 const log = logger.child({ mod: 'worker' });
 
-const DEFAULT_REMINDER =
-  'Olá, {{nome}}! Lembrete do seu horário na *{{empresa}}*:\n\n*Quando:* {{data}} às {{hora}}\n*Serviço:* {{servico}} com {{recurso}}\n\nResponda *1* para confirmar ou *2* para cancelar.';
-
 async function processReminder(job: ReminderJob) {
-  const [row] = await db
-    .select({ a: schema.appointments, t: schema.tenants, s: schema.services, r: schema.resources, c: schema.contacts })
-    .from(schema.appointments)
-    .innerJoin(schema.tenants, eq(schema.tenants.id, schema.appointments.tenantId))
-    .innerJoin(schema.services, eq(schema.services.id, schema.appointments.serviceId))
-    .innerJoin(schema.resources, eq(schema.resources.id, schema.appointments.resourceId))
-    .leftJoin(schema.contacts, eq(schema.contacts.id, schema.appointments.contactId))
-    .where(eq(schema.appointments.id, job.appointmentId));
-  if (!row || !row.c || row.c.optOut) return 'skip';
-  if (!['pending', 'confirmed'].includes(row.a.status)) return 'skip';
-  if (!(await canSendMessages(row.t.id))) return 'limit';
-  if (!(await hasFeature(row.t.id, 'reminders'))) return 'plan';
-
-  // número que agendou; senão, o primeiro conectado da empresa
-  let instanceId = row.a.instanceId;
-  if (!instanceId) {
-    const [i] = await db.select().from(schema.waInstances).where(and(eq(schema.waInstances.tenantId, row.t.id), eq(schema.waInstances.status, 'connected'))).limit(1);
-    instanceId = i?.id ?? null;
-  }
-  if (!instanceId) return 'no-instance';
-
-  const d = DateTime.fromJSDate(row.a.startsAt, { zone: row.t.timezone });
-  const text = render(row.t.settings.reminderTemplate ?? DEFAULT_REMINDER, {
-    nome: row.c.name ?? row.a.customerName ?? '',
-    empresa: row.t.name,
-    data: dateLabel(d.toISODate()!, row.t.timezone),
-    hora: d.toFormat('HH:mm'),
-    servico: row.s.name,
-    recurso: row.r.name,
-  });
-
-  // marca a conversa para interpretar "1/2" como confirmação deste agendamento
-  await db
-    .update(schema.conversations)
-    .set({ pendingConfirmationId: row.a.id })
-    .where(and(eq(schema.conversations.instanceId, instanceId), eq(schema.conversations.contactId, row.c.id)));
-  await sendWaCommand({ type: 'send', instanceId, to: row.c.jid, text, fromBot: true });
-  await incrementMessageUsage(row.t.id);
+  const r = await prepareReminder(job.appointmentId);
+  if (typeof r === 'string') return r;
+  await sendWaCommand({ type: 'send', instanceId: r.instanceId, to: r.jid, text: r.text, fromBot: true });
+  await incrementMessageUsage(r.tenantId);
   return 'sent';
 }
 
@@ -95,6 +56,7 @@ async function processCalendar(job: CalendarJob) {
       row.c?.phone ? `WhatsApp: +${row.c.phone}` : null,
       `Com: ${row.r.name}`,
       row.a.partySize ? `Pessoas: ${row.a.partySize}` : null,
+      ...(row.a.answers ?? []).map((x) => `${x.label} ${x.value}`),
       row.a.notes ? `Obs.: ${row.a.notes}` : null,
       `Status: ${row.a.status}`,
       `Criado via Sempraberto (${row.a.source})`,

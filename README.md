@@ -29,11 +29,11 @@ Vendável em duas frentes:
 | Imagens | Foto em cada opção do menu, capa do menu, foto nas mensagens, fotos de serviços e profissionais; o atendente também envia fotos. Upload com ajuste automático para o WhatsApp, armazenamento local ou S3/R2 |
 | Construtor visual | Menus dentro de menus, cartões "o que acontece" (agendar, submenu, mensagem, perguntas, atendente...), vocabulário adaptado ao ramo (barbeiro, mesa, consulta), prévia e teste sem salvar, avisos em linguagem simples |
 | Fluxos (API) | Formatos `menu-tree`, YAML/JSON de nós e legado; nós `message, menu, question, list, action, condition, handoff, end, goto`; validações (CPF, CNPJ, e-mail, data…); palavras-chave globais (menu, voltar, sair, atendente, parar); importa o formato em árvore do BotSeguradora; **simulador** no painel |
-| Agenda | Visão do mês inteiro, duração do serviço fixa, de tanto a tanto ou nenhuma, **bolinha vermelha** com os agendamentos novos (e com as conversas com mensagem nova), marcação do agendamento dentro da conversa, serviços, profissionais/mesas/salas, expediente por dia, folgas/feriados, "qualquer profissional", buffer, antecedência mínima, **trava contra horário duplicado no banco**, lembretes com confirmação (1/2) |
+| Agenda | Visão do mês inteiro, duração do serviço fixa, de tanto a tanto ou nenhuma, **bolinha vermelha** com os agendamentos novos (e com as conversas com mensagem nova), marcação do agendamento dentro da conversa, **perguntas antes de confirmar** (observação e até 5 perguntas suas, gravadas no agendamento), serviços, profissionais/mesas/salas, expediente por dia, folgas/feriados, "qualquer profissional", buffer, antecedência mínima, **trava contra horário duplicado no banco**, lembretes com confirmação (1/2) |
 | Google Agenda | OAuth por empresa (cliente OAuth padrão no Admin do SaaS ou **Google próprio de cada empresa**, com passo a passo na tela e configuração feita pela VieiraTechnology para planos pagos), cria/atualiza/cancela eventos, eventos externos bloqueiam horários |
 | Atendimento | Caixa de entrada em tempo real, assumir/devolver conversa ao bot, alerta de "pediu atendente" |
 | Contas | Cadastro só com @gmail.com (barra e-mails temporários; "+" e pontos do Gmail não geram contas repetidas), confirmação de e-mail obrigatória, "esqueci minha senha" — por SMTP real (seu Gmail com senha de app ou Brevo/SES/Resend/SendGrid) |
-| SaaS | Cadastro self-service com teste grátis (o cliente escolhe o tipo do negócio; **um teste grátis por número**, confirmado por código no WhatsApp ou por SMS, sem custo por mensagem), planos e limites, papéis (dono/admin/atendente), painel de super admin completo (busca, detalhes de cada empresa, teste grátis, cortesia, equipe, faturas, histórico e **Entrar na conta** do cliente, com faixa de aviso e auditoria), cobrança pela Efí Bank (Pix e boleto, renovação, atraso e suspensão automáticos), auditoria |
+| SaaS | Cadastro self-service com teste grátis (o cliente escolhe o tipo do negócio; **um teste grátis por número**, confirmado por código no WhatsApp ou por SMS, sem custo por mensagem), planos e limites, papéis (dono/admin/atendente), painel de super admin completo (busca, detalhes de cada empresa, teste grátis, cortesia, equipe, faturas, histórico e **Entrar na conta** do cliente, com faixa de aviso e auditoria), cobrança pela Efí Bank (Pix e boleto, renovação, atraso e suspensão automáticos), **vitrine do plano de cima** (vídeo de cada plano funcionando, com capítulos), auditoria |
 | Integrações | API key, webhooks HMAC com retentativas, ação `http.request` nos fluxos (com proteção SSRF) |
 | LGPD | Exportar e eliminar dados do contato, opt-out ("parar"), segredos criptografados (AES-256-GCM) |
 | DevOps | Instalação em um comando (`infra/instalar.sh`, segredos gerados sozinhos), Docker multi-stage, Compose com Traefik + HTTPS automático, backups diários criptografados e enviados para fora sozinhos, Prometheus + Grafana, desenvolvimento 100% em Docker (`make dev`), CI/CD no GitHub Actions, Dependabot |
@@ -98,8 +98,9 @@ Abra **Meu WhatsApp > Conectar**, leia o QR Code e mande "oi" de outro celular, 
 
 As imagens em `apps/web/public/como-usar/` são geradas do painel de verdade. Depois de mudar telas, com o `make dev` no
 ar: `make prints` (passo a passo em [Testes](https://github.com/BAD-WOLF/BotSeguradora/wiki/Testes#prints-do-guia-como-usar)).
-O vídeo tutorial da mesma página (`tutorial.mp4`) também: `make video`, que precisa do `ffmpeg`
-(ver [Testes](https://github.com/BAD-WOLF/BotSeguradora/wiki/Testes#vídeo-tutorial-do-como-usar)).
+O vídeo tutorial da mesma página (`tutorial.mp4`) e o vídeo de cada plano (`apps/web/public/videos/planos/`, mostrado
+na vitrine do plano de cima, com capítulos) também: `make video`, que precisa do `ffmpeg`
+(ver [Testes](https://github.com/BAD-WOLF/BotSeguradora/wiki/Testes#vídeos-de-cada-plano-vitrine)).
 
 ### Testes
 

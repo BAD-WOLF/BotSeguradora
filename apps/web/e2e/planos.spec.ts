@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { newAccount } from './helpers';
 
-test('plano de entrada: assina o Essencial, vê as histórias do Profissional e os cadeados', async ({ page }) => {
+test('plano de entrada: assina o Essencial, vê o vídeo do Profissional e os cadeados', async ({ page }) => {
   await newAccount(page);
 
   // teste grátis: a vitrine mostra os três planos e o recomendado
@@ -12,7 +12,7 @@ test('plano de entrada: assina o Essencial, vê as histórias do Profissional e 
 
   // assina o Essencial: dados da fatura (uma vez só), fatura com as instruções, pagamento (simulado nos testes)
   await page.getByRole('radio', { name: /Mensal/ }).first().click();
-  await page.getByTestId('plano-starter').getByRole('button', { name: /Essencial/ }).click();
+  await page.getByTestId('plano-starter').getByRole('button', { name: /Essencial/ }).filter({ hasNotText: 'Ver funcionando' }).click();
   await expect(page.getByRole('heading', { name: 'Plano Essencial' })).toBeVisible();
   await page.getByRole('button', { name: /Continuar com o Essencial/ }).click();
   await expect(page.getByRole('heading', { name: 'Dados para a fatura' })).toBeVisible();
@@ -31,14 +31,19 @@ test('plano de entrada: assina o Essencial, vê as histórias do Profissional e 
   await page.getByTestId('simular-pagamento').click();
   await expect(page.getByTestId('fatura-paga')).toContainText('Essencial');
 
-  // logo depois de aderir, abrem sozinhas as histórias do plano de cima (como o Status do WhatsApp)
-  const story = page.getByRole('dialog', { name: /Recursos do plano Profissional/ });
+  // logo depois de aderir, abre uma vez a vitrine do plano de cima: o vídeo do Profissional funcionando, com capítulos
+  const story = page.getByRole('dialog', { name: 'Veja o plano Profissional funcionando' });
   await expect(story).toBeVisible();
-  await expect(story.getByText('Fotos no robô').first()).toBeVisible();
-  await story.getByRole('button', { name: 'Próximo' }).click();
-  await expect(story.getByText('Lembretes automáticos').first()).toBeVisible();
+  await expect(story.locator('video source')).toHaveAttribute('src', '/videos/planos/pro.mp4');
+  const chapters = story.getByRole('navigation', { name: 'Capítulos do vídeo' });
+  await expect(chapters.getByRole('button', { name: /Fotos no robô/ })).toBeVisible();
+  // tocar num capítulo pula o vídeo para ele e o marca como o atual
+  await chapters.getByRole('button', { name: /Formulários/ }).click();
+  await expect(chapters.getByRole('button', { name: /Formulários/ })).toHaveAttribute('aria-current', 'true');
   await story.getByRole('button', { name: 'Agora não' }).click();
   await expect(story).toBeHidden();
+  // e fica na barra lateral, para ver quando quiser
+  await expect(page.getByTestId('proximo-plano')).toContainText('Profissional');
 
   // o "Como usar" passa a seguir o plano assinado
   await page.getByRole('link', { name: 'Como usar' }).first().click();
@@ -51,7 +56,8 @@ test('plano de entrada: assina o Essencial, vê as histórias do Profissional e 
   const locked = page.getByRole('button', { name: /Lembretes automáticos/ });
   await expect(locked).toContainText('Profissional');
   await locked.click();
-  await expect(story.getByText('Um dia antes, o robô lembra o cliente', { exact: false })).toBeVisible();
+  // o cadeado abre o vídeo já no capítulo dos lembretes
+  await expect(story.getByRole('navigation', { name: 'Capítulos do vídeo' }).getByRole('button', { name: /Lembretes automáticos/ })).toHaveAttribute('aria-current', 'true');
 
   // "Quero o Profissional" leva à confirmação; paga só a diferença proporcional e libera na hora
   await story.getByRole('button', { name: /Quero o Profissional/ }).click();
