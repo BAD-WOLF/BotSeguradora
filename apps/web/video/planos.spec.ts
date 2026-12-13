@@ -234,9 +234,9 @@ test('vídeo do plano Equipe', async ({ page, request }) => {
   const c = await makeClient(request, { company: 'Clínica Bem Estar', name: 'Carla', plan: 'business', segment: 'clinica' });
   await stage(page, c.tenantId);
   await loginPage(page, c.email, c.password);
-  const film = new Film(page, 4, 'Parte');
+  const film = new Film(page, 3, 'Parte');
   const cdp = await film.start();
-  await film.card('Plano Equipe funcionando', 'Vários números, um robô para cada um, login para a equipe e integração com o seu sistema.', 3800);
+  await film.card('Plano Equipe funcionando', 'O que o Equipe traz a mais que o Profissional: vários números, um robô para cada um e login para a equipe.', 3800);
   await film.hideCard();
 
   film.chapter('multiNumbers', 'Vários números de WhatsApp');
@@ -268,12 +268,6 @@ test('vídeo do plano Equipe', async ({ page, request }) => {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(500);
 
-  film.chapter('apiAccess', FEATURE.apiAccess);
-  await film.say('E para quem tem sistema próprio: <b>chave de API</b> e <b>webhooks</b>.', { step: true, hold: 300 });
-  await click(page, page.getByRole('button', { name: 'Integrações (para programadores)', exact: true }));
-  await page.waitForTimeout(2600);
-  await film.say('Seu sistema recebe cada agendamento na hora. A documentação fica em /api/docs.', { hold: 2600 });
-
   await cdp.send('Page.stopScreencast');
   await finish(page, film, 'Equipe: vários números, robôs e pessoas no mesmo painel.', 'business', 'Plano Equipe funcionando');
 });
@@ -301,13 +295,13 @@ test('vídeo do plano Rede', async ({ page, request }) => {
   }
   await stage(page, c.tenantId);
   await loginPage(page, c.email, c.password);
-  const film = new Film(page, 2, 'Parte');
+  const film = new Film(page, 3, 'Parte');
   const cdp = await film.start();
-  await film.card('Plano Rede funcionando', 'Para redes e franquias: muitas unidades no mesmo painel, com contrato e atendimento dedicado.', 3800);
+  await film.card('Plano Rede funcionando', 'O que o Rede traz a mais que o Equipe: até 10 unidades, API e webhooks para o seu sistema.', 3800);
   await film.hideCard();
 
-  film.chapter('unidades', 'Todas as unidades juntas');
-  await film.say('Cada unidade com o seu número e o seu robô, todas no mesmo painel.', { step: true, hold: 300 });
+  film.chapter('unidades', 'Até 10 unidades juntas');
+  await film.say('Até 10 números: cada unidade com o seu número e o seu robô, todas no mesmo painel.', { step: true, hold: 300 });
   await nav(page, 'Meu WhatsApp');
   film.markPoster();
   await page.waitForTimeout(2800);
@@ -318,20 +312,28 @@ test('vídeo do plano Rede', async ({ page, request }) => {
   await nav(page, /^Agenda/);
   await page.waitForTimeout(2800);
 
-  film.chapter('contrato', 'Contrato e atendimento dedicado');
-  await film.say('O Rede é feito sob medida: volume, contrato e atendimento direto com a VieiraTechnology.', { step: true, hold: 300 });
+  film.chapter('apiAccess', FEATURE.apiAccess);
+  await film.say('Para quem tem sistema próprio: em Configurações, <b>Integrações</b>.', { step: true, hold: 300 });
+  await settingsTab(page, 'Integrações (para programadores)');
+  await page.waitForTimeout(1200);
+  await type(page, page.locator('div:has(> button:text-is("Gerar")) input'), 'Sistema da rede', true);
+  await point(page, page.getByRole('button', { name: 'Gerar' }));
+  await film.say('Uma <b>chave de API</b> liga o seu sistema, site ou app à agenda.', { hold: 1800 });
+  await type(page, page.getByPlaceholder('https://seu-sistema.com/webhook'), 'https://sistema.redecortecerto.com.br/agendamentos');
+  await film.say('E os <b>webhooks</b> avisam o seu sistema na hora de cada agendamento.', { hold: 2600 });
+
+  film.chapter('mais', 'Precisa de mais?');
+  await film.say('Precisa de mais que 10 unidades? A VieiraTechnology monta um plano com você.', { step: true, hold: 300 });
   await nav(page, 'Planos');
   await page.waitForTimeout(1200);
-  const rede = page.getByRole('link', { name: 'Falar com a VieiraTechnology' }).or(page.getByRole('button', { name: 'Falar com a VieiraTechnology' })).first();
-  if (await rede.count()) {
-    await rede.evaluate((el) => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-    await page.waitForTimeout(1200);
-    await point(page, rede);
-  } else await page.mouse.wheel(0, 900);
+  const more = page.getByRole('link', { name: 'Falar com a VieiraTechnology' }).first();
+  await more.evaluate((el) => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  await page.waitForTimeout(1200);
+  await point(page, more);
   await page.waitForTimeout(2600);
 
   await cdp.send('Page.stopScreencast');
-  await finish(page, film, 'Rede: fale com a VieiraTechnology. WhatsApp (71) 98405-6597.', 'enterprise', 'Plano Rede funcionando');
+  await finish(page, film, 'Rede: todas as unidades e o seu sistema no mesmo painel.', 'enterprise', 'Plano Rede funcionando');
 });
 
 const FEATURE = {

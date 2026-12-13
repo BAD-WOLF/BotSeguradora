@@ -12,13 +12,15 @@ const n = (v: number) => v.toLocaleString('pt-BR');
 function adds(p: PlanInfo, prev?: PlanInfo): string[] {
   const out: string[] = [];
   if (!prev) {
-    out.push('Robô que atende e marca horário sozinho', 'Só mostra horários livres, nunca marca dois no mesmo', 'Painel de conversas: você assume quando quiser');
+    out.push('Robô que atende e marca horário sozinho', 'Só mostra horários livres, nunca marca dois no mesmo', 'Perguntas antes de confirmar, guardadas no agendamento', 'Painel de conversas: você assume quando quiser');
   }
   if (p.images && !prev?.images) out.push('Fotos no menu e nos serviços');
   if (p.reminders && !prev?.reminders) out.push('Lembrete automático com confirmação');
   if (p.googleCalendar && !prev?.googleCalendar) out.push('Google Agenda');
   if (p.forms && !prev?.forms) out.push('Formulários com respostas no painel');
   if (p.instances > (prev?.instances ?? 0) && prev) out.push(`Até ${n(p.instances)} números de WhatsApp`);
+  if (prev && prev.instances === 1 && p.instances > 1) out.push('Um robô diferente para cada número');
+  if (prev && p.users > prev.users && p.users >= 5) out.push(`Login para ${n(p.users)} pessoas da equipe`);
   if (p.apiAccess && !prev?.apiAccess) out.push('API e webhooks para o seu sistema');
   return out;
 }
@@ -30,6 +32,11 @@ function limits(p: PlanInfo) {
     `${n(p.monthlyMessages)} mensagens do robô por mês`,
     `${n(p.users)} ${p.users === 1 ? 'acesso' : 'acessos'} ao painel`,
   ];
+}
+
+/** quanto o plano custa a mais que o de baixo, por mês (no anual, a diferença da mensalidade equivalente) */
+export function stepCents(lo: PlanInfo, hi: PlanInfo, cycle: Cycle) {
+  return cycle === 'monthly' ? hi.priceCents - lo.priceCents : Math.round((hi.yearlyCents - lo.yearlyCents) / 12);
 }
 
 export function priceFor(p: PlanInfo, cycle: Cycle) {
@@ -56,10 +63,10 @@ export function CycleToggle({ cycle, onChange }: { cycle: Cycle; onChange: (c: C
  */
 export function PlanCards({ plans, cycle, current, highlight, action, watch }: { plans: PlanInfo[]; cycle: Cycle; current?: PlanId; highlight?: PlanId; action: (p: PlanInfo) => ReactNode; watch?: (plan: PlanId) => void }) {
   const paid = plans.filter((p) => p.priceCents > 0);
-  const custom = plans.find((p) => !p.priceCents);
+  const top = paid[paid.length - 1];
   return (
     <div>
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {paid.map((p, i) => {
           const prev = paid[i - 1];
           const price = priceFor(p, cycle);
@@ -71,10 +78,10 @@ export function PlanCards({ plans, cycle, current, highlight, action, watch }: {
               data-testid={`plano-${p.id}`}
               className={cx(
                 'relative flex flex-col rounded-2xl border bg-surface p-6',
-                isRec ? 'border-brand-600 shadow-lg ring-2 ring-brand-100 lg:-translate-y-2' : 'border-zinc-200',
+                isRec ? 'border-brand-600 shadow-lg ring-2 ring-brand-100 xl:-translate-y-2' : 'border-zinc-200',
                 focus && 'ring-4 ring-accent-500/50',
                 // no celular, o recomendado vem primeiro
-                isRec ? 'order-first lg:order-none' : '',
+                isRec ? 'order-first sm:order-none' : '',
               )}
             >
               {isRec && <span className="absolute -top-3 left-6 rounded-full bg-brand-solid px-3 py-1 text-xs font-bold text-white">Recomendado</span>}
@@ -89,6 +96,11 @@ export function PlanCards({ plans, cycle, current, highlight, action, watch }: {
               <div className="mt-4">
                 <span className="text-4xl font-extrabold tracking-tight">{price.main}</span>
                 <div className="mt-1 text-xs text-zinc-500">{price.sub}</div>
+                {prev && (
+                  <div className="mt-2 inline-block whitespace-nowrap rounded-full bg-accent-50 px-2.5 py-1 text-xs font-semibold text-accent-600" data-testid={`diferenca-${p.id}`}>
+                    Só {brl(stepCents(prev, p, cycle))} a mais por mês<span className="sr-only"> que o {prev.name}</span>
+                  </div>
+                )}
               </div>
               <div className="mt-5">{action(p)}</div>
               <div className="mt-6 text-xs font-semibold uppercase tracking-wide text-zinc-500">{prev ? `Tudo do ${prev.name}, mais:` : 'Para começar:'}</div>
@@ -104,27 +116,20 @@ export function PlanCards({ plans, cycle, current, highlight, action, watch }: {
           );
         })}
       </div>
-      {custom && (
+      {top && (
         <div className="mt-5 flex flex-col items-start justify-between gap-4 rounded-2xl border border-zinc-200 bg-surface p-6 sm:flex-row sm:items-center">
           <div>
-            <div className="flex items-center gap-2 text-lg font-bold"><Icon name="building" className="h-5 w-5 text-brand-700" /> {custom.name}</div>
-            <p className="mt-1 text-sm text-zinc-600">{custom.audience}. Números de WhatsApp e mensagens sob medida, contrato e pessoa dedicada.</p>
+            <div className="flex items-center gap-2 text-lg font-bold"><Icon name="building" className="h-5 w-5 text-brand-700" /> Precisa de mais que o {top.name}?</div>
+            <p className="mt-1 text-sm text-zinc-600">Mais números de WhatsApp, mais mensagens ou uma rede inteira de unidades: a {BRAND.company.name} monta um plano com você.</p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
-            {watch && (
-              <button type="button" onClick={() => watch(custom.id)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
-                <Icon name="play" className="h-4 w-4" /> Ver funcionando<span className="sr-only">: plano {custom.name}</span>
-              </button>
-            )}
-            <a
-              href={`https://wa.me/${BRAND.company.whatsapp}?text=${encodeURIComponent(`Olá! Quero saber do plano ${custom.name} do ${BRAND.name}.`)}`}
-              target="_blank"
-              rel="noopener"
-              className="rounded-xl border-2 border-zinc-300 px-5 py-2.5 text-sm font-semibold hover:border-zinc-400"
-            >
-              Falar com a {BRAND.company.name}
-            </a>
-          </div>
+          <a
+            href={`https://wa.me/${BRAND.company.whatsapp}?text=${encodeURIComponent(`Olá! Preciso de mais que o plano ${top.name} do ${BRAND.name}.`)}`}
+            target="_blank"
+            rel="noopener"
+            className="shrink-0 rounded-xl border-2 border-zinc-300 px-5 py-2.5 text-sm font-semibold hover:border-zinc-400"
+          >
+            Falar com a {BRAND.company.name}
+          </a>
         </div>
       )}
     </div>

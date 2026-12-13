@@ -44,7 +44,8 @@ export function generateSlots(o: SlotOptions): Interval[] {
       const end = cursor.plus({ minutes: o.durationMin });
       if (end > close) break;
       const slot = { start: cursor.toJSDate(), end: end.toJSDate() };
-      const guarded = { start: slot.start, end: new Date(slot.end.getTime() + buffer) };
+      // o intervalo entre atendimentos vale dos dois lados: depois do cliente anterior e antes do próximo
+      const guarded = { start: new Date(slot.start.getTime() - buffer), end: new Date(slot.end.getTime() + buffer) };
       if (slot.start.getTime() >= earliest && !o.busy.some((b) => overlaps(guarded, b))) out.push(slot);
       cursor = cursor.plus({ minutes: o.stepMin });
     }

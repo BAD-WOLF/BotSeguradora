@@ -1,17 +1,22 @@
 {
   "plan": "enterprise",
   "title": "Plano Rede funcionando",
-  "duration": 29,
+  "duration": 44,
   "chapters": [
     {
       "id": "unidades",
-      "label": "Todas as unidades juntas",
+      "label": "Até 10 unidades juntas",
       "start": 3.8
     },
     {
-      "id": "contrato",
-      "label": "Contrato e atendimento dedicado",
-      "start": 16.5
+      "id": "apiAccess",
+      "label": "API e webhooks",
+      "start": 16.6
+    },
+    {
+      "id": "mais",
+      "label": "Precisa de mais?",
+      "start": 32
     }
   ]
 }

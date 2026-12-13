@@ -34,6 +34,23 @@ code=$(json -o /dev/null -w '%{http_code}' -X POST "$BASE/appointments" -d "$for
 [ "$code" = 409 ] || fail "constraint do banco não barrou sobreposição ($code)"
 echo "ok agendamento + bloqueio de duplicidade"
 
+# duração de tanto a tanto: a agenda segura o tempo maior; ninguém encaixa no meio com a mesma pessoa
+RSVC=$(json -X POST "$BASE/services" -d '{"name":"Smoke faixa","durationMode":"range","durationMin":30,"durationMaxMin":60,"priceCents":null}' | jq -r .id)
+[ "$RSVC" != null ] || fail "serviço com faixa não foi criado"
+RDATE=$(json "$BASE/availability/dates?serviceId=$RSVC&resourceId=$RES&days=10" | jq -r '.[-1].date')
+RSLOTS=$(json "$BASE/availability/slots?serviceId=$RSVC&resourceId=$RES&date=$RDATE")
+# um horário X em que X+30 min também está livre antes de marcar
+X=$(jq -r '[.[].start] as $s | map(.start) | map(select(. as $a | ($s | index(($a | fromdateiso8601 + 1800 | todateiso8601)) ) != null)) | .[0]' <<<"$(jq '[.[] | .start |= sub("\\.000Z$"; "Z")]' <<<"$RSLOTS")")
+[ -n "$X" ] && [ "$X" != null ] || fail "sem dois horários seguidos para testar a faixa"
+X30=$(jq -rn --arg x "$X" '$x | fromdateiso8601 + 1800 | todateiso8601')
+code=$(json -o /dev/null -w '%{http_code}' -X POST "$BASE/appointments" -d "{\"serviceId\":\"$RSVC\",\"resourceId\":\"$RES\",\"start\":\"$X\",\"customerName\":\"Faixa\"}")
+[ "$code" = 201 ] || fail "agendamento com faixa respondeu $code"
+left=$(json "$BASE/availability/slots?serviceId=$RSVC&resourceId=$RES&date=$RDATE" | jq --arg t "$X30" '[.[] | select((.start | sub("\\.000Z$"; "Z")) == $t)] | length')
+[ "$left" = 0 ] || fail "o horário 30 min depois continuou livre (a faixa de 30 min a 1h tem que segurar 1h)"
+code=$(json -o /dev/null -w '%{http_code}' -X POST "$BASE/appointments" -d "{\"serviceId\":\"$RSVC\",\"resourceId\":\"$RES\",\"start\":\"$X30\",\"force\":true}")
+[ "$code" = 409 ] || fail "o banco deixou marcar no meio de um atendimento de 30 min a 1h ($code)"
+echo "ok duração de tanto a tanto não deixa encavalar"
+
 # respostas às perguntas do agendamento ficam gravadas nele
 START2=$(date -u -d "$START + 3 hours" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "2030-01-08T16:00:00Z")
 A=$(json -X POST "$BASE/appointments" -d "{\"serviceId\":\"$SVC\",\"resourceId\":\"$RES\",\"start\":\"$START2\",\"force\":true,\"notes\":\"Degradê na máquina 2\",\"answers\":[{\"label\":\"É a sua primeira vez aqui?\",\"value\":\"sim\"}]}")
@@ -204,7 +221,7 @@ if [ -n "${FAKE_EFI:-}" ]; then
 
   # boleto com Pix: aviso da Efí (notification=<token>) -> fila -> conferência na Efí -> baixa
   j3 -X PUT "$BASE/billing/profile" -d '{"name":"Cliente CI","document":"11.222.333/0001-81","email":"ci@gmail.com","phone":"(11) 98888-7777","paymentMethod":"boleto"}' >/dev/null
-  CK=$(j3 -X POST "$BASE/billing/checkout" -d '{"plan":"business","cycle":"monthly"}')
+  CK=$(j3 -X POST "$BASE/billing/checkout" -d '{"plan":"enterprise","cycle":"monthly"}')
   jq -e '.invoice.rail == "boleto" and (.invoice.boletoLine | length) > 10 and (.invoice.boletoUrl | startswith("https://"))' <<<"$CK" >/dev/null || fail "boleto: $CK"
   INV=$(jq -r .invoice.id <<<"$CK"); CH=$(curl -sS "$FAKE_EFI/_test/state" | jq -r '.charges[-1].charge_id')
   curl -sS "$FAKE_EFI/_test/state" | jq -e '.charges[-1] | (.notification_url | test("/api/billing/webhooks/efi/[^/]+/charges$"))' >/dev/null || fail "boleto sem endereço de aviso"
@@ -213,7 +230,7 @@ if [ -n "${FAKE_EFI:-}" ]; then
   curl -sS -X POST "$FAKE_EFI/_test/pay/$CH" | jq -e '.delivered == 200' >/dev/null || fail "aviso do boleto não entregue"
   for i in $(seq 1 20); do ST=$(j3 "$BASE/billing/invoices/$INV" | jq -r .status); [ "$ST" = paid ] && break; sleep 1; done
   [ "$ST" = paid ] || fail "boleto pago não deu baixa pelo aviso"
-  j3 "$BASE/billing/usage" | jq -e '.plan == "business"' >/dev/null || fail "boleto pago não liberou o Equipe"
+  j3 "$BASE/billing/usage" | jq -e '.plan == "enterprise"' >/dev/null || fail "boleto pago não liberou o Rede"
   echo "ok Efí boleto: aviso do banco, conferência e baixa"
 
   j3 -X POST "$BASE/billing/cancel" | jq -e .ok >/dev/null && j3 "$BASE/billing/subscription" | jq -e '.cancelAtPeriodEnd == true' >/dev/null || fail "cancelar no fim do período"
@@ -294,7 +311,7 @@ if [ -n "${FAKE_EFI:-}" ]; then
 
   # chave de API deixa de valer quando a empresa desce para um plano sem API
   KEY=$(j3 -X POST "$BASE/api-keys" -d '{"name":"ci"}' | jq -r .key)
-  code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/services" -H "x-api-key: $KEY"); [ "$code" = 200 ] || fail "chave de API no Equipe ($code)"
+  code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/services" -H "x-api-key: $KEY"); [ "$code" = 200 ] || fail "chave de API no Rede ($code)"
   TID3=$(j3 "$BASE/auth/me" | jq -r .tenant.id)
   json -X PATCH "$BASE/admin/tenants/$TID3" -d '{"plan":"starter"}' >/dev/null
   code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/services" -H "x-api-key: $KEY"); [ "$code" = 402 ] || fail "chave de API continuou no Essencial ($code)"

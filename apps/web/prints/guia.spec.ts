@@ -163,12 +163,12 @@ test('gera os prints do guia', async ({ page, request }) => {
   await page.waitForTimeout(800);
   await shot(page, '14-respostas');
 
-  // 15. integrações: a conta de exemplo passa para o Equipe (o plano que tem a API)
+  // 15. integrações: a conta de exemplo passa para o Rede (o plano que tem a API)
   const login = await request.post('/api/auth/login', { data: { email: 'admin@sempraberto.local', password: 'admin12345' } });
   const headers = { authorization: `Bearer ${(await login.json()).accessToken}` };
   const tenants = (await (await request.get('/api/admin/tenants', { headers })).json()) as { id: string; slug: string; createdAt: string }[];
   const demo = [...tenants].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0]!;
-  await request.patch(`/api/admin/tenants/${demo.id}`, { headers, data: { plan: 'business' } });
+  await request.patch(`/api/admin/tenants/${demo.id}`, { headers, data: { plan: 'enterprise' } });
   await page.goto('/settings');
   await page.getByRole('button', { name: /Integrações/ }).click();
   await page.waitForTimeout(800);

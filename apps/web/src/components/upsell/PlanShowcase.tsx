@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { BRAND } from '../../brand';
 import { useAuth } from '../../lib/auth';
-import { brl, FEATURE_INFO, type Feature, type PlanInfo } from '../../lib/plans';
+import { brl, FEATURE_INFO, PLAN_ORDER, usePlans, type Feature, type PlanInfo } from '../../lib/plans';
 import { Icon } from '../icons';
 import { Button, cx, Modal } from '../ui';
 
@@ -42,8 +42,8 @@ const CHAPTER_TEXT: Record<string, string> = {
   multiNumbers: 'Cada unidade ou setor com o seu número, todos no mesmo painel.',
   robos: 'Um robô diferente para cada número: unidade, setor ou serviço.',
   equipe: 'Cada pessoa da equipe com o próprio login no painel.',
-  unidades: 'Dezenas de números e unidades, com a mesma organização.',
-  contrato: 'Contrato, volume e atendimento dedicado da VieiraTechnology.',
+  unidades: 'Até 10 números e unidades, com agenda e conversas no mesmo painel.',
+  mais: 'Precisa de mais? A VieiraTechnology monta um plano com você.',
 };
 
 export function chapterText(id: string) {
@@ -78,12 +78,16 @@ export function PlanShowcase({ plan, chapter, current, onClose, onChoose }: { pl
   }, [chapter, chapters.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const custom = !plan.priceCents;
+  // o plano de baixo: o vídeo mostra as novidades em relação a ele, e a diferença de preço é pequena de propósito
+  const plans = usePlans();
+  const below = plans.data?.find((p) => PLAN_ORDER.indexOf(p.id) === PLAN_ORDER.indexOf(plan.id) - 1);
   const contact = `https://wa.me/${BRAND.company.whatsapp}?text=${encodeURIComponent(`Olá! Sou da empresa ${tenant?.name ?? ''} e quero saber do plano ${plan.name} do ${BRAND.name}.`)}`;
   return (
     <Modal open wide="xl" onClose={onClose} title={`Veja o plano ${plan.name} funcionando`}>
       <div className="space-y-4" data-testid="vitrine-plano">
         <p className="text-sm text-zinc-700">
-          {plan.audience}. {custom ? 'Valor sob consulta.' : `${brl(plan.priceCents)} por mês.`}
+          {plan.audience}. {custom ? 'Valor sob consulta.' : `${brl(plan.priceCents)} por mês`}
+          {!custom && below ? <>, <b data-testid="vitrine-diferenca">só {brl(plan.priceCents - below.priceCents)} a mais que o {below.name}</b>.</> : !custom ? '.' : null}
           {current && <b> Este é o seu plano.</b>}
         </p>
         <div className="grid gap-4 lg:grid-cols-[1.7fr_1fr]">

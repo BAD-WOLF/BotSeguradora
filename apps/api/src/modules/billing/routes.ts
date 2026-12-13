@@ -75,7 +75,6 @@ export default async function billingRoutes(app: FastifyInstance) {
 
   app.post('/billing/checkout', { ...owner, ...docs({ tags: ['billing'], summary: 'Contratar ou mudar de plano: emite a fatura (Pix/boleto) ou agenda a troca', body: Checkout }) }, async (req) => {
     const b = parse(Checkout, req.body);
-    if (b.plan === 'enterprise') return { action: 'contact', message: 'O plano Rede é montado sob medida: fale com a gente.', invoice: null };
     const r = await billing.subscribe(req.auth.tenantId, b.plan, b.cycle);
     return { ...r, invoice: r.invoice ? await billing.invoiceView(r.invoice) : null };
   });

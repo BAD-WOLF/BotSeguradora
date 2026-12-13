@@ -100,12 +100,12 @@ test('"Como usar" muda conforme o plano escolhido', async ({ page }) => {
   const steps = page.getByTestId('guia-passos');
   const locked = page.getByTestId('guia-bloqueados');
 
-  // padrão para quem ainda não assinou: o Profissional, com fotos e lembretes; a API fica para o Equipe
+  // padrão para quem ainda não assinou: o Profissional, com fotos e lembretes; a API fica para o Rede
   await expect(page.getByTestId('guia-plano')).toHaveText('Profissional');
   await expect(steps.getByRole('heading', { name: 'Coloque fotos nas opções' })).toBeVisible();
   await expect(steps.getByRole('heading', { name: 'Ligue os lembretes automáticos' })).toBeVisible();
   await expect(locked).toContainText('API para programadores');
-  await expect(locked).toContainText('Equipe');
+  await expect(locked).toContainText('Rede');
 
   // Essencial: sem os passos de fotos, lembretes, Google Agenda e formulários (aparecem como dos planos de cima)
   await page.getByRole('tab', { name: 'Essencial' }).click();
@@ -121,8 +121,8 @@ test('"Como usar" muda conforme o plano escolhido', async ({ page }) => {
   await locked.getByRole('button', { name: 'Ver o passo a passo do Profissional' }).first().click();
   await expect(page.getByTestId('guia-plano')).toHaveText('Profissional');
 
-  // Equipe: tudo liberado, inclusive a integração com outros sistemas
-  await page.getByRole('tab', { name: 'Equipe' }).click();
+  // Rede: tudo liberado, inclusive a integração com outros sistemas
+  await page.getByRole('tab', { name: 'Rede' }).click();
   await expect(steps.getByRole('heading', { name: 'Ligue ao seu sistema (para programadores)' })).toBeVisible();
   await expect(locked).toHaveCount(0);
 });
@@ -178,4 +178,19 @@ test('Como usar tem o vídeo tutorial, com capa e legendas', async ({ page }) =>
   }
   // o vídeo carrega de verdade (duração conhecida)
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration)).toBeGreaterThan(60);
+});
+
+test('quatro planos, cada um pouco acima do anterior, com a diferença à vista', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Mensal' }).click();
+  const price = (id: string) => page.getByTestId(`plano-${id}`).locator('.text-4xl');
+  await expect(price('starter')).toHaveText('R$ 49,90');
+  await expect(price('pro')).toHaveText('R$ 62,90');
+  await expect(price('business')).toHaveText('R$ 79,90');
+  await expect(price('enterprise')).toHaveText('R$ 99,90');
+  await expect(page.getByTestId('diferenca-pro')).toHaveText('Só R$ 13,00 a mais por mês que o Essencial');
+  await expect(page.getByTestId('diferenca-business')).toContainText('R$ 17,00');
+  await expect(page.getByTestId('diferenca-enterprise')).toContainText('R$ 20,00');
+  // quem precisa de mais que o último plano fala com a VieiraTechnology
+  await expect(page.getByRole('link', { name: 'Falar com a VieiraTechnology' }).first()).toHaveAttribute('href', /wa\.me\/5571984056597/);
 });
