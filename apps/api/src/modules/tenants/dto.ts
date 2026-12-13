@@ -5,6 +5,6 @@ import type { schema } from '../../db/client.js';
  * criptografados, e identificadores do provedor): atendente nenhum precisa disso.
  */
 export function publicTenant(t: typeof schema.tenants.$inferSelect) {
-  const { billingProfile: _p, billingCustomerId: _c, billingExempt: _e, ...rest } = t;
+  const { billingProfile: _p, billingCustomerId: _c, billingExempt: _e, trialPhone: _t, ...rest } = t;
   return rest;
 }

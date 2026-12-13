@@ -30,7 +30,7 @@ export async function ensureSuperAdmin(): Promise<void> {
       return;
     }
     const slug = `administracao-${Date.now().toString(36)}`;
-    const [tenant] = await tx.insert(schema.tenants).values({ name: 'Administração', slug, plan: 'enterprise', billingExempt: true }).returning();
+    const [tenant] = await tx.insert(schema.tenants).values({ name: 'Administração', slug, plan: 'enterprise', billingExempt: true, phoneVerifiedAt: new Date() }).returning();
     await tx.insert(schema.users).values({
       tenantId: tenant!.id,
       name: 'Super Admin',

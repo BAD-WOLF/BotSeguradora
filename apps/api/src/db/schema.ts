@@ -85,6 +85,10 @@ export const tenants = pgTable('tenants', {
   pastDueSince: timestamp('past_due_since', { withTimezone: true }),
   /** conta cortesia: renova sem cobrar */
   billingExempt: boolean('billing_exempt').notNull().default(false),
+  /** quando o dono confirmou o número de WhatsApp (sem isso, o teste grátis não conecta WhatsApp) */
+  phoneVerifiedAt: timestamp('phone_verified_at', { withTimezone: true }),
+  /** número que liberou o teste grátis: um teste grátis por número (único entre as empresas) */
+  trialPhone: text('trial_phone').unique(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -98,6 +102,8 @@ export const users = pgTable('users', {
   emailCanonical: text('email_canonical').unique(),
   /** só depois de confirmar o e-mail a pessoa usa o painel */
   emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+  /** WhatsApp/celular da pessoa, só dígitos com DDI (ex.: 5571999990000) */
+  phone: text('phone'),
   passwordHash: text('password_hash').notNull(),
   role: roleEnum('role').notNull().default('agent'),
   isSuperAdmin: boolean('is_super_admin').notNull().default(false),
@@ -303,7 +309,12 @@ export const services = pgTable(
     description: text('description'),
     /** foto mostrada na lista de serviços do robô */
     image: text('image'),
+    /** fixed: sempre durationMin; range: de durationMin a durationMaxMin; none: o cliente não vê duração */
+    durationMode: text('duration_mode').$type<'fixed' | 'range' | 'none'>().notNull().default('fixed'),
+    /** fixed: a duração; range: o menor tempo; none: quanto a agenda segura para não marcar dois clientes juntos */
     durationMin: integer('duration_min').notNull().default(30),
+    /** range: o maior tempo (é o que a agenda reserva) */
+    durationMaxMin: integer('duration_max_min'),
     bufferMin: integer('buffer_min').notNull().default(0),
     priceCents: integer('price_cents'),
     active: boolean('active').notNull().default(true),
@@ -477,3 +488,23 @@ export const platformSettings = pgTable('platform_settings', {
   value: text('value'),
   updatedAt: updatedAt(),
 });
+
+/** Códigos de verificação do número (WhatsApp ou SMS). Guarda só o hash do código. */
+export const phoneCodes = pgTable(
+  'phone_codes',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    phone: text('phone').notNull(),
+    channel: text('channel').$type<'whatsapp' | 'sms' | 'simulado'>().notNull(),
+    codeHash: text('code_hash').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('phone_codes_user_idx').on(t.userId, t.createdAt), index('phone_codes_phone_idx').on(t.phone, t.createdAt)],
+);

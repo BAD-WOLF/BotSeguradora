@@ -34,6 +34,7 @@ async function main() {
       name: 'Barbearia Demo',
       slug: 'demo',
       plan: 'business',
+      phoneVerifiedAt: new Date(),
       settings: { segment: 'barbearia', resourceLabel: 'Barbeiro', slotStepMin: 30, minNoticeMin: 60, maxDaysAhead: 30, reminderOffsetsMin: [1440, 120], autoConfirm: true },
     })
     .returning();

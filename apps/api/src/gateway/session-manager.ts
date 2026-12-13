@@ -239,11 +239,30 @@ export class SessionManager {
     if (inst) await this.setStatus({ instanceId, tenantId: inst.tenantId }, 'logged_out', { enabled: false, phone: null });
   }
 
+  /**
+   * Número solto (sem @) vira o endereço certo no WhatsApp. No Brasil, contas antigas de celular
+   * existem sem o 9 da frente: pergunta ao WhatsApp qual das duas formas tem conta.
+   */
+  private async resolveJid(sock: { onWhatsApp: (...ids: string[]) => Promise<{ exists: boolean | unknown; jid: string }[] | undefined> }, to: string): Promise<string> {
+    const d = to.replace(/\D/g, '');
+    const candidates = [d];
+    if (/^55\d{2}9\d{8}$/.test(d)) candidates.push(d.slice(0, 4) + d.slice(5));
+    else if (/^55\d{2}\d{8}$/.test(d)) candidates.push(`${d.slice(0, 4)}9${d.slice(4)}`);
+    try {
+      const found = (await sock.onWhatsApp(...candidates)) ?? [];
+      const hit = found.find((r) => r.exists);
+      if (hit) return hit.jid;
+    } catch {
+      /* consulta opcional: segue com o número como veio */
+    }
+    return `${d}@s.whatsapp.net`;
+  }
+
   /** Envia texto ou foto simulando digitação (reduz cara de robô e risco de bloqueio). */
   async send(instanceId: string, to: string, content: { text: string } | { image: Buffer; caption?: string }): Promise<string | undefined> {
     const m = this.sessions.get(instanceId);
     if (!m || m.status !== 'connected') throw new Error('Instância não conectada');
-    const jid = to.includes('@') ? to : `${to.replace(/\D/g, '')}@s.whatsapp.net`;
+    const jid = to.includes('@') ? to : await this.resolveJid(m.sock, to);
     const len = 'text' in content ? content.text.length : (content.caption?.length ?? 0) + 200;
     try {
       await m.sock.presenceSubscribe(jid).catch(() => {});

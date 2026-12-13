@@ -2,7 +2,7 @@ import type { Hours } from './info.js';
 
 /** Sugestões do primeiro acesso, por ramo. A pessoa confere e ajusta tudo antes de salvar. */
 export interface Starter {
-  services: { name: string; durationMin: number; priceCents: number | null }[];
+  services: { name: string; durationMode?: 'fixed' | 'range' | 'none'; durationMin: number; durationMaxMin?: number | null; priceCents: number | null }[];
   hours: Hours;
   /** nomes de quem atende quando o ramo não é de pessoas (mesas, salas) */
   people?: string[];

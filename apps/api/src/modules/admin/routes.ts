@@ -15,6 +15,8 @@ import { certificateInfo, credential, ENVIRONMENTS, environment, normalizeEnv, r
 import { getSetting, putSetting } from '../../lib/platform-settings.js';
 import { AppError } from '../../lib/errors.js';
 import { env } from '../../config/env.js';
+import { sendWaCommand } from '../../lib/queues.js';
+import { availableChannels, KEYS as verifyKeys, normalizePhone, sendSms, simulatedAllowed, verificationRequired } from '../verification/service.js';
 
 /** Painel do dono do SaaS (você): gerencia todas as empresas clientes. */
 export default async function adminRoutes(app: FastifyInstance) {
@@ -176,6 +178,61 @@ export default async function adminRoutes(app: FastifyInstance) {
   app.delete('/admin/google', docs({ tags: ['admin'], summary: 'Remover o cliente OAuth salvo (volta para as variáveis GOOGLE_*)' }), async () => {
     await putSetting('google.client_id', null);
     await putSetting('google.client_secret', null);
+    return { ok: true };
+  });
+
+  // ---------- confirmação do número no teste grátis ----------
+  app.get('/admin/verification', docs({ tags: ['admin'], summary: 'Como o código de confirmação do número é enviado' }), async () => {
+    const instances = await db
+      .select({ id: schema.waInstances.id, name: schema.waInstances.name, status: schema.waInstances.status, phone: schema.waInstances.phone, tenantId: schema.waInstances.tenantId })
+      .from(schema.waInstances);
+    const tenantIds = new Set((await db.select({ id: schema.tenants.id }).from(schema.tenants).where(eq(schema.tenants.billingExempt, true))).map((t) => t.id));
+    return {
+      required: (await getSetting(verifyKeys.required)) !== 'false',
+      active: await verificationRequired(),
+      channels: await availableChannels(),
+      simulated: simulatedAllowed(),
+      whatsappInstanceId: await getSetting(verifyKeys.instance),
+      // números da própria plataforma (contas cortesia, como a da administração)
+      instances: instances.filter((i) => tenantIds.has(i.tenantId)).map(({ tenantId: _t, ...i }) => i),
+      sms: { url: await getSetting(verifyKeys.smsUrl), user: await getSetting(verifyKeys.smsUser), passwordSet: !!(await getSetting(verifyKeys.smsPassword)) },
+    };
+  });
+  const VerifyBody = z.object({
+    required: z.boolean().optional(),
+    whatsappInstanceId: z.string().uuid().nullable().optional(),
+    smsUrl: z.string().trim().url().max(300).nullable().optional(),
+    smsUser: z.string().trim().max(120).nullable().optional(),
+    smsPassword: z.string().max(200).nullable().optional(),
+  });
+  app.put('/admin/verification', docs({ tags: ['admin'], summary: 'Configurar o envio do código (WhatsApp da plataforma e/ou SMS por um celular Android)', body: VerifyBody }), async (req) => {
+    const b = parse(VerifyBody, req.body);
+    if (b.required !== undefined) await putSetting(verifyKeys.required, b.required ? 'true' : 'false');
+    if (b.whatsappInstanceId !== undefined) await putSetting(verifyKeys.instance, b.whatsappInstanceId);
+    if (b.smsUrl !== undefined) {
+      if (b.smsUrl && !/^https:\/\/|^http:\/\/(10|127|172\.(1[6-9]|2\d|3[01])|192\.168)\./.test(b.smsUrl)) throw new AppError(400, 'Use https:// (modo nuvem) ou o endereço do celular na rede local (http://192.168...).');
+      await putSetting(verifyKeys.smsUrl, b.smsUrl);
+    }
+    if (b.smsUser !== undefined) await putSetting(verifyKeys.smsUser, b.smsUser);
+    if (b.smsPassword !== undefined && b.smsPassword !== '') await putSetting(verifyKeys.smsPassword, b.smsPassword);
+    await audit(null, req.auth.userId, 'admin.verification.update', { required: b.required, whatsapp: b.whatsappInstanceId !== undefined ? !!b.whatsappInstanceId : undefined, sms: b.smsUrl !== undefined ? !!b.smsUrl : undefined });
+    return { ok: true };
+  });
+  const VerifyTest = z.object({ phone: z.string().max(30), channel: z.enum(['whatsapp', 'sms']) });
+  app.post('/admin/verification/test', docs({ tags: ['admin'], summary: 'Mandar uma mensagem de teste pelo canal escolhido', body: VerifyTest }), async (req) => {
+    const b = parse(VerifyTest, req.body);
+    const phone = normalizePhone(b.phone);
+    if (!phone) throw new AppError(400, 'Confira o número, com DDD.');
+    const text = 'Sempraberto: teste do envio de códigos. Se chegou, está funcionando.';
+    if (b.channel === 'sms') {
+      const [url, user, pass] = await Promise.all([getSetting(verifyKeys.smsUrl), getSetting(verifyKeys.smsUser), getSetting(verifyKeys.smsPassword)]);
+      if (!url || !user || !pass) throw new AppError(400, 'Preencha e salve o endereço, o usuário e a senha do SMS Gateway primeiro.');
+      await sendSms({ url, user, pass }, phone, text);
+    } else {
+      const instanceId = await getSetting(verifyKeys.instance);
+      if (!instanceId) throw new AppError(400, 'Escolha e salve o número de WhatsApp da plataforma primeiro.');
+      await sendWaCommand({ type: 'send', instanceId, to: phone, text, fromBot: true });
+    }
     return { ok: true };
   });
 

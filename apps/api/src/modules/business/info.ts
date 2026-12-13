@@ -1,3 +1,4 @@
+import { durationLabel, type Duration } from '../catalog/duration.js';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { FlowDocument } from '@sempraberto/flow-engine';
 import { db, schema } from '../../db/client.js';
@@ -50,8 +51,13 @@ export function formatHours(hours: Hours): string {
 
 const brl = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export function formatServices(services: { name: string; durationMin: number; priceCents: number | null }[]): string {
-  return services.map((s) => `*${s.name}*: ${s.priceCents != null ? `${brl(s.priceCents)} · ` : ''}${s.durationMin} min`).join('\n');
+export function formatServices(services: (Duration & { name: string; priceCents: number | null })[]): string {
+  return services
+    .map((s) => {
+      const parts = [s.priceCents != null ? brl(s.priceCents) : '', durationLabel(s)].filter(Boolean);
+      return parts.length ? `*${s.name}*: ${parts.join(' · ')}` : `*${s.name}*`;
+    })
+    .join('\n');
 }
 
 export interface BusinessVars extends Record<string, string> {
@@ -67,7 +73,7 @@ export interface BusinessVars extends Record<string, string> {
 export async function businessVars(tenantId: string): Promise<BusinessVars> {
   const [tenant] = await db.select().from(schema.tenants).where(eq(schema.tenants.id, tenantId));
   const services = await db
-    .select({ name: schema.services.name, durationMin: schema.services.durationMin, priceCents: schema.services.priceCents })
+    .select({ name: schema.services.name, durationMode: schema.services.durationMode, durationMin: schema.services.durationMin, durationMaxMin: schema.services.durationMaxMin, priceCents: schema.services.priceCents })
     .from(schema.services)
     .where(and(eq(schema.services.tenantId, tenantId), eq(schema.services.active, true)))
     .orderBy(asc(schema.services.sort), asc(schema.services.name));

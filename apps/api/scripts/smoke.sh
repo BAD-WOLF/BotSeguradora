@@ -99,6 +99,24 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/verify-email" 
 [ "$code" = 400 ] || fail "link de confirmação usado duas vezes ($code)"
 echo "ok cadastro só Gmail + confirmação de e-mail"
 
+# confirmação do WhatsApp (no CI o envio é simulado: o código chega na caixa de saída de e-mails)
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/instances/$(curl -sS "$BASE/instances" -H "authorization: Bearer $T3" | jq -r '.[0].id')/connect" -H "authorization: Bearer $T3" -H 'content-type: application/json' -d '{}')
+[ "$code" = 403 ] || fail "teste grátis conectou WhatsApp sem confirmar o número ($code)"
+PH="7199$(date +%s | tail -c 8)"
+curl -sS "$BASE/verification" -H "authorization: Bearer $T3" | jq -e '.required == true and .verified == false' >/dev/null || fail "situação da confirmação"
+curl -sS -X POST "$BASE/verification/send" -H "authorization: Bearer $T3" -H 'content-type: application/json' -d '{"phone":"123"}' | jq -e '.message | test("DDD")' >/dev/null || fail "aceitou número inválido"
+curl -sS -X POST "$BASE/verification/send" -H "authorization: Bearer $T3" -H 'content-type: application/json' -d "{\"phone\":\"$PH\"}" | jq -e '.sentTo | test("^\\+55")' >/dev/null || fail "envio do código"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/verification/send" -H "authorization: Bearer $T3" -H 'content-type: application/json' -d "{\"phone\":\"$PH\"}")
+[ "$code" = 429 ] || fail "reenviou o código sem esperar ($code)"
+sleep 1
+VC=$(curl -sS "$BASE/dev/outbox?to=$GM" | jq -r '[.[] | select(.subject | test("Código"))][0].text' | grep -o 'código é [0-9]*' | grep -o '[0-9]*$')
+[ ${#VC} = 6 ] || fail "código não chegou"
+WRONG=$(printf '%06d' $(( (10#$VC + 1) % 1000000 )))
+curl -sS -X POST "$BASE/verification/check" -H "authorization: Bearer $T3" -H 'content-type: application/json' -d "{\"code\":\"$WRONG\"}" | jq -e '.message | test("errado")' >/dev/null || fail "aceitou código errado"
+curl -sS -X POST "$BASE/verification/check" -H "authorization: Bearer $T3" -H 'content-type: application/json' -d "{\"code\":\"$VC\"}" | jq -e '.ok and .trial == "ok"' >/dev/null || fail "código certo recusado"
+curl -sS "$BASE/verification" -H "authorization: Bearer $T3" | jq -e '.verified == true' >/dev/null || fail "número não ficou confirmado"
+echo "ok confirmação do WhatsApp para o teste grátis"
+
 # planos e cobrança. A API do CI roda com BILLING_PROVIDER=manual e BILLING_ALLOW_SIMULATED_PAYMENTS=true;
 # depois o Admin troca para a Efí (homologação), apontada para a Efí de teste (scripts/fake-efi.mjs).
 j3() { curl -sS -H "authorization: Bearer $T3" -H 'content-type: application/json' "$@"; }
