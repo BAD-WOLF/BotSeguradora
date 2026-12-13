@@ -23,6 +23,8 @@ export interface AdminTenantRow {
   slug: string;
   plan: string;
   status: string;
+  /** overdue (atraso), cancelled (fim da assinatura) ou admin (parada pelo dono do SaaS) */
+  suspensionReason?: string | null;
   trialEndsAt: string | null;
   billingExempt: boolean;
   phoneVerifiedAt: string | null;
@@ -30,6 +32,12 @@ export interface AdminTenantRow {
   instances: number;
   owner: { name: string; email: string; phone: string | null } | null;
 }
+
+export const SUSPENSION_REASON: Record<string, string> = {
+  overdue: 'Por atraso no pagamento: volta sozinha quando a fatura for paga.',
+  cancelled: 'A assinatura terminou: volta sozinha se assinar de novo.',
+  admin: 'Parada por você (Admin): pagar uma fatura não libera. Só o Admin libera, mudando a situação para Ativa.',
+};
 
 /** Situação do teste grátis em uma frase. */
 export function trialText(t: { plan: string; trialEndsAt: string | null }) {

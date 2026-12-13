@@ -3,12 +3,15 @@
  * Efí Bank de mentira, para os testes de ponta a ponta (CI e local). Só node:http, sem dependências.
  * Fala o mesmo "idioma" das APIs usadas pelo sistema:
  *
- *   API Cobranças: POST /v1/authorize, POST /v1/charge/one-step, GET /v1/charge/:id,
+ *   API Cobranças: POST /v1/authorize, POST /v1/charge/one-step, GET /v1/charge/:id, GET /v1/charges,
  *                  PUT /v1/charge/:id/cancel, PUT /v1/charge/:id/settle, GET /v1/notification/:token
  *   API Pix:       POST /oauth/token, PUT|GET|PATCH /v2/cobv/:txid, PUT /v2/webhook/:chave
  *
  * E tem controles só de teste, que imitam o cliente pagando e o banco avisando:
  *   POST /_test/pay/:referencia  -> marca paga e manda o aviso (Pix: JSON em <webhook>/pix; boleto: notification=<token>)
+ *   POST /_test/clone/:charge    -> cópia de um boleto com o mesmo custom_id (cobrança que o sistema não conhece)
+ *   POST /_test/drop-next        -> a próxima criação (boleto ou Pix) é feita, mas a resposta se perde (conexão cai)
+ *                                   { "count": 2 } derruba as duas próximas; { "reject": true } recusa sem criar (HTTP 500)
  *   GET  /_test/state            -> tudo o que foi recebido
  *
  * Uso: node scripts/fake-efi.mjs [porta]   (padrão 4010)
@@ -23,6 +26,23 @@ const CLIENT_SECRET = process.env.FAKE_EFI_CLIENT_SECRET ?? 'Client_Secret_teste
 
 const state = { charges: new Map(), cobv: new Map(), notifications: new Map(), webhooks: new Map(), tokens: new Set(), calls: [] };
 let nextCharge = 100000;
+/** quantas criações ainda vão "perder a resposta" e se a próxima é recusada sem criar */
+const chaos = { drop: 0, reject: false };
+
+/** a cobrança foi criada, mas a conexão cai antes da resposta (o que um timeout parece para quem chamou) */
+function dropOrReject(res) {
+  if (chaos.reject) {
+    chaos.reject = false;
+    send(res, 500, { error: 'internal_error', error_description: 'Erro interno (teste)' });
+    return 'rejected';
+  }
+  if (chaos.drop > 0) {
+    chaos.drop--;
+    res.socket?.destroy();
+    return 'dropped';
+  }
+  return null;
+}
 
 const send = (res, status, body) => {
   res.writeHead(status, { 'content-type': 'application/json' });
@@ -88,6 +108,7 @@ createServer(async (req, res) => {
 
   // ---------- boleto (API Cobranças) ----------
   if (m === 'POST' && p === '/v1/charge/one-step') {
+    if (chaos.reject) return dropOrReject(res);
     const id = nextCharge++;
     const total = (body.items ?? []).reduce((a, i) => a + Number(i.value) * Number(i.amount ?? 1), 0);
     const customer = body.payment?.banking_billet?.customer ?? {};
@@ -103,9 +124,21 @@ createServer(async (req, res) => {
       link: `https://download.gerencianet.com.br/fake/${id}`,
       pdf: { charge: `https://download.gerencianet.com.br/fake/${id}.pdf` },
       expire_at: body.payment?.banking_billet?.expire_at,
+      created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
     };
     state.charges.set(String(id), c);
+    if (dropOrReject(res)) return;
     return send(res, 200, { code: 200, data: { ...c, payment: 'banking_billet' } });
+  }
+  // listagem (beta na Efí): charge_type, begin_date e end_date obrigatórios
+  if (m === 'GET' && p === '/v1/charges') {
+    const q = url.searchParams;
+    if (!q.get('charge_type') || !q.get('begin_date') || !q.get('end_date')) return send(res, 400, { error: 'validation_error', error_description: 'charge_type, begin_date e end_date são obrigatórios' });
+    const list = [...state.charges.values()].filter((c) => !q.get('custom_id') || c.custom_id === q.get('custom_id'));
+    return send(res, 200, {
+      code: 200,
+      data: list.map((c) => ({ id: c.charge_id, total: c.total, status: c.status, custom_id: c.custom_id, created_at: c.created_at, payment: { payment_method: 'banking_billet', banking_billet: { barcode: c.barcode, link: c.link, pdf: c.pdf, pix: c.pix } } })),
+    });
   }
   if ((g = p.match(/^\/v1\/charge\/(\d+)$/)) && m === 'GET') {
     const c = state.charges.get(g[1]);
@@ -125,10 +158,13 @@ createServer(async (req, res) => {
   if ((g = p.match(/^\/v2\/cobv\/([A-Za-z0-9]{26,35})$/))) {
     const txid = g[1];
     if (m === 'PUT') {
+      if (chaos.reject) return dropOrReject(res);
+      if (state.cobv.has(txid)) return send(res, 400, { nome: 'txid_duplicado', mensagem: 'Campo txid informado já foi utilizado em outra cobrança' });
       if (!body.chave) return send(res, 400, { nome: 'valor_invalido', mensagem: 'Chave Pix obrigatória' });
       const cents = Math.round(Number(body.valor?.original ?? 0) * 100);
       const c = { txid, status: 'ATIVA', calendario: body.calendario, devedor: body.devedor, valor: body.valor, chave: body.chave, pixCopiaECola: pixCode(txid, cents), cents };
       state.cobv.set(txid, c);
+      if (dropOrReject(res)) return;
       return send(res, 201, c);
     }
     const c = state.cobv.get(txid);
@@ -149,6 +185,20 @@ createServer(async (req, res) => {
   }
 
   // ---------- controles de teste ----------
+  // uma cobrança "órfã": cópia de um boleto (mesmo custom_id) que o sistema nunca recebeu de volta
+  if ((g = p.match(/^\/_test\/clone\/(\d+)$/)) && m === 'POST') {
+    const c = state.charges.get(g[1]);
+    if (!c) return send(res, 404, { error: 'not_found' });
+    const id = nextCharge++;
+    const copy = { ...c, charge_id: id, status: 'waiting', barcode: c.barcode.replace(String(c.charge_id), String(id)) };
+    state.charges.set(String(id), copy);
+    return send(res, 200, { charge_id: id });
+  }
+  if (m === 'POST' && p === '/_test/drop-next') {
+    if (body.reject) chaos.reject = true;
+    else chaos.drop += Number(body.count ?? 1);
+    return send(res, 200, chaos);
+  }
   if (m === 'GET' && p === '/_test/state') {
     return send(res, 200, { charges: [...state.charges.values()], cobv: [...state.cobv.values()], webhooks: Object.fromEntries(state.webhooks), calls: state.calls.slice(-200) });
   }

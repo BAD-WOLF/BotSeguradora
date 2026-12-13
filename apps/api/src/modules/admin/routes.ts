@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db, schema } from '../../db/client.js';
@@ -19,7 +19,7 @@ import { getSetting, putSetting } from '../../lib/platform-settings.js';
 import { AppError } from '../../lib/errors.js';
 import { env } from '../../config/env.js';
 import { sendWaCommand } from '../../lib/queues.js';
-import { availableChannels, KEYS as verifyKeys, normalizePhone, sendSms, simulatedAllowed, verificationRequired } from '../verification/service.js';
+import { adminTenantIds, availableChannels, KEYS as verifyKeys, normalizePhone, sendSms, simulatedAllowed, smsConfigured, smsEnabled, verificationInstance, verificationRequired } from '../verification/service.js';
 
 /** Painel do dono do SaaS (você): gerencia todas as empresas clientes. */
 export default async function adminRoutes(app: FastifyInstance) {
@@ -123,7 +123,8 @@ export default async function adminRoutes(app: FastifyInstance) {
       .update(schema.tenants)
       .set({
         ...(b.plan ? { plan: b.plan } : {}),
-        ...(b.status ? { status: b.status } : {}),
+        // parar pelo Admin fica marcado: um pagamento não reativa; liberar pelo Admin limpa o motivo
+        ...(b.status ? { status: b.status, suspensionReason: b.status === 'suspended' || b.status === 'cancelled' ? 'admin' : null } : {}),
         ...(b.trialEndsAt !== undefined ? { trialEndsAt: b.trialEndsAt ? new Date(b.trialEndsAt) : null } : {}),
         ...(b.name ? { name: b.name } : {}),
         ...(b.billingExempt !== undefined ? { billingExempt: b.billingExempt } : {}),
@@ -229,6 +230,11 @@ export default async function adminRoutes(app: FastifyInstance) {
   };
 
   app.get('/admin/billing', docs({ tags: ['admin'], summary: 'Configuração da cobrança (Efí)' }), async () => ({
+    // cada ambiente da Efí emite o próprio certificado: o mesmo nos dois não funciona em um deles
+    sameCertificate: await (async () => {
+      const [p, s] = await Promise.all([certificateInfo('production'), certificateInfo('sandbox')]);
+      return !!p && !!s && p.fingerprint === s.fingerprint;
+    })(),
     provider: await provider(),
     manualInstructions: await billing.manualInstructions(),
     environment: await environment(),
@@ -305,6 +311,8 @@ export default async function adminRoutes(app: FastifyInstance) {
       id: i.id, number: i.number, tenantId: i.tenantId, tenantName, description: billing.describe(i), amountCents: i.amountCents,
       status: i.status, providerStatus: i.providerStatus, provider: i.provider, dueDate: i.dueDate, paidAt: i.paidAt, paymentMethod: i.paymentMethod,
       issueError: ((i.metadata ?? {}) as Record<string, unknown>).issue_error ?? null,
+      // pago também numa cobrança extra da mesma fatura: devolver um dos pagamentos
+      doublePayments: (((i.metadata ?? {}) as Record<string, unknown>).double_payments as string[] | undefined) ?? [],
     }));
   });
 
@@ -347,19 +355,30 @@ export default async function adminRoutes(app: FastifyInstance) {
 
   // ---------- confirmação do número no teste grátis ----------
   app.get('/admin/verification', docs({ tags: ['admin'], summary: 'Como o código de confirmação do número é enviado' }), async () => {
-    const instances = await db
-      .select({ id: schema.waInstances.id, name: schema.waInstances.name, status: schema.waInstances.status, phone: schema.waInstances.phone, tenantId: schema.waInstances.tenantId })
-      .from(schema.waInstances);
-    const tenantIds = new Set((await db.select({ id: schema.tenants.id }).from(schema.tenants).where(eq(schema.tenants.billingExempt, true))).map((t) => t.id));
+    const admins = await adminTenantIds();
+    const instances = admins.length
+      ? await db
+          .select({ id: schema.waInstances.id, name: schema.waInstances.name, status: schema.waInstances.status, phone: schema.waInstances.phone })
+          .from(schema.waInstances)
+          .where(inArray(schema.waInstances.tenantId, admins))
+      : [];
+    const chosen = await verificationInstance();
     return {
       required: (await getSetting(verifyKeys.required)) !== 'false',
       active: await verificationRequired(),
       channels: await availableChannels(),
       simulated: simulatedAllowed(),
-      whatsappInstanceId: await getSetting(verifyKeys.instance),
-      // números da própria plataforma (contas cortesia, como a da administração)
-      instances: instances.filter((i) => tenantIds.has(i.tenantId)).map(({ tenantId: _t, ...i }) => i),
-      sms: { url: await getSetting(verifyKeys.smsUrl), user: await getSetting(verifyKeys.smsUser), passwordSet: !!(await getSetting(verifyKeys.smsPassword)) },
+      // só os números conectados na conta de administração enviam os códigos
+      whatsappInstanceId: chosen?.id ?? null,
+      whatsappConnected: chosen?.status === 'connected',
+      instances,
+      sms: {
+        url: await getSetting(verifyKeys.smsUrl),
+        user: await getSetting(verifyKeys.smsUser),
+        passwordSet: !!(await getSetting(verifyKeys.smsPassword)),
+        configured: await smsConfigured(),
+        enabled: await smsEnabled(),
+      },
     };
   });
   const VerifyBody = z.object({
@@ -368,9 +387,15 @@ export default async function adminRoutes(app: FastifyInstance) {
     smsUrl: z.string().trim().url().max(300).nullable().optional(),
     smsUser: z.string().trim().max(120).nullable().optional(),
     smsPassword: z.string().max(200).nullable().optional(),
+    /** ligar o SMS desliga o WhatsApp para os códigos */
+    smsEnabled: z.boolean().optional(),
   });
-  app.put('/admin/verification', docs({ tags: ['admin'], summary: 'Configurar o envio do código (WhatsApp da plataforma e/ou SMS por um celular Android)', body: VerifyBody }), async (req) => {
+  app.put('/admin/verification', docs({ tags: ['admin'], summary: 'Configurar o envio do código (WhatsApp da conta de administração; SMS ligado tem a vez)', body: VerifyBody }), async (req) => {
     const b = parse(VerifyBody, req.body);
+    if (b.whatsappInstanceId) {
+      const [i] = await db.select({ tenantId: schema.waInstances.tenantId }).from(schema.waInstances).where(eq(schema.waInstances.id, b.whatsappInstanceId));
+      if (!i || !(await adminTenantIds()).includes(i.tenantId)) throw new AppError(400, 'Escolha um número conectado na conta de administração.');
+    }
     if (b.required !== undefined) await putSetting(verifyKeys.required, b.required ? 'true' : 'false');
     if (b.whatsappInstanceId !== undefined) await putSetting(verifyKeys.instance, b.whatsappInstanceId);
     if (b.smsUrl !== undefined) {
@@ -379,8 +404,12 @@ export default async function adminRoutes(app: FastifyInstance) {
     }
     if (b.smsUser !== undefined) await putSetting(verifyKeys.smsUser, b.smsUser);
     if (b.smsPassword !== undefined && b.smsPassword !== '') await putSetting(verifyKeys.smsPassword, b.smsPassword);
-    await audit(null, req.auth.userId, 'admin.verification.update', { required: b.required, whatsapp: b.whatsappInstanceId !== undefined ? !!b.whatsappInstanceId : undefined, sms: b.smsUrl !== undefined ? !!b.smsUrl : undefined });
-    return { ok: true };
+    if (b.smsEnabled !== undefined) {
+      if (b.smsEnabled && !(await smsConfigured())) throw new AppError(400, 'Preencha e salve o endereço, o usuário e a senha do SMS Gateway antes de ligar o SMS.');
+      await putSetting(verifyKeys.smsEnabled, b.smsEnabled ? 'true' : 'false');
+    }
+    await audit(null, req.auth.userId, 'admin.verification.update', { required: b.required, whatsapp: b.whatsappInstanceId !== undefined ? !!b.whatsappInstanceId : undefined, sms: b.smsUrl !== undefined ? !!b.smsUrl : undefined, smsEnabled: b.smsEnabled });
+    return { ok: true, channels: await availableChannels() };
   });
   const VerifyTest = z.object({ phone: z.string().max(30), channel: z.enum(['whatsapp', 'sms']) });
   app.post('/admin/verification/test', docs({ tags: ['admin'], summary: 'Mandar uma mensagem de teste pelo canal escolhido', body: VerifyTest }), async (req) => {
@@ -393,9 +422,10 @@ export default async function adminRoutes(app: FastifyInstance) {
       if (!url || !user || !pass) throw new AppError(400, 'Preencha e salve o endereço, o usuário e a senha do SMS Gateway primeiro.');
       await sendSms({ url, user, pass }, phone, text);
     } else {
-      const instanceId = await getSetting(verifyKeys.instance);
-      if (!instanceId) throw new AppError(400, 'Escolha e salve o número de WhatsApp da plataforma primeiro.');
-      await sendWaCommand({ type: 'send', instanceId, to: phone, text, fromBot: true });
+      const inst = await verificationInstance();
+      if (!inst) throw new AppError(400, 'Escolha e salve um número conectado na conta de administração primeiro.');
+      if (inst.status !== 'connected') throw new AppError(400, 'Esse número está desconectado. Conecte ele em Meu WhatsApp (conta de administração) e teste de novo.');
+      await sendWaCommand({ type: 'send', instanceId: inst.id, to: phone, text, fromBot: true });
     }
     return { ok: true };
   });

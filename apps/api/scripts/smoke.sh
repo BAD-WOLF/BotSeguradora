@@ -147,6 +147,19 @@ code=$(j3 -o /dev/null -w '%{http_code}' "$BASE/admin/tenants/$TID3"); [ "$code"
 json "$BASE/admin/overview" | jq -e '.tenants >= 2' >/dev/null || fail "visão geral do Admin"
 json "$BASE/admin/tenants?q=Teste%20CI" | jq -e 'length >= 1 and (.[0] | has("billingProfile") | not)' >/dev/null || fail "busca de empresas no Admin"
 json "$BASE/admin/tenants/$TID3" | jq -e '.users[0].email and .google.planAllows != null' >/dev/null || fail "detalhes da empresa"
+
+# código de verificação: só números da conta de administração; SMS ligado tem a vez e desliga o WhatsApp
+INST3=$(j3 "$BASE/instances" | jq -r '.[0].id')
+code=$(json -o /dev/null -w '%{http_code}' -X PUT "$BASE/admin/verification" -d "{\"whatsappInstanceId\":\"$INST3\"}")
+[ "$code" = 400 ] || fail "número de um cliente aceito para enviar os códigos ($code)"
+code=$(json -o /dev/null -w '%{http_code}' -X PUT "$BASE/admin/verification" -d '{"smsEnabled":true}')
+[ "$code" = 400 ] || fail "ligou o SMS sem configurar ($code)"
+json "$BASE/admin/verification" | jq -e '.channels != ["sms"] and .sms.enabled == false' >/dev/null || fail "SMS valendo sem estar ligado"
+json -X PUT "$BASE/admin/verification" -d '{"smsUrl":"https://api.sms-gate.app/3rdparty/v1/message","smsUser":"ci","smsPassword":"ci-senha-sms","smsEnabled":true}' | jq -e '.channels == ["sms"]' >/dev/null || fail "SMS ligado não virou o único canal"
+curl -sS "$BASE/verification" -H "authorization: Bearer $T3" | jq -e '.channels == ["sms"]' >/dev/null || fail "cliente ainda vê o WhatsApp com o SMS ligado"
+json -X PUT "$BASE/admin/verification" -d '{"smsEnabled":false}' | jq -e '.channels != ["sms"]' >/dev/null || fail "desligar o SMS não devolveu o WhatsApp"
+json -X PUT "$BASE/admin/verification" -d '{"smsUrl":null,"smsUser":null,"smsPassword":null}' >/dev/null
+echo "ok código de verificação: WhatsApp só da conta de administração; SMS ligado desliga o WhatsApp"
 json -X PUT "$BASE/admin/tenants/$TID3/google-client" -d '{"clientId":"999-cliente.apps.googleusercontent.com","clientSecret":"GOCSPX-cliente"}' | jq -e '.source == "tenant"' >/dev/null || fail "Google próprio pela conta do Admin"
 j3 "$BASE/google/status" | jq -e '.source == "tenant" and .available' >/dev/null || fail "empresa não viu o Google próprio"
 json -X DELETE "$BASE/admin/tenants/$TID3/google-client" | jq -e '.source != "tenant"' >/dev/null || fail "remover o Google próprio"
@@ -232,6 +245,50 @@ if [ -n "${FAKE_EFI:-}" ]; then
   [ "$ST" = paid ] || fail "boleto pago não deu baixa pelo aviso"
   j3 "$BASE/billing/usage" | jq -e '.plan == "enterprise"' >/dev/null || fail "boleto pago não liberou o Rede"
   echo "ok Efí boleto: aviso do banco, conferência e baixa"
+
+  # resposta perdida: a Efí cria a cobrança mas a conexão cai antes da resposta. Nunca pode virar
+  # cobrança duplicada nem pagamento perdido.
+  json -X PATCH "$BASE/admin/tenants/$TID3" -d '{"plan":"starter"}' >/dev/null
+  j3 -X PUT "$BASE/billing/profile" -d '{"name":"Cliente CI","document":"529.982.247-25","email":"ci@gmail.com","phone":"(11) 98888-7777","paymentMethod":"pix"}' >/dev/null
+  NCOBV=$(curl -sS "$FAKE_EFI/_test/state" | jq '.cobv | length')
+  curl -sS -X POST "$FAKE_EFI/_test/drop-next" -d '{}' >/dev/null
+  CK=$(j3 -X POST "$BASE/billing/checkout" -d '{"plan":"pro","cycle":"monthly"}')
+  jq -e '.action == "upgrade" and .invoice.rail == "pix" and (.invoice.pixCode | startswith("000201"))' <<<"$CK" >/dev/null || fail "Pix com a resposta perdida não foi recuperado: $CK"
+  ST=$(curl -sS "$FAKE_EFI/_test/state")
+  [ "$(jq '.cobv | length' <<<"$ST")" = "$((NCOBV + 1))" ] || fail "Pix com a resposta perdida virou cobrança duplicada"
+  UPI=$(jq -r .invoice.id <<<"$CK")
+  [ "$(jq -r '.cobv[-1].pixCopiaECola' <<<"$ST")" = "$(jq -r .invoice.pixCode <<<"$CK")" ] || fail "fatura não ficou com a cobrança Pix que a Efí criou"
+  echo "ok Efí: Pix criado com a resposta perdida é recuperado, sem duplicar"
+
+  # trocar para boleto refaz a cobrança; a resposta do boleto também se perde e ele é achado pelo número da fatura
+  NCH=$(curl -sS "$FAKE_EFI/_test/state" | jq '.charges | length')
+  curl -sS -X POST "$FAKE_EFI/_test/drop-next" -d '{}' >/dev/null
+  j3 -X PUT "$BASE/billing/profile" -d '{"name":"Cliente CI","document":"529.982.247-25","email":"ci@gmail.com","phone":"(11) 98888-7777","paymentMethod":"boleto"}' | jq -e '.invoices.switched == 1' >/dev/null || fail "trocar para boleto não refez a fatura aberta"
+  V=$(j3 "$BASE/billing/invoices/$UPI")
+  jq -e '.rail == "boleto" and (.boletoLine | length) > 10' <<<"$V" >/dev/null || fail "boleto com a resposta perdida não foi recuperado: $V"
+  ST=$(curl -sS "$FAKE_EFI/_test/state")
+  [ "$(jq '.charges | length' <<<"$ST")" = "$((NCH + 1))" ] || fail "boleto com a resposta perdida virou cobrança duplicada"
+  jq -e --arg t "$(jq -r '.cobv[-1].txid' <<<"$ST")" '.cobv[] | select(.txid == $t) | .status == "REMOVIDA_PELO_USUARIO_RECEBEDOR"' <<<"$ST" >/dev/null || fail "o Pix trocado por boleto continuou valendo"
+  echo "ok Efí: trocar Pix por boleto cancela o Pix; boleto com a resposta perdida é achado pelo número da fatura"
+
+  # boleto que o sistema não conhece (mesmo custom_id) é pago: a fatura recebe baixa pelo número dela
+  CUR=$(jq -r '.charges[-1].charge_id' <<<"$ST")
+  ORF=$(curl -sS -X POST "$FAKE_EFI/_test/clone/$CUR" | jq -r .charge_id)
+  curl -sS -X POST "$FAKE_EFI/_test/pay/$ORF" | jq -e '.delivered == 200' >/dev/null || fail "aviso do boleto órfão não entregue"
+  for i in $(seq 1 20); do ST2=$(j3 "$BASE/billing/invoices/$UPI" | jq -r .status); [ "$ST2" = paid ] && break; sleep 1; done
+  [ "$ST2" = paid ] || fail "pagamento num boleto desconhecido da fatura se perdeu"
+  j3 "$BASE/billing/usage" | jq -e '.plan == "pro"' >/dev/null || fail "pagamento do boleto órfão não liberou o Profissional"
+  curl -sS "$FAKE_EFI/_test/state" | jq -e --arg c "$CUR" '.charges[] | select((.charge_id | tostring) == $c) | .status == "canceled"' >/dev/null || fail "o outro boleto da fatura paga continuou valendo"
+  echo "ok Efí: pagamento em boleto desconhecido acha a fatura pelo número e dá baixa"
+
+  # a Efí recusa (erro 500, nada criado): a fatura guarda o motivo; salvar os dados de novo emite
+  json -X PATCH "$BASE/admin/tenants/$TID3" -d '{"plan":"starter"}' >/dev/null
+  curl -sS -X POST "$FAKE_EFI/_test/drop-next" -d '{"reject":true}' >/dev/null
+  CK=$(j3 -X POST "$BASE/billing/checkout" -d '{"plan":"pro","cycle":"monthly"}')
+  jq -e '.error == "issue_failed"' <<<"$CK" >/dev/null || fail "recusa da Efí não apareceu: $CK"
+  j3 -X PUT "$BASE/billing/profile" -d '{"name":"Cliente CI","document":"529.982.247-25","email":"ci@gmail.com","phone":"(11) 98888-7777","paymentMethod":"boleto"}' | jq -e '.invoices.retried == 1' >/dev/null || fail "salvar os dados não emitiu de novo a fatura recusada"
+  echo "ok Efí: fatura recusada guarda o motivo e sai de novo quando os dados são salvos"
+  json -X PATCH "$BASE/admin/tenants/$TID3" -d '{"plan":"enterprise"}' >/dev/null
 
   j3 -X POST "$BASE/billing/cancel" | jq -e .ok >/dev/null && j3 "$BASE/billing/subscription" | jq -e '.cancelAtPeriodEnd == true' >/dev/null || fail "cancelar no fim do período"
   j3 -X POST "$BASE/billing/resume" | jq -e .ok >/dev/null || fail "desistir do cancelamento"

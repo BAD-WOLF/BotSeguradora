@@ -84,6 +84,8 @@ export const tenants = pgTable('tenants', {
   cancelAtPeriodEnd: boolean('cancel_at_period_end').notNull().default(false),
   /** fatura de renovação vencida desde (suspende depois de BILLING_SUSPEND_AFTER_DAYS) */
   pastDueSince: timestamp('past_due_since', { withTimezone: true }),
+  /** por que está suspensa ou cancelada: 'overdue' (atraso), 'cancelled' (fim da assinatura) ou 'admin' (o dono do SaaS); pagamento só reativa as duas primeiras */
+  suspensionReason: text('suspension_reason'),
   /** conta cortesia: renova sem cobrar */
   billingExempt: boolean('billing_exempt').notNull().default(false),
   /** quando o dono confirmou o número de WhatsApp (sem isso, o teste grátis não conecta WhatsApp) */

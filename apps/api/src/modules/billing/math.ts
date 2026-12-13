@@ -67,3 +67,10 @@ export function describe(inv: { type: string; plan: string; billingInterval: str
   return inv.type === 'upgrade' ? `Mudança para o ${plan}` : `Plano ${plan} (${inv.billingInterval === 'yearly' ? 'anual' : 'mensal'})`;
 }
 
+
+/**
+ * Pagamento reativa quem estava em atraso, suspenso por atraso ou com a assinatura encerrada.
+ * Quem o dono do SaaS suspendeu continua suspenso: só o Admin libera.
+ */
+export const canReactivate = (t: { status: string; suspensionReason: string | null }) =>
+  t.status === 'active' || t.status === 'past_due' || ((t.status === 'suspended' || t.status === 'cancelled') && t.suspensionReason !== 'admin');

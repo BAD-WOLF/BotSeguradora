@@ -39,7 +39,8 @@ export default async function billingRoutes(app: FastifyInstance) {
     const p = await saveProfile(req.auth.tenantId, parse(ProfileInput, req.body));
     const missing = await missingFields(p);
     if (missing.includes('phone')) throw new AppError(400, 'Para pagar com boleto, informe o telefone com DDD. Ex.: (11) 98888-7777.', 'phone_required');
-    return { profile: p, missing, methods: await methods() };
+    const invoices = missing.length ? { retried: 0, switched: 0 } : await billing.afterProfileSaved(req.auth.tenantId);
+    return { profile: p, missing, methods: await methods(), invoices };
   });
 
   // ---------- assinatura ----------

@@ -13,11 +13,12 @@ interface EnvState {
   clientId: string | null;
   hasClientSecret: boolean;
   pixKey: string | null;
-  certificate: { subject: string; validTo: string; expired: boolean } | null;
+  certificate: { subject: string; validTo: string; expired: boolean; fingerprint: string } | null;
   lastCheck: Check | null;
   fromEnvVars: boolean;
 }
 interface BillingAdmin {
+  sameCertificate: boolean;
   provider: 'efi' | 'manual';
   manualInstructions: string;
   environment: Env;
@@ -30,6 +31,7 @@ interface BillingAdmin {
 interface AdminInvoice {
   id: string; number: string; tenantName: string; description: string; amountCents: number; status: 'open' | 'paid' | 'void';
   providerStatus: string | null; provider: string; dueDate: string; paidAt: string | null; paymentMethod: string | null; issueError: string | null;
+  doublePayments: string[];
 }
 
 const ENV_LABEL: Record<Env, string> = { production: 'Produção', sandbox: 'Homologação' };
@@ -163,9 +165,10 @@ export function EfiConsole() {
         >
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-3">
+              <EfiChecklist env={envTab} />
               <h3 className="text-sm font-semibold">Credenciais da aplicação ({ENV_LABEL[envTab]})</h3>
               <p className="text-xs text-zinc-500">
-                No app ou site da Efí: API, Aplicações, sua aplicação, Credenciais de {ENV_LABEL[envTab].toLowerCase()}. Ative os escopos de Cobranças (boleto) e de Pix: cobv.write, cobv.read, webhook.write e webhook.read.
+                No app ou site da Efí: API, Aplicações, sua aplicação, Credenciais de {ENV_LABEL[envTab].toLowerCase()}. Cada ambiente tem as suas: as de Homologação não servem em Produção.
               </p>
               {e.fromEnvVars && <p className="rounded-lg bg-zinc-50 p-2 text-xs text-zinc-600">Usando as variáveis EFI_* do servidor. O que for salvo aqui tem prioridade.</p>}
               <Field label="Client ID" hint={e.clientId ? `Atual: ${e.clientId}` : undefined}>
@@ -178,10 +181,16 @@ export function EfiConsole() {
                 <Input value={cred.pixKey} onChange={(ev) => setCred({ ...cred, pixKey: ev.target.value })} placeholder="e-mail, CNPJ, telefone ou chave aleatória" />
               </Field>
               <Button
-                onClick={() => save.mutate({ credentials: { environment: envTab, ...(cred.clientId ? { clientId: cred.clientId } : {}), ...(cred.clientSecret ? { clientSecret: cred.clientSecret } : {}), pixKey: cred.pixKey } })}
-                disabled={save.isPending}
+                onClick={() =>
+                  save.mutate(
+                    { credentials: { environment: envTab, ...(cred.clientId ? { clientId: cred.clientId } : {}), ...(cred.clientSecret ? { clientSecret: cred.clientSecret } : {}), pixKey: cred.pixKey } },
+                    // no ambiente em uso, salvar já testa a conexão e registra os avisos de Pix
+                    { onSuccess: () => d.environment === envTab && test.mutate() },
+                  )
+                }
+                disabled={save.isPending || test.isPending}
               >
-                Salvar credenciais
+                {d.environment === envTab ? 'Salvar e conectar' : 'Salvar credenciais'}
               </Button>
 
               <h3 className="pt-3 text-sm font-semibold">Certificado (necessário para o Pix)</h3>
@@ -189,6 +198,9 @@ export function EfiConsole() {
                 <p className={cx('rounded-lg p-2 text-sm', e.certificate.expired ? 'bg-red-50 text-red-800' : daysLeft(e.certificate.validTo) < 30 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800')}>
                   {e.certificate.subject} · válido até {new Date(e.certificate.validTo).toLocaleDateString('pt-BR')}
                   {e.certificate.expired ? ' (vencido)' : ` (${daysLeft(e.certificate.validTo)} dias)`}
+                  <span className="mt-0.5 block font-mono text-xs opacity-80" title={`SHA-256 ${e.certificate.fingerprint}`}>
+                    SHA-256 {e.certificate.fingerprint.slice(0, 23)}…
+                  </span>
                 </p>
               ) : (
                 <p className="text-xs text-zinc-500">Baixe o certificado da aplicação (.p12) na Efí e envie aqui. Ele fica guardado criptografado.</p>
@@ -199,6 +211,11 @@ export function EfiConsole() {
                 <Button variant="secondary" disabled={!certFile || upload.isPending} onClick={() => upload.mutate()}>{upload.isPending ? 'Enviando…' : 'Enviar certificado'}</Button>
               </div>
               <ErrorText error={upload.error} />
+              {d.sameCertificate && (
+                <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900" data-testid="mesmo-certificado">
+                  O mesmo certificado está salvo em Produção e em Homologação, mas cada ambiente da Efí emite o seu: envie o certificado de cada ambiente.
+                </p>
+              )}
               <p className="text-xs text-zinc-500">Endereço dos avisos de pagamento: <code className="break-all">{d.webhookUrl}</code></p>
             </div>
 
@@ -249,6 +266,9 @@ export function EfiConsole() {
                     <Badge color={i.status === 'paid' ? 'green' : i.status === 'void' ? 'gray' : 'yellow'}>{i.status === 'paid' ? `Paga${i.paymentMethod ? ` (${i.paymentMethod})` : ''}` : i.status === 'void' ? 'Cancelada' : 'Em aberto'}</Badge>
                     {i.providerStatus && <div className="text-xs text-zinc-500">{i.provider}: {i.providerStatus}</div>}
                     {i.issueError && <div className="max-w-xs text-xs text-red-600">{i.issueError}</div>}
+                    {i.doublePayments.length > 0 && (
+                      <div className="max-w-xs text-xs font-medium text-red-700">Paga duas vezes (cobrança {i.doublePayments.join(', ')}): devolva um dos pagamentos pela Efí.</div>
+                    )}
                   </td>
                   <td className="whitespace-nowrap text-right">
                     {i.status === 'open' && (
@@ -269,5 +289,39 @@ export function EfiConsole() {
         <ErrorText error={act.error ?? cycle.error} />
       </Card>
     </div>
+  );
+}
+
+/** O que ligar na conta da Efí, por ambiente: o mesmo roteiro do VieiraTechnologyCoolify. */
+function EfiChecklist({ env }: { env: Env }) {
+  const label = ENV_LABEL[env];
+  return (
+    <details className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700" data-testid="efi-checklist">
+      <summary className="cursor-pointer text-sm font-semibold text-zinc-900">O que ligar na conta da Efí ({label})</summary>
+      <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+        <li>
+          Na Efí, vá em <b>API</b>, <b>Aplicações</b>, <b>Criar aplicação</b> (serve conta de pessoa física, Efí Pro, ou de empresa).
+        </li>
+        <li>
+          Na aplicação, ligue a <b>API Cobranças</b> (boleto) e a <b>API Pix</b> com os escopos <code>cobv.write</code>, <code>cobv.read</code>, <code>webhook.write</code> e{' '}
+          <code>webhook.read</code>, em {label}.
+        </li>
+        <li>
+          Copie o <b>Client ID</b> e o <b>Client Secret</b> de {label} e cole abaixo. Produção e Homologação têm credenciais próprias.
+        </li>
+        <li>
+          Em <b>API</b>, <b>Meus certificados</b>, crie o certificado de {label}, baixe o <code>.p12</code> e envie abaixo como veio (os de algoritmo antigo também abrem).
+        </li>
+        <li>
+          Cadastre uma <b>chave Pix</b> na conta (e-mail, CNPJ/CPF, telefone ou aleatória) e informe abaixo.
+        </li>
+        <li>
+          Clique em <b>Salvar e conectar</b>: o painel testa o boleto, o Pix e os escopos e, com o endereço público em HTTPS, registra sozinho os avisos de Pix pago.
+        </li>
+      </ol>
+      <p className="mt-2">
+        Sem chave Pix ou sem certificado, toda fatura sai como boleto com QR Code Pix. Para testar sem dinheiro, use Homologação e o botão Simular pagamento.
+      </p>
+    </details>
   );
 }

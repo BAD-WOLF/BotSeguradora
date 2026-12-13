@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { localPhone, validCnpj, validCpf, validDocument, validPhone } from './documents.js';
-import { boletoDetails, newTxid, periodEnd, priceCents, proratedDifference, toCents } from './math.js';
+import { boletoDetails, canReactivate, newTxid, periodEnd, priceCents, proratedDifference, toCents } from './math.js';
+import { EfiConnectionError, EfiError } from '../../lib/efi/errors.js';
 import { PLANS } from './plans-data.js';
 
 describe('documentos', () => {
@@ -105,5 +106,32 @@ describe('Efí: certificado e endereço dos avisos', () => {
     expect(unreachableReason('https://localhost/x')).not.toBeNull();
     expect(unreachableReason('https://192.168.0.10/x')).not.toBeNull();
     expect(unreachableReason('https://app.sempraberto.com.br/api/billing/webhooks/efi/abc')).toBeNull();
+  });
+});
+
+describe('erros e regras de segurança da cobrança', () => {
+  it('mostra cada violação que a Efí lista e o campo recusado do boleto', () => {
+    const pix = EfiError.fromResponse('A Efí (PUT /v2/cobv/x)', 400, { nome: 'json_invalido', mensagem: 'Valor não respeita o schema.', violacoes: [{ razao: 'Valor inválido', propriedade: 'valor.original' }, { razao: 'CPF inválido', propriedade: 'devedor.cpf' }] });
+    expect(pix.message).toContain('valor.original: Valor inválido');
+    expect(pix.message).toContain('devedor.cpf: CPF inválido');
+    const boleto = EfiError.fromResponse('A Efí (POST /v1/charge/one-step)', 400, { error: 'validation_error', error_description: { property: '/payment/banking_billet/customer/phone_number', message: 'Telefone inválido' } });
+    expect(boleto.message).toContain('/payment/banking_billet/customer/phone_number: Telefone inválido');
+    expect(EfiError.fromResponse('x', 502, '<html>Bad Gateway</html>').message).toContain('Bad Gateway');
+  });
+
+  it('só repete sozinho o que com certeza não chegou à Efí', () => {
+    expect(new EfiConnectionError('recusou', 'ECONNREFUSED').neverSent).toBe(true);
+    expect(new EfiConnectionError('dns', 'ENOTFOUND').neverSent).toBe(true);
+    expect(new EfiConnectionError('caiu', 'ECONNRESET').neverSent).toBe(false);
+    expect(new EfiConnectionError('demorou', 'RESPONSE_TIMEOUT').neverSent).toBe(false);
+    expect(new EfiConnectionError('?').neverSent).toBe(false);
+  });
+
+  it('pagamento reativa atraso e fim de assinatura, mas não o que o Admin suspendeu', () => {
+    expect(canReactivate({ status: 'past_due', suspensionReason: null })).toBe(true);
+    expect(canReactivate({ status: 'suspended', suspensionReason: 'overdue' })).toBe(true);
+    expect(canReactivate({ status: 'cancelled', suspensionReason: 'cancelled' })).toBe(true);
+    expect(canReactivate({ status: 'suspended', suspensionReason: 'admin' })).toBe(false);
+    expect(canReactivate({ status: 'cancelled', suspensionReason: 'admin' })).toBe(false);
   });
 });

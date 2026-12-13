@@ -71,6 +71,13 @@
       "when": 1797162400682,
       "tag": "0009_respostas_agendamento",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797174367457,
+      "tag": "0010_motivo_suspensao",
+      "breakpoints": true
     }
   ]
 }

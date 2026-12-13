@@ -56,20 +56,24 @@ function call(url: string, method: string, opts: { headers?: Record<string, stri
         });
       },
     );
-    req.on('timeout', () => req.destroy(new Error(`sem resposta da Efí em ${env.EFI_TIMEOUT_MS} ms`)));
-    req.on('error', (err) => reject(new EfiConnectionError(err.message)));
+    req.on('timeout', () => req.destroy(Object.assign(new Error(`sem resposta da Efí em ${env.EFI_TIMEOUT_MS} ms`), { code: 'RESPONSE_TIMEOUT' })));
+    req.on('error', (err) => reject(new EfiConnectionError(err.message, (err as NodeJS.ErrnoException).code ?? null)));
     if (payload !== undefined) req.write(payload);
     req.end();
   });
 }
 
-/** Repete em falha de rede (2 tentativas a mais, 500 ms de intervalo). */
-async function callWithRetry(...args: Parameters<typeof call>): Promise<Answer> {
+/**
+ * Repete em falha de rede (2 tentativas a mais, 500 ms de intervalo). O que cria uma cobrança
+ * (idempotent: false) só repete quando a chamada com certeza não saiu: uma resposta perdida
+ * depois de a Efí criar a cobrança viraria uma cobrança duplicada.
+ */
+async function callWithRetry(url: string, method: string, opts: Parameters<typeof call>[2], idempotent = true): Promise<Answer> {
   for (let i = 0; ; i++) {
     try {
-      return await call(...args);
+      return await call(url, method, opts);
     } catch (err) {
-      if (!(err instanceof EfiConnectionError) || i >= 2) throw err;
+      if (!(err instanceof EfiConnectionError) || i >= 2 || (!idempotent && !err.neverSent)) throw err;
       await new Promise((r) => setTimeout(r, 500));
     }
   }
@@ -119,14 +123,21 @@ export async function token(api: EfiApi, fresh = false): Promise<string> {
   return (await authorize(api)).access_token;
 }
 
-/** Chamada autenticada; num 401 renova o token uma vez. */
-export async function request<T = unknown>(api: EfiApi, method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}, retried = false): Promise<T> {
+interface RequestOptions {
+  headers?: Record<string, string>;
+  /** false para o que cria cobrança: não repete sozinho depois de a chamada sair */
+  idempotent?: boolean;
+  retried?: boolean;
+}
+
+/** Chamada autenticada; num 401 renova o token uma vez (o 401 é do token: a Efí não criou nada). */
+export async function request<T = unknown>(api: EfiApi, method: string, path: string, body?: unknown, o: RequestOptions = {}): Promise<T> {
   const base = api === 'pix' ? await pixUrl() : await chargesUrl();
   const tls = api === 'pix' ? await tlsCredentials() : null;
-  const answer = await callWithRetry(base + path, method, { headers: { authorization: `Bearer ${await token(api)}`, ...extraHeaders }, body, tls });
-  if (answer.status === 401 && !retried) {
+  const answer = await callWithRetry(base + path, method, { headers: { authorization: `Bearer ${await token(api)}`, ...(o.headers ?? {}) }, body, tls }, o.idempotent ?? true);
+  if (answer.status === 401 && !o.retried) {
     await token(api, true);
-    return request<T>(api, method, path, body, extraHeaders, true);
+    return request<T>(api, method, path, body, { ...o, retried: true });
   }
   if (answer.status >= 400) throw EfiError.fromResponse(`A Efí (${method} ${path})`, answer.status, answer.body);
   return answer.body as T;
@@ -149,13 +160,38 @@ export interface BoletoData {
 
 /** Emite um boleto com QR Code Pix de uma vez (one-step). */
 export async function createBoleto(payload: Record<string, unknown>): Promise<BoletoData> {
-  const r = await request<{ data?: BoletoData }>('charges', 'POST', '/v1/charge/one-step', payload);
+  const r = await request<{ data?: BoletoData }>('charges', 'POST', '/v1/charge/one-step', payload, { idempotent: false });
   if (!r?.data?.charge_id) throw new EfiError('A Efí não devolveu o número da cobrança (charge_id).');
   return r.data;
 }
 
 export async function charge(chargeId: string): Promise<BoletoData> {
   return ((await request<{ data?: BoletoData }>('charges', 'GET', `/v1/charge/${encodeURIComponent(chargeId)}`))?.data ?? {}) as BoletoData;
+}
+
+export interface ListedCharge {
+  id?: number | string;
+  charge_id?: number | string;
+  status?: string;
+  custom_id?: string | null;
+  total?: number;
+  created_at?: string;
+  [k: string]: unknown;
+}
+
+/**
+ * Boletos com o nosso número de fatura (custom_id) criados desde `since` (listagem da API
+ * Cobranças, ainda em beta na Efí). Serve para achar um boleto criado numa chamada cuja resposta
+ * se perdeu.
+ */
+export async function chargesByCustomId(customId: string, since: Date): Promise<ListedCharge[]> {
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const until = new Date(Date.now() + 86_400_000);
+  const q = new URLSearchParams({ charge_type: 'billet', custom_id: customId, begin_date: day(new Date(since.getTime() - 86_400_000)), end_date: day(until), limit: '100' });
+  const r = await request<{ data?: unknown[] }>('charges', 'GET', `/v1/charges?${q}`);
+  return (Array.isArray(r?.data) ? r.data : [])
+    .filter((x): x is ListedCharge => !!x && typeof x === 'object')
+    .filter((c) => String(c.custom_id ?? '') === customId);
 }
 
 export async function cancelCharge(chargeId: string): Promise<void> {
@@ -192,7 +228,7 @@ export interface DueCharge {
 
 /** Cria a cobrança Pix com vencimento "txid" (26 a 35 letras e números). */
 export async function createDueCharge(txid: string, payload: Record<string, unknown>): Promise<DueCharge> {
-  const c = await request<DueCharge>('pix', 'PUT', `${DUE_CHARGES}/${encodeURIComponent(txid)}`, payload);
+  const c = await request<DueCharge>('pix', 'PUT', `${DUE_CHARGES}/${encodeURIComponent(txid)}`, payload, { idempotent: false });
   if (!c?.pixCopiaECola) throw new EfiError('A Efí não devolveu o código Pix (pixCopiaECola).');
   return c;
 }
@@ -211,5 +247,5 @@ export async function cancelDueCharge(txid: string): Promise<void> {
  * token secreto da URL e as cobranças são sempre lidas de novo.
  */
 export async function registerPixWebhook(key: string, url: string): Promise<void> {
-  await request('pix', 'PUT', `/v2/webhook/${encodeURIComponent(key)}`, { webhookUrl: url }, { 'x-skip-mtls-checking': 'true' });
+  await request('pix', 'PUT', `/v2/webhook/${encodeURIComponent(key)}`, { webhookUrl: url }, { headers: { 'x-skip-mtls-checking': 'true' } });
 }
