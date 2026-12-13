@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, lt, or } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, lt, ne, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db, schema } from '../../db/client.js';
@@ -58,7 +58,63 @@ export default async function contactRoutes(app: FastifyInstance) {
       .where(and(...conds))
       .orderBy(desc(schema.conversations.lastMessageAt))
       .limit(q.limit);
-    return rows.map((r) => ({ ...r.c, state: undefined, contact: r.contact, instanceName: r.instance }));
+    // último agendamento de cada cliente: vira a etiqueta "Agendou" na lista de conversas
+    const contactIds = [...new Set(rows.map((r) => r.c.contactId))];
+    const appts = contactIds.length
+      ? await db
+          .select({ id: schema.appointments.id, contactId: schema.appointments.contactId, startsAt: schema.appointments.startsAt, status: schema.appointments.status, seenAt: schema.appointments.seenAt, service: schema.services.name })
+          .from(schema.appointments)
+          .innerJoin(schema.services, eq(schema.services.id, schema.appointments.serviceId))
+          .where(and(eq(schema.appointments.tenantId, req.auth.tenantId), inArray(schema.appointments.contactId, contactIds), ne(schema.appointments.status, 'cancelled')))
+          .orderBy(desc(schema.appointments.createdAt))
+      : [];
+    const lastAppt = new Map<string, (typeof appts)[number]>();
+    for (const a of appts) if (a.contactId && !lastAppt.has(a.contactId)) lastAppt.set(a.contactId, a);
+    return rows.map((r) => {
+      const a = lastAppt.get(r.c.contactId);
+      return {
+        ...r.c,
+        state: undefined,
+        contact: r.contact,
+        instanceName: r.instance,
+        appointment: a ? { id: a.id, startsAt: a.startsAt, status: a.status, service: a.service, isNew: !a.seenAt } : null,
+      };
+    });
+  });
+
+  // conversa aberta na tela: mensagens que chegam já contam como lidas
+  app.post('/conversations/:id/read', docs({ tags: ['atendimento'], summary: 'Marcar conversa como lida', params: IdParams }), async (req) => {
+    const { id } = parse(IdParams, req.params);
+    const [u] = await db
+      .update(schema.conversations)
+      .set({ unread: 0 })
+      .where(and(eq(schema.conversations.id, id), eq(schema.conversations.tenantId, req.auth.tenantId)))
+      .returning({ id: schema.conversations.id });
+    if (!u) throw notFound('Conversa');
+    return { ok: true };
+  });
+
+  // agendamentos feitos nesta conversa: aparecem como marcações no meio das mensagens
+  app.get('/conversations/:id/appointments', docs({ tags: ['atendimento'], summary: 'Agendamentos do cliente desta conversa', params: IdParams }), async (req) => {
+    const { id } = parse(IdParams, req.params);
+    const [c] = await db.select().from(schema.conversations).where(and(eq(schema.conversations.id, id), eq(schema.conversations.tenantId, req.auth.tenantId)));
+    if (!c) throw notFound('Conversa');
+    return db
+      .select({
+        id: schema.appointments.id,
+        startsAt: schema.appointments.startsAt,
+        createdAt: schema.appointments.createdAt,
+        status: schema.appointments.status,
+        source: schema.appointments.source,
+        service: schema.services.name,
+        resource: schema.resources.name,
+      })
+      .from(schema.appointments)
+      .innerJoin(schema.services, eq(schema.services.id, schema.appointments.serviceId))
+      .innerJoin(schema.resources, eq(schema.resources.id, schema.appointments.resourceId))
+      .where(and(eq(schema.appointments.tenantId, req.auth.tenantId), eq(schema.appointments.contactId, c.contactId)))
+      .orderBy(desc(schema.appointments.createdAt))
+      .limit(50);
   });
 
   const MsgQ = z.object({ before: z.string().datetime({ offset: true }).optional(), limit: z.coerce.number().int().min(1).max(200).default(50) });

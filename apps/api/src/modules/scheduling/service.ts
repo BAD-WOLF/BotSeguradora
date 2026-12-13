@@ -230,6 +230,8 @@ export async function createAppointment(tenantId: string, input: CreateInput) {
         partySize: input.partySize ?? null,
         customerName: input.customerName ?? null,
         notes: input.notes ? String(input.notes).slice(0, 500) : null,
+        // quem marcou pelo painel já viu; os do robô e da API contam como novos
+        seenAt: input.source === 'panel' ? new Date() : null,
       })
       .returning()) as [typeof schema.appointments.$inferSelect];
   } catch (e) {

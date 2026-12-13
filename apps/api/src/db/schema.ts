@@ -388,6 +388,8 @@ export const appointments = pgTable(
     customerName: text('customer_name'),
     notes: text('notes'),
     googleEventId: text('google_event_id'),
+    /** quando alguém do painel viu este agendamento (vazio = novo, conta na bolinha da Agenda) */
+    seenAt: timestamp('seen_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

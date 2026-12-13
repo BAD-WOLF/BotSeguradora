@@ -22,6 +22,7 @@ import contactRoutes from '../modules/contacts/routes.js';
 import flowRoutes from '../modules/flows/routes.js';
 import googleRoutes from '../modules/google/routes.js';
 import schedulingRoutes from '../modules/scheduling/routes.js';
+import notificationRoutes from '../modules/notifications/routes.js';
 import tenantRoutes from '../modules/tenants/routes.js';
 import businessRoutes from '../modules/business/routes.js';
 import userRoutes from '../modules/users/routes.js';
@@ -121,7 +122,7 @@ export async function buildServer() {
 
   await app.register(
     async (api) => {
-      for (const r of [authRoutes, tenantRoutes, businessRoutes, userRoutes, apiKeyRoutes, whatsappRoutes, flowRoutes, catalogRoutes, schedulingRoutes, contactRoutes, googleRoutes, webhookRoutes, billingRoutes, adminRoutes, mediaRoutes, devOutboxRoutes]) {
+      for (const r of [authRoutes, tenantRoutes, businessRoutes, userRoutes, apiKeyRoutes, whatsappRoutes, flowRoutes, catalogRoutes, schedulingRoutes, notificationRoutes, contactRoutes, googleRoutes, webhookRoutes, billingRoutes, adminRoutes, mediaRoutes, devOutboxRoutes]) {
         await api.register(r);
       }
     },
