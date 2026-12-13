@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   date,
   index,
@@ -141,6 +142,8 @@ export const refreshTokens = pgTable(
     tokenHash: text('token_hash').notNull().unique(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    /** sessão aberta pelo Admin do SaaS na conta de um cliente ("Entrar na conta"): quem entrou */
+    impersonatorId: uuid('impersonator_id').references((): AnyPgColumn => users.id, { onDelete: 'cascade' }),
     createdAt: createdAt(),
   },
   (t) => [index('refresh_user_idx').on(t.userId)],
@@ -508,3 +511,14 @@ export const phoneCodes = pgTable(
   },
   (t) => [index('phone_codes_user_idx').on(t.userId, t.createdAt), index('phone_codes_phone_idx').on(t.phone, t.createdAt)],
 );
+
+/** Cliente OAuth do Google próprio de uma empresa (opcional): configurado pela empresa ou pelo Admin do SaaS. */
+export const googleClients = pgTable('google_clients', {
+  tenantId: uuid('tenant_id')
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  clientId: text('client_id').notNull(),
+  clientSecretEnc: text('client_secret_enc').notNull(),
+  updatedBy: uuid('updated_by'),
+  updatedAt: updatedAt(),
+});

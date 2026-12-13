@@ -24,6 +24,7 @@ import googleRoutes from '../modules/google/routes.js';
 import schedulingRoutes from '../modules/scheduling/routes.js';
 import notificationRoutes from '../modules/notifications/routes.js';
 import verificationRoutes from '../modules/verification/routes.js';
+import { audit } from '../lib/audit.js';
 import { verificationRequired } from '../modules/verification/service.js';
 import tenantRoutes from '../modules/tenants/routes.js';
 import businessRoutes from '../modules/business/routes.js';
@@ -110,6 +111,13 @@ export async function buildServer() {
   });
 
   // configuração pública do painel (sem segredos). devMailbox só existe no ambiente de desenvolvimento com Mailpit
+  // "Entrar na conta": tudo o que o Admin do SaaS muda dentro da conta de um cliente fica no histórico, com o nome dele
+  app.addHook('onResponse', async (req, reply) => {
+    const imp = req.auth?.impersonatorId;
+    if (!imp || req.method === 'GET' || req.method === 'HEAD' || reply.statusCode >= 400) return;
+    await audit(req.auth.tenantId, imp, 'admin.impersonated.action', { method: req.method, route: req.routeOptions?.url ?? req.url.split('?')[0], as: req.auth.userId });
+  });
+
   app.get('/api/app-config', { schema: { hide: true } }, async () => ({ devMailbox, verifyPhone: await verificationRequired() }));
 
   app.get('/api/health', { schema: { hide: true } }, async () => {

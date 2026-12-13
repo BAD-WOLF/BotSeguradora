@@ -30,7 +30,7 @@ const chipCls = (a: Appointment) =>
     ? 'border-zinc-100 bg-zinc-50 text-zinc-500 line-through'
     : a.status === 'pending'
       ? 'border-amber-200 bg-amber-50 text-amber-950'
-      : 'border-brand-100 bg-brand-50 text-brand-950';
+      : 'border-brand-100 bg-brand-50 text-brand-900';
 
 /** Data vinda do link "Ver na agenda" (?dia=AAAA-MM-DD), ou hoje. */
 function initialDay(param: string | null) {

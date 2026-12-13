@@ -1,8 +1,11 @@
+import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BillingProfileForm } from '../components/billing/BillingProfileForm';
 import { Icon } from '../components/icons';
+import { AssistedSetup } from '../components/GoogleSetup';
+import { BRAND } from '../brand';
 import { CompareTable, CycleToggle, NoShowCalculator, PlanCards, priceFor, PricingFaq, type Cycle } from '../components/pricing/Pricing';
 import { useUpsell } from '../components/upsell/Upsell';
 import { Button, ErrorText, Modal, PageHeader, cx } from '../components/ui';
@@ -109,6 +112,27 @@ export default function PlansPage() {
 
       <div className="flex justify-center"><CycleToggle cycle={cycle} onChange={setCycle} /></div>
       {plans.data && <PlanCards plans={plans.data} cycle={cycle} current={current} highlight={highlight} action={action} />}
+
+      <section className="space-y-3" aria-labelledby="config-por-nos">
+        <h2 id="config-por-nos" className="text-xl font-bold">Configuração feita por nós</h2>
+        <div className="grid gap-4 rounded-2xl border border-zinc-200 bg-surface p-5 md:grid-cols-[1.3fr_1fr]">
+          <div className="space-y-2 text-sm text-zinc-700">
+            <p>
+              Quem tem um <b>plano pago e em dia</b> pode pedir para a equipe da <b>{BRAND.company.name}</b> configurar o <b>Google Agenda</b> da empresa. A gente faz
+              junto com você, pelo WhatsApp, e deixa os agendamentos aparecendo sozinhos na sua agenda.
+            </p>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>Criar e ligar o Google da sua empresa, sem você precisar mexer no Google Cloud.</li>
+              <li>Escolher em qual agenda os horários entram.</li>
+              <li>Conferir que um compromisso no Google bloqueia o horário no robô.</li>
+            </ul>
+            <p className="text-xs text-zinc-600">
+              Prefere fazer sozinho? O passo a passo está em <Link to="/settings?aba=google" className="underline">Configurações {'>'} Google Agenda</Link>.
+            </p>
+          </div>
+          <AssistedSetup what="o Google Agenda" />
+        </div>
+      </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-bold">Compare os planos</h2>

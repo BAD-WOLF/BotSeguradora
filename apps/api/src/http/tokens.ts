@@ -14,6 +14,8 @@ export interface AccessClaims {
   sa?: boolean;
   /** e-mail confirmado */
   ev?: boolean;
+  /** "Entrar na conta": id do Admin do SaaS que está usando esta sessão */
+  imp?: string;
   /** emitido em (segundos) */
   iat?: number;
   /** expira em (segundos) */
@@ -21,7 +23,7 @@ export interface AccessClaims {
 }
 
 export async function signAccessToken(c: AccessClaims, ttl = '15m'): Promise<string> {
-  return new SignJWT({ tid: c.tid, role: c.role, sa: c.sa ?? false, ev: c.ev ?? false })
+  return new SignJWT({ tid: c.tid, role: c.role, sa: c.sa ?? false, ev: c.ev ?? false, ...(c.imp ? { imp: c.imp } : {}) })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(c.sub)
     .setIssuedAt()
@@ -39,6 +41,7 @@ export async function verifyAccessToken(token: string): Promise<AccessClaims> {
     role: payload.role as AccessClaims['role'],
     sa: !!payload.sa,
     ev: !!payload.ev,
+    ...(typeof payload.imp === 'string' ? { imp: payload.imp } : {}),
     iat: payload.iat,
     exp: payload.exp,
   };

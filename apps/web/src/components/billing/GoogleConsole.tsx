@@ -26,7 +26,7 @@ export function GoogleConsole() {
   if (!d) return null;
   return (
     <Card
-      title="Google Agenda"
+      title="Google Agenda (padrão da plataforma)"
       actions={d.configured ? <Badge color="green">{d.source === 'admin' ? 'Configurado aqui' : 'Configurado pelo .env'}</Badge> : <Badge color="yellow">Não configurado</Badge>}
     >
       <div className="grid gap-6 lg:grid-cols-2">
@@ -36,6 +36,10 @@ export function GoogleConsole() {
           </p>
           <code className="block break-all rounded-lg bg-zinc-100 p-2 text-xs text-zinc-800" data-testid="google-redirect">{d.redirectUri}</code>
           <p>Ative a Google Calendar API e os escopos calendar.events e calendar.readonly. O que for salvo aqui vale na hora, sem reiniciar nada.</p>
+          <p>
+            Este é o Google <b>padrão</b> de todas as empresas. Uma empresa também pode usar um Google próprio: ela mesma configura em Configurações {'>'} Google
+            Agenda (com passo a passo), ou você configura por ela na página da empresa (aba Empresas {'>'} Detalhes).
+          </p>
           {d.clientId && <p>ID atual: <code className="break-all text-xs">{d.clientId}</code></p>}
         </div>
         <form

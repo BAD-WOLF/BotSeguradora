@@ -117,6 +117,34 @@ curl -sS -X POST "$BASE/verification/check" -H "authorization: Bearer $T3" -H 'c
 curl -sS "$BASE/verification" -H "authorization: Bearer $T3" | jq -e '.verified == true' >/dev/null || fail "número não ficou confirmado"
 echo "ok confirmação do WhatsApp para o teste grátis"
 
+# Admin do SaaS: detalhes, Google por empresa e "Entrar na conta"
+j3() { curl -sS -H "authorization: Bearer $T3" -H 'content-type: application/json' "$@"; }
+TID3=$(curl -sS "$BASE/auth/me" -H "authorization: Bearer $T3" | jq -r .tenant.id)
+code=$(j3 -o /dev/null -w '%{http_code}' "$BASE/admin/tenants/$TID3"); [ "$code" = 403 ] || fail "cliente abriu o Admin ($code)"
+json "$BASE/admin/overview" | jq -e '.tenants >= 2' >/dev/null || fail "visão geral do Admin"
+json "$BASE/admin/tenants?q=Teste%20CI" | jq -e 'length >= 1 and (.[0] | has("billingProfile") | not)' >/dev/null || fail "busca de empresas no Admin"
+json "$BASE/admin/tenants/$TID3" | jq -e '.users[0].email and .google.planAllows != null' >/dev/null || fail "detalhes da empresa"
+json -X PUT "$BASE/admin/tenants/$TID3/google-client" -d '{"clientId":"999-cliente.apps.googleusercontent.com","clientSecret":"GOCSPX-cliente"}' | jq -e '.source == "tenant"' >/dev/null || fail "Google próprio pela conta do Admin"
+j3 "$BASE/google/status" | jq -e '.source == "tenant" and .available' >/dev/null || fail "empresa não viu o Google próprio"
+json -X DELETE "$BASE/admin/tenants/$TID3/google-client" | jq -e '.source != "tenant"' >/dev/null || fail "remover o Google próprio"
+code=$(j3 -o /dev/null -w '%{http_code}' -X PUT "$BASE/google/client" -d '{"clientId":"errado","clientSecret":"GOCSPX-x"}'); [ "$code" = 400 ] || fail "aceitou ID do Google errado ($code)"
+# entra na conta (cookie do Admin vira o da conta do cliente) e volta
+curl -sS -c /tmp/adm -X POST "$BASE/auth/login" -H 'content-type: application/json' -d '{"email":"admin@sempraberto.local","password":"admin12345"}' >/dev/null
+IMP=$(curl -sS -b /tmp/adm -c /tmp/adm -X POST "$BASE/admin/tenants/$TID3/impersonate" -H "authorization: Bearer $TOK")
+TI=$(jq -r .accessToken <<<"$IMP")
+jq -e '.impersonatedBy.email and .user.isSuperAdmin == false' <<<"$IMP" >/dev/null || fail "entrar na conta: $IMP"
+curl -sS "$BASE/auth/me" -H "authorization: Bearer $TI" | jq -e ".tenant.id == \"$TID3\" and .impersonatedBy.email" >/dev/null || fail "dentro da conta do cliente"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/admin/overview" -H "authorization: Bearer $TI"); [ "$code" = 403 ] || fail "dentro da conta do cliente ainda era Admin ($code)"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/auth/password" -H "authorization: Bearer $TI" -H 'content-type: application/json' -d '{"currentPassword":"x","newPassword":"outrasenha123"}'); [ "$code" = 403 ] || fail "Admin trocou a senha do cliente ($code)"
+curl -sS -X POST "$BASE/services" -H "authorization: Bearer $TI" -H 'content-type: application/json' -d '{"name":"Feito pelo Admin","durationMin":30}' | jq -e '.id' >/dev/null || fail "Admin não configurou na conta do cliente"
+sleep 1
+json "$BASE/admin/audit?tenantId=$TID3" | jq -e 'map(.action) | index("admin.impersonate.start") and index("admin.impersonated.action")' >/dev/null || fail "histórico do Entrar na conta"
+R=$(curl -sS -b /tmp/adm -c /tmp/adm -X POST "$BASE/auth/refresh")
+jq -e '.impersonatedBy.email' <<<"$R" >/dev/null || fail "renovar a sessão perdeu a marca de Admin: $R"
+BACK=$(curl -sS -b /tmp/adm -c /tmp/adm -X POST "$BASE/auth/impersonate/stop")
+jq -e '.user.isSuperAdmin == true' <<<"$BACK" >/dev/null || fail "voltar para o Admin: $BACK"
+echo "ok Admin: detalhes, Google por empresa e Entrar na conta"
+
 # planos e cobrança. A API do CI roda com BILLING_PROVIDER=manual e BILLING_ALLOW_SIMULATED_PAYMENTS=true;
 # depois o Admin troca para a Efí (homologação), apontada para a Efí de teste (scripts/fake-efi.mjs).
 j3() { curl -sS -H "authorization: Bearer $T3" -H 'content-type: application/json' "$@"; }
