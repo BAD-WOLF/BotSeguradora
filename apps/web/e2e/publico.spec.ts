@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { HOME } from './helpers';
+import { confirmEmail, confirmPhone, fillRegister, HOME } from './helpers';
 
 test('visitante vê a apresentação com a marca e o botão "Como usar"', async ({ page }) => {
   await page.goto('/');
@@ -37,27 +37,23 @@ test('esqueci minha senha', async ({ page }) => {
 
 test('primeiro acesso: confirma o e-mail e o assistente deixa o robô pronto em 3 telas', async ({ page }) => {
   const email = `teste${Date.now()}@gmail.com`;
+  // o tipo do negócio começa vazio: quem cria a conta escolhe
   await page.goto('/register');
-  await page.getByLabel('Nome da empresa').fill('Barbearia Teste');
-  await page.getByLabel('Seu nome').fill('Ana Souza');
-  await page.getByLabel('E-mail').fill(email);
-  await page.getByLabel(/^Senha/).fill('senhaforte123');
-  await page.getByLabel('Confirme a senha').fill('senhaforte123');
+  await expect(page.getByLabel('Tipo do negócio')).toHaveValue('');
+  await fillRegister(page, { company: 'Barbearia Teste', name: 'Ana Souza', email });
   await page.getByRole('button', { name: /Começar teste grátis/ }).click();
 
   // antes de tudo: confirmar o e-mail (o link chega por e-mail; nos testes vem da caixa de saída)
   await expect(page.getByRole('heading', { name: /Confirme o seu e-mail/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Agenda', exact: true })).toHaveCount(0); // nada do painel aparece
-  let link = '';
-  await expect
-    .poll(async () => {
-      const mails = (await (await page.request.get(`/api/dev/outbox?to=${email}`)).json()) as { text: string }[];
-      link = /verificar-email\?token=\S+/.exec(mails[0]?.text ?? '')?.[0] ?? '';
-      return link;
-    })
-    .not.toBe('');
-  await page.goto(`/${link}`);
+  await confirmEmail(page, email);
   await expect(page.getByText(/E-mail confirmado/)).toBeVisible();
+
+  // depois: confirmar o WhatsApp, que libera o teste grátis (o número digitado no cadastro já vem preenchido)
+  await expect(page.getByLabel('Seu WhatsApp, com DDD')).not.toHaveValue('');
+  await page.goto('/agenda');
+  await expect(page.getByRole('heading', { name: 'Confirme o seu WhatsApp' })).toBeVisible(); // não dá para pular
+  expect(await confirmPhone(page, email)).toBe(true);
 
   // o assistente: tudo sugerido pelo ramo, com o nome da pessoa
   await expect(page).toHaveURL(/\/comecar$/);
@@ -131,18 +127,43 @@ test('"Como usar" muda conforme o plano escolhido', async ({ page }) => {
   await expect(locked).toHaveCount(0);
 });
 
-test('cadastro exige a senha confirmada', async ({ page }) => {
-  await page.goto('/register');
-  await page.getByLabel('Nome da empresa').fill('Salão Confere');
-  await page.getByLabel('Seu nome').fill('Ana');
-  await page.getByLabel('E-mail').fill('salao.confere@gmail.com');
-  await page.getByLabel(/^Senha/).fill('senhaforte123');
+test('cadastro exige a senha confirmada e o tipo do negócio', async ({ page }) => {
+  await fillRegister(page, { company: 'Salão Confere', name: 'Ana', email: 'salao.confere@gmail.com', segment: 'salao' });
   await page.getByLabel('Confirme a senha').fill('senhaforte124');
   await expect(page.getByText('As senhas não são iguais.')).toBeVisible();
   await expect(page.getByRole('button', { name: /Começar teste grátis/ })).toBeDisabled();
   await page.getByLabel('Confirme a senha').fill('senhaforte123');
   await expect(page.getByText('As senhas não são iguais.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Começar teste grátis/ })).toBeEnabled();
+  // sem escolher o tipo do negócio, não cria: nada vem escolhido de fábrica
+  await page.reload();
+  await page.getByLabel('Nome da empresa').fill('Salão Confere');
+  await page.getByLabel('Seu nome').fill('Ana');
+  await page.getByLabel(/Seu WhatsApp/).fill('(71) 98888-1111');
+  await page.getByLabel('E-mail').fill('salao.confere@gmail.com');
+  await page.getByLabel(/^Senha/).fill('senhaforte123');
+  await page.getByLabel('Confirme a senha').fill('senhaforte123');
+  await expect(page.getByLabel('Tipo do negócio')).toHaveValue('');
+  await expect(page.getByRole('button', { name: /Começar teste grátis/ })).toBeDisabled();
+});
+
+test('um teste grátis por número: a segunda conta com o mesmo WhatsApp fica sem teste grátis', async ({ page, browser }) => {
+  const phone = `(71) 9${String(Date.now()).slice(-8)}`;
+  const first = `numero1${Date.now()}@gmail.com`;
+  await fillRegister(page, { company: 'Primeira', name: 'Rui', email: first, phone });
+  await page.getByRole('button', { name: /Começar teste grátis/ }).click();
+  await confirmEmail(page, first);
+  expect(await confirmPhone(page, first)).toBe(true);
+
+  const other = await (await browser.newContext()).newPage();
+  const second = `numero2${Date.now()}@gmail.com`;
+  await fillRegister(other, { company: 'Segunda', name: 'Rui', email: second, phone });
+  await other.getByRole('button', { name: /Começar teste grátis/ }).click();
+  await confirmEmail(other, second);
+  expect(await confirmPhone(other, second)).toBe(false);
+  await other.getByRole('button', { name: 'Configurar depois' }).click();
+  // sem teste grátis, o WhatsApp não liga sozinho: o painel avisa e oferece os planos
+  await expect(other.getByRole('link', { name: /O teste grátis acabou/ })).toBeVisible();
 });
 
 test('Como usar tem o vídeo tutorial, com capa e legendas', async ({ page }) => {

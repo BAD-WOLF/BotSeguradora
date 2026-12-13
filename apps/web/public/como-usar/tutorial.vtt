@@ -1,93 +1,101 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:04.211
-Sempraberto, do zero ao robô funcionando. Cadastro, configuração, teste do robô, agenda e conexão do WhatsApp, em poucos minutos.
+00:00:00.000 --> 00:00:04.197
+Sempraberto, do zero ao robô funcionando. Cadastro, configuração, teste do robô e um cliente agendando sozinho pelo WhatsApp.
 
 2
-00:00:04.211 --> 00:00:07.692
+00:00:04.197 --> 00:00:07.735
 Esta é a página inicial. Para começar, toque em Testar grátis.
 
 3
-00:00:07.692 --> 00:00:16.174
-Preencha o nome da empresa, escolha o tipo do negócio e coloque seus dados.
+00:00:07.735 --> 00:00:13.799
+Preencha o nome da empresa e escolha o tipo do seu negócio: o robô já vem pronto para o seu ramo.
 
 4
-00:00:16.174 --> 00:00:22.052
-A senha precisa ter pelo menos 8 caracteres. Repita para confirmar.
+00:00:13.799 --> 00:00:25.011
+Coloque o seu WhatsApp com DDD: ele confirma a conta. Cada número tem um teste grátis.
 
 5
-00:00:22.052 --> 00:00:27.509
+00:00:25.011 --> 00:00:29.971
 Enviamos um e-mail. Abra o Gmail e toque em Confirmar meu e-mail.
 
 6
-00:00:27.509 --> 00:00:33.027
-Conta confirmada! Agora são só 3 telas. Primeiro: onde fica e quando abre.
+00:00:29.971 --> 00:00:37.351
+Agora o WhatsApp: toque em Receber o código e digite os 6 números que chegarem.
 
 7
-00:00:33.027 --> 00:00:38.644
-O horário já vem sugerido para barbearias. Ajuste o que for diferente: o robô só oferece horários dentro dele.
+00:00:37.351 --> 00:00:40.343
+Número confirmado: o teste grátis está liberado.
 
 8
-00:00:38.644 --> 00:00:48.970
-Os serviços também vêm sugeridos, com duração e preço. Troque pelos seus ou adicione outros.
+00:00:40.343 --> 00:00:45.045
+São só 3 telas. Primeiro: onde fica e quando abre.
 
 9
-00:00:48.970 --> 00:00:54.286
-Quem atende? Cada nome tem a sua própria agenda. Vamos colocar mais um barbeiro.
+00:00:45.045 --> 00:00:50.060
+O horário já vem sugerido. Ajuste o que for diferente: o robô só oferece horários dentro dele.
 
 10
-00:00:54.286 --> 00:00:56.865
-Pronto. Toque em Salvar e testar o robô.
+00:00:50.060 --> 00:00:55.187
+Os serviços vêm sugeridos. A duração é como você quiser: tempo fixo, de tanto a tanto ou sem duração.
 
 11
-00:00:56.865 --> 00:01:02.673
-Teste agora como se fosse um cliente. É só um teste: nada fica marcado de verdade.
+00:00:55.187 --> 00:01:04.006
+Na faixa, o cliente vê "20 a 30 min" e a agenda reserva o tempo maior, para não encavalar.
 
 12
-00:01:02.673 --> 00:01:07.240
-Opção 3: o robô lista os serviços e preços que você acabou de cadastrar.
+00:01:04.006 --> 00:01:07.382
+Sem duração: o cliente não vê tempo nenhum, só o preço.
 
 13
-00:01:07.240 --> 00:01:11.803
-Opção 4: endereço e horário de funcionamento, também com os seus dados.
+00:01:07.382 --> 00:01:13.449
+Quem atende? Cada nome tem a sua própria agenda. Vamos colocar mais um barbeiro.
 
 14
-00:01:11.803 --> 00:01:28.934
-Agora um agendamento completo: serviço, barbeiro, dia, horário e confirmação.
+00:01:13.449 --> 00:01:22.208
+Teste como se fosse um cliente (é só um teste: nada fica marcado). Opção 3: serviços e preços.
 
 15
-00:01:28.934 --> 00:01:34.669
-Confere tudo e confirma.
+00:01:22.208 --> 00:01:29.708
+Os seus preços, com a duração fixa, a faixa e o serviço sem duração.
 
 16
-00:01:34.669 --> 00:01:37.511
-Este é o painel. Na Agenda você vê o mês inteiro, com tudo o que foi marcado.
+00:01:29.708 --> 00:01:34.809
+Agora conecte o seu WhatsApp: toque em Conectar e depois em Gerar QR Code.
 
 17
-00:01:37.511 --> 00:01:41.120
-Quando um cliente marca pelo WhatsApp, aparece uma bolinha vermelha em Agenda. Mensagens novas acendem a de Conversas.
+00:01:34.809 --> 00:01:39.419
+No celular: WhatsApp, Configurações, Dispositivos conectados, Conectar dispositivo. Aponte para o código.
 
 18
-00:01:41.120 --> 00:01:49.574
-Você também pode marcar um horário por aqui, por exemplo para quem ligou.
+00:01:39.419 --> 00:01:42.851
+(Neste vídeo o código e a conexão são de exemplo. No seu painel aparecem os de verdade.)
 
 19
-00:01:49.574 --> 00:01:54.231
-Pronto: o horário aparece no dia certo. Toque em um dia para ver os detalhes.
+00:01:42.851 --> 00:01:47.313
+Pronto. Agora veja um cliente mandando mensagem no seu WhatsApp: o robô responde e agenda sozinho.
 
 20
-00:01:54.231 --> 00:02:00.984
-Último passo: conectar o seu WhatsApp. Vá em Meu WhatsApp e toque em Conectar.
+00:01:47.313 --> 00:01:50.095
+Chegou mensagem nova: a bolinha vermelha em Conversas mostra quantas.
 
 21
-00:02:00.984 --> 00:02:06.193
-No celular: WhatsApp, Configurações, Dispositivos conectados, Conectar dispositivo. Aponte a câmera para o código.
+00:01:50.095 --> 00:02:01.666
+O cliente Marcos escolhe: agendar, o serviço, o barbeiro, o dia e o horário.
 
 22
-00:02:06.193 --> 00:02:09.199
-(Neste vídeo o código é só um exemplo. No seu painel aparece o código de verdade.)
+00:02:01.666 --> 00:02:05.673
+Ele confirma, e o horário já fica marcado. A conversa ganha a marcação Agendou pelo robô.
 
 23
-00:02:09.412 --> 00:02:13.923
-Pronto! O robô já atende sozinho.. Dúvidas? Abra o “Como usar” no menu: o passo a passo completo está lá.
+00:02:05.673 --> 00:02:09.478
+A bolinha vermelha em Agenda avisa que chegou agendamento novo. Toque nela.
+
+24
+00:02:09.478 --> 00:02:15.102
+Aqui está, no mês inteiro, marcado como novo. Ninguém precisou responder nada.
+
+25
+00:02:15.102 --> 00:02:20.311
+Pronto! O robô já atende e agenda sozinho.. Sempraberto é um produto VieiraTechnology · vieiratechnology.github.io · WhatsApp (71) 98405-6597
