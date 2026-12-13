@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, PageHeader, PasswordField, Select } from '../components/ui';
-import { actionText, brl, fmtDate, fmtDateTime, PLAN_NAMES, STATUS_NAMES, statusColor, trialText } from '../lib/admin';
+import { actionText, brl, fmtDate, fmtDateTime, PLAN_NAMES, STATUS_NAMES, statusColor, SUSPENSION_REASON, trialText } from '../lib/admin';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
@@ -16,7 +16,7 @@ interface GoogleState {
   email: string | null;
 }
 interface Detail {
-  tenant: { id: string; name: string; slug: string; plan: string; status: string; trialEndsAt: string | null; billingExempt: boolean; phoneVerifiedAt: string | null; createdAt: string; currentPeriodEnd: string | null; settings: { segment?: string } };
+  tenant: { id: string; name: string; slug: string; plan: string; status: string; suspensionReason?: string | null; trialEndsAt: string | null; billingExempt: boolean; phoneVerifiedAt: string | null; createdAt: string; currentPeriodEnd: string | null; settings: { segment?: string } };
   users: { id: string; name: string; email: string; phone: string | null; role: string; active: boolean; emailVerifiedAt: string | null; createdAt: string; isSuperAdmin: boolean }[];
   instances: { id: string; name: string; phone: string | null; status: string; lastSeenAt: string | null }[];
   usage: { usage: Record<string, number>; limits: Record<string, number | boolean> };
@@ -198,7 +198,7 @@ function PlanCard({ d, onPatch, pending, error }: { d: Detail; onPatch: (b: Reco
               ))}
             </Select>
           </Field>
-          <Field label="Situação">
+          <Field label="Situação" hint={(t.status === 'suspended' || t.status === 'cancelled') && t.suspensionReason ? SUSPENSION_REASON[t.suspensionReason] : undefined}>
             <Select value={t.status} onChange={(e) => onPatch({ status: e.target.value })} disabled={pending}>
               {Object.entries(STATUS_NAMES).map(([k, v]) => (
                 <option key={k} value={k}>

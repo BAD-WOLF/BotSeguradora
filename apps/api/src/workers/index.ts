@@ -106,8 +106,16 @@ async function processBilling(job: BillingJob) {
     return r;
   }
   const inv = await billing.getInvoice(job.invoiceId);
-  if (!inv || inv.status !== 'open') return null;
+  if (!inv) return null;
+  // aviso de uma cobrança que não é a atual (tentativa sem resposta, cobrança trocada, pagamento em dobro)
+  if (job.reference && job.reference !== inv.providerReference) return { status: (await billing.syncReference(inv, job.reference, job.amountPaidCents ?? null)).status };
+  if (inv.status !== 'open') return null;
   const r = await billing.sync(inv, job.amountPaidCents ?? null);
+  // boleto recém-criado sem a linha digitável ou o Pix ainda: confere de novo daqui a pouco
+  const attempt = job.attempt ?? 0;
+  if (r.status === 'open' && r.provider === 'efi' && r.providerReference && !billing.hasPaymentData(r) && attempt < billing.MAX_DETAIL_CHECKS) {
+    await billing.queueSync(r.id, { attempt: attempt + 1, delayMs: 10_000 });
+  }
   return { status: r.status };
 }
 

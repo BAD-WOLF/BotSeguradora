@@ -10,27 +10,29 @@ interface VerifyAdmin {
   channels: ('whatsapp' | 'sms' | 'simulado')[];
   simulated: boolean;
   whatsappInstanceId: string | null;
+  whatsappConnected: boolean;
   instances: { id: string; name: string; status: string; phone: string | null }[];
-  sms: { url: string | null; user: string | null; passwordSet: boolean };
+  sms: { url: string | null; user: string | null; passwordSet: boolean; configured: boolean; enabled: boolean };
 }
 
 /**
- * Confirmação do número no teste grátis (um teste por número). Os dois canais são sem custo por mensagem:
- * o WhatsApp da própria plataforma e o SMS pelo app "SMS Gateway for Android" num celular com chip.
+ * Confirmação do número no teste grátis (um teste por número). Um canal por vez, os dois sem custo por
+ * mensagem: o WhatsApp conectado na conta de administração (padrão) ou, ligado, o SMS pelo app
+ * "SMS Gateway for Android" num celular com chip (aí o WhatsApp para de enviar códigos).
  */
 export function VerificationConsole() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-verification'], queryFn: () => api<VerifyAdmin>('/admin/verification') });
-  const [f, setF] = useState({ required: true, whatsappInstanceId: '', smsUrl: '', smsUser: '', smsPassword: '' });
+  const [f, setF] = useState({ required: true, whatsappInstanceId: '', smsUrl: '', smsUser: '', smsPassword: '', smsEnabled: false });
   const [test, setTest] = useState({ phone: '', channel: 'whatsapp' as 'whatsapp' | 'sms' });
   useEffect(() => {
-    if (q.data) setF({ required: q.data.required, whatsappInstanceId: q.data.whatsappInstanceId ?? '', smsUrl: q.data.sms.url ?? '', smsUser: q.data.sms.user ?? '', smsPassword: '' });
+    if (q.data) setF({ required: q.data.required, whatsappInstanceId: q.data.whatsappInstanceId ?? '', smsUrl: q.data.sms.url ?? '', smsUser: q.data.sms.user ?? '', smsPassword: '', smsEnabled: q.data.sms.enabled });
   }, [q.data]);
   const save = useMutation({
     mutationFn: () =>
       api('/admin/verification', {
         method: 'PUT',
-        body: { required: f.required, whatsappInstanceId: f.whatsappInstanceId || null, smsUrl: f.smsUrl || null, smsUser: f.smsUser || null, ...(f.smsPassword ? { smsPassword: f.smsPassword } : {}) },
+        body: { required: f.required, whatsappInstanceId: f.whatsappInstanceId || null, smsUrl: f.smsUrl || null, smsUser: f.smsUser || null, ...(f.smsPassword ? { smsPassword: f.smsPassword } : {}), smsEnabled: f.smsEnabled },
       }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin-verification'] }),
   });
@@ -51,17 +53,29 @@ export function VerificationConsole() {
       <div className="space-y-5 text-sm">
         <p className="text-zinc-600">
           Quem cria uma conta recebe um código de 6 números e só conecta o WhatsApp depois de confirmar. Cada número tem direito a um teste grátis: a
-          segunda conta com o mesmo número fica sem teste grátis. Os dois jeitos de enviar abaixo são sem custo por mensagem.
+          segunda conta com o mesmo número fica sem teste grátis. Os códigos saem por um jeito de cada vez, os dois sem custo por mensagem: pelo WhatsApp da
+          conta de administração ou, se você ligar, por SMS (aí o WhatsApp para de enviar códigos).
         </p>
+        {d.active && !d.channels.includes('simulado') && (
+          <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-900" data-testid="canal-em-uso">
+            Hoje os códigos saem {d.channels[0] === 'sms' ? <b>por SMS</b> : <b>pelo WhatsApp da conta de administração</b>}.
+          </p>
+        )}
+        {d.channels[0] === 'whatsapp' && !d.whatsappConnected && (
+          <p className="rounded-lg bg-red-50 p-3 text-red-800">
+            O número que envia os códigos está desconectado: ninguém recebe o código. Conecte ele em <Link to="/connections" className="underline">Meu WhatsApp</Link>.
+          </p>
+        )}
         {!d.active && f.required && (
           <p className="rounded-lg bg-amber-50 p-3 text-amber-900">Nenhum canal configurado: hoje qualquer pessoa pode criar várias contas de teste grátis.</p>
         )}
 
         <section aria-labelledby="ver-wa" className="space-y-2">
-          <h3 id="ver-wa" className="font-semibold">1. Pelo WhatsApp da plataforma (recomendado)</h3>
+          <h3 id="ver-wa" className="font-semibold">1. Pelo WhatsApp da conta de administração (padrão)</h3>
           <p className="text-zinc-600">
-            Conecte um número da plataforma em <Link to="/connections" className="text-brand-700 underline">Meu WhatsApp</Link> desta conta de administração e escolha ele aqui.
-            Use um número só para isso, não o pessoal.
+            Conecte um número em <Link to="/connections" className="text-brand-700 underline">Meu WhatsApp</Link> desta conta de administração e escolha ele aqui. Só os números
+            desta conta aparecem. Use um número só para isso, não o pessoal.
+            {f.smsEnabled && <b> Com o SMS ligado, este número não envia códigos.</b>}
           </p>
           <Field label="Número que envia os códigos">
             <Select value={f.whatsappInstanceId} onChange={(e) => setF({ ...f, whatsappInstanceId: e.target.value })}>
@@ -77,7 +91,7 @@ export function VerificationConsole() {
         </section>
 
         <section aria-labelledby="ver-sms" className="space-y-2">
-          <h3 id="ver-sms" className="font-semibold">2. Por SMS, com um celular Android</h3>
+          <h3 id="ver-sms" className="font-semibold">2. Por SMS, com um celular Android (opcional)</h3>
           <p className="text-zinc-600">
             Instale o app de código aberto <b>SMS Gateway for Android</b> (sms-gate.app) num celular com chip. O celular envia os SMS: custa só o que o plano do chip
             cobra (muitos planos têm SMS ilimitado). Copie da tela inicial do app o endereço, o usuário e a senha. No modo nuvem o endereço é{' '}
@@ -94,6 +108,19 @@ export function VerificationConsole() {
           </div>
         </section>
 
+        <label className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-brand-600"
+            checked={f.smsEnabled}
+            disabled={!d.sms.configured && !f.smsEnabled}
+            onChange={(e) => setF({ ...f, smsEnabled: e.target.checked })}
+          />
+          <span>
+            Mandar os códigos por SMS (o WhatsApp para de enviar códigos)
+            {!d.sms.configured && <span className="block text-xs text-zinc-500">Preencha e salve o endereço, o usuário e a senha do SMS Gateway para poder ligar.</span>}
+          </span>
+        </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={f.required} onChange={(e) => setF({ ...f, required: e.target.checked })} />
           Exigir a confirmação do número para o teste grátis

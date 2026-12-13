@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, lte, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import QRCode from 'qrcode';
 import { env } from '../../config/env.js';
 import { db, schema } from '../../db/client.js';
@@ -7,13 +7,14 @@ import { audit } from '../../lib/audit.js';
 import { BRAND } from '../../lib/brand.js';
 import * as efi from '../../lib/efi/client.js';
 import { isSandbox, notificationUrl, pixKey } from '../../lib/efi/settings.js';
+import { EfiError } from '../../lib/efi/errors.js';
 import { emailLayout } from '../../lib/email-layout.js';
 import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { getSetting, putSetting } from '../../lib/platform-settings.js';
 import { billingQueue, emailQueue } from '../../lib/queues.js';
 import { forgetPlan, PLANS, type PlanId } from './plans.js';
-import { addDays, boletoDetails, brl, dateOnly, describe, newTxid, OVERDUE_STATUSES, PAID_STATUSES, periodEnd, priceCents, proratedDifference, toCents, today, VOID_STATUSES, type Interval } from './math.js';
+import { addDays, boletoDetails, brl, canReactivate, dateOnly, describe, newTxid, OVERDUE_STATUSES, PAID_STATUSES, periodEnd, priceCents, proratedDifference, toCents, today, VOID_STATUSES, type Interval } from './math.js';
 export * from './math.js';
 import { BOLETO, boletoCustomer, debtor, methodFor, missingFields, PIX, provider, readProfile } from './profile.js';
 
@@ -155,6 +156,9 @@ export async function issue(inv: Invoice): Promise<Invoice> {
     return (await getInvoice(inv.id))!;
   }
   if ((await provider()) === 'manual') return issueManually(inv);
+  // uma tentativa anterior sem resposta pode ter criado a cobrança: aproveita em vez de criar outra
+  const adopted = await adoptPending(inv);
+  if (adopted) return adopted;
   const prof = await readProfile(inv.tenantId);
   const method = await methodFor(prof.paymentMethod);
   if (method === PIX) return issuePix(inv);
@@ -175,7 +179,66 @@ function cleanMeta(inv: Invoice, extra: Record<string, unknown>) {
   const md = { ...(inv.metadata ?? {}), ...extra } as Record<string, unknown>;
   delete md.issue_error;
   delete md.issue_attempts;
+  delete md.pending_refs;
+  delete md.boleto_pending_since;
   return md;
+}
+
+const meta = (inv: Invoice) => (inv.metadata ?? {}) as Record<string, unknown>;
+const pendingRefs = (inv: Invoice) => (Array.isArray(meta(inv).pending_refs) ? (meta(inv).pending_refs as string[]) : []);
+
+/**
+ * Uma chamada que cria cobrança e não teve resposta pode ter criado a cobrança na Efí mesmo assim.
+ * Antes de chamar, a tentativa fica gravada na fatura (o txid do Pix, ou a data do boleto); depois
+ * de um erro assim, ou na próxima tentativa, a cobrança é procurada na Efí e aproveitada. Assim
+ * nunca há duas cobranças da mesma fatura, e um pagamento numa delas nunca se perde.
+ */
+const ambiguous = (e: unknown) => !(e instanceof EfiError && e.status !== null && e.status < 500);
+
+/** A cobrança Pix desse txid, se a Efí tem uma que ainda vale (ativa ou paga). */
+async function findPix(txid: string): Promise<efi.DueCharge | null> {
+  try {
+    const c = await efi.dueCharge(txid);
+    return c?.pixCopiaECola && !VOID_STATUSES.includes(String(c.status ?? '')) ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Boleto desta fatura que a Efí criou numa chamada sem resposta: o pago primeiro, senão o mais novo que vale. */
+async function findBoleto(inv: Invoice): Promise<efi.BoletoData | null> {
+  const since = meta(inv).boleto_pending_since ? new Date(String(meta(inv).boleto_pending_since)) : inv.createdAt;
+  let list: efi.ListedCharge[];
+  try {
+    list = await efi.chargesByCustomId(inv.number!, since);
+  } catch (e) {
+    logger.warn({ err: e, invoice: inv.number }, 'não foi possível listar os boletos na Efí');
+    return null;
+  }
+  const valid = list.filter((c) => !VOID_STATUSES.includes(String(c.status ?? ''))).sort((a, b) => Number(b.id ?? b.charge_id) - Number(a.id ?? a.charge_id));
+  const pick = valid.find((c) => PAID_STATUSES.includes(String(c.status))) ?? valid[0];
+  if (!pick) return null;
+  const id = String(pick.id ?? pick.charge_id);
+  // duplicatas não pagas que sobraram são canceladas para o cliente não pagar a errada
+  for (const c of valid) {
+    const other = String(c.id ?? c.charge_id);
+    if (other !== id && !PAID_STATUSES.includes(String(c.status))) await efi.cancelCharge(other).catch(() => {});
+  }
+  const data = await efi.charge(id);
+  return { ...data, charge_id: data.charge_id ?? id };
+}
+
+/** Aproveita a cobrança de uma tentativa anterior sem resposta, se ela existe na Efí. */
+async function adoptPending(inv: Invoice): Promise<Invoice | null> {
+  for (const txid of [...pendingRefs(inv)].reverse()) {
+    const c = await findPix(txid);
+    if (c) return finishPix(inv, txid, c, 'recuperada');
+  }
+  if (meta(inv).boleto_pending_since) {
+    const b = await findBoleto(inv);
+    if (b) return finishBoleto(inv, b, 'recuperada');
+  }
+  return null;
 }
 
 /** Boleto com QR Code Pix ("Bolix", API Cobranças): linha digitável, código Pix e PDF de uma vez. */
@@ -189,22 +252,39 @@ async function issueBoleto(inv: Invoice): Promise<Invoice> {
         expire_at: inv.dueDate,
         customer: boletoCustomer(prof),
         configurations: {
-          fine: Math.round(Math.min(10, env.BILLING_FINE_PERCENT) * 100), // 200 = 2%
-          interest: Math.round((Math.min(10, env.BILLING_INTEREST_PERCENT_MONTH) / 30) * 1000), // ao dia: 33 = 0,033%
+          fine: Math.round(Math.min(10, Math.max(0, env.BILLING_FINE_PERCENT)) * 100), // 200 = 2%; até 10%
+          // ao dia: 33 = 0,033% (1% ao mês); a Efí aceita no máximo 330 (0,33% ao dia)
+          interest: Math.round(Math.min(0.33, Math.max(0, env.BILLING_INTEREST_PERCENT_MONTH) / 30) * 1000),
           days_to_write_off: Math.max(0, Math.min(120, env.BILLING_CANCEL_AFTER_DAYS)),
         },
         message: `Período: ${inv.periodStart.toLocaleDateString('pt-BR')} - ${inv.periodEnd.toLocaleDateString('pt-BR')} - ${inv.number}`.slice(0, 100),
       },
     },
   };
+  const hadPending = !!meta(inv).boleto_pending_since;
+  // grava a tentativa antes: se a resposta se perder, o boleto é achado pelo número da fatura
+  const attempt = await updateInvoice(inv.id, { metadata: { ...meta(inv), boleto_pending_since: meta(inv).boleto_pending_since ?? new Date().toISOString() } });
   let data: efi.BoletoData;
   try {
     data = await efi.createBoleto(payload);
   } catch (e) {
-    return recordIssueError(inv, e);
+    if (ambiguous(e)) {
+      const found = await findBoleto(attempt);
+      if (found) return finishBoleto(attempt, found, 'recuperada');
+    } else if (!hadPending) {
+      // a Efí recusou (dados): nada foi criado
+      const md = { ...meta(attempt) };
+      delete md.boleto_pending_since;
+      return recordIssueError(await updateInvoice(attempt.id, { metadata: md }), e);
+    }
+    return recordIssueError(attempt, e);
   }
+  return finishBoleto(attempt, data);
+}
+
+async function finishBoleto(inv: Invoice, data: efi.BoletoData, how: 'criada' | 'recuperada' = 'criada', amountPaidCents: number | null = null): Promise<Invoice> {
   const chargeId = String(data.charge_id);
-  const refs = [...new Set([...(((inv.metadata ?? {}) as { references?: string[] }).references ?? []), chargeId])];
+  const refs = [...new Set([...((meta(inv).references as string[] | undefined) ?? []), chargeId])];
   const r = await updateInvoice(inv.id, {
     provider: 'efi',
     providerReference: chargeId,
@@ -214,7 +294,8 @@ async function issueBoleto(inv: Invoice): Promise<Invoice> {
     metadata: cleanMeta(inv, { references: refs, rail: 'boleto' }),
     syncedAt: new Date(),
   });
-  await audit(inv.tenantId, null, 'billing.invoice.issued', { number: inv.number, reference: chargeId, rail: 'boleto' });
+  await audit(inv.tenantId, null, how === 'criada' ? 'billing.invoice.issued' : 'billing.invoice.recovered', { number: inv.number, reference: chargeId, rail: 'boleto' });
+  if (PAID_STATUSES.includes(String(data.status ?? ''))) return sync(r, amountPaidCents);
   await notifyIssued(r);
   return r;
 }
@@ -233,13 +314,21 @@ async function issuePix(inv: Invoice): Promise<Invoice> {
     chave: (await pixKey()) ?? '',
     solicitacaoPagador: `${BRAND.name} - ${describe(inv)} - ${inv.number}`.slice(0, 140),
   };
+  // grava o txid antes: se a resposta se perder, a cobrança é achada por ele (e um Pix pago nela também)
+  const attempt = await updateInvoice(inv.id, { metadata: { ...meta(inv), pending_refs: [...pendingRefs(inv), txid] } });
   let charge: efi.DueCharge;
   try {
     charge = await efi.createDueCharge(txid, payload);
   } catch (e) {
-    return recordIssueError(inv, e);
+    const found = ambiguous(e) ? await findPix(txid) : null;
+    if (found) return finishPix(attempt, txid, found, 'recuperada');
+    return recordIssueError(attempt, e);
   }
-  const refs = [...new Set([...(((inv.metadata ?? {}) as { references?: string[] }).references ?? []), txid])];
+  return finishPix(attempt, txid, charge);
+}
+
+async function finishPix(inv: Invoice, txid: string, charge: efi.DueCharge, how: 'criada' | 'recuperada' = 'criada'): Promise<Invoice> {
+  const refs = [...new Set([...((meta(inv).references as string[] | undefined) ?? []), txid])];
   const r = await updateInvoice(inv.id, {
     provider: 'efi',
     providerReference: txid,
@@ -249,7 +338,8 @@ async function issuePix(inv: Invoice): Promise<Invoice> {
     metadata: cleanMeta(inv, { references: refs, rail: 'pix' }),
     syncedAt: new Date(),
   });
-  await audit(inv.tenantId, null, 'billing.invoice.issued', { number: inv.number, reference: txid, rail: 'pix' });
+  await audit(inv.tenantId, null, how === 'criada' ? 'billing.invoice.issued' : 'billing.invoice.recovered', { number: inv.number, reference: txid, rail: 'pix' });
+  if (PAID_STATUSES.includes(String(charge.status ?? ''))) return sync(r);
   await notifyIssued(r);
   return r;
 }
@@ -346,7 +436,7 @@ export async function markPaid(inv: Invoice, amountPaidCents: number | null, met
         pendingInterval: null,
         cancelAtPeriodEnd: false,
         trialEndsAt: null,
-        ...(stillOverdue ? {} : { pastDueSince: null, status: 'active' as const }),
+        ...(stillOverdue ? {} : { pastDueSince: null, ...(canReactivate(t) ? { status: 'active' as const, suspensionReason: null } : {}) }),
       })
       .where(eq(schema.tenants.id, t.id));
   } else if (paid.type === 'upgrade' && PLANS[paid.plan as PlanId]) {
@@ -375,7 +465,11 @@ export async function flagOverdue(inv: Invoice): Promise<void> {
   if (inv.status !== 'open' || inv.type !== 'subscription' || inv.dueDate >= today()) return;
   const t = await tenantOf(inv.tenantId);
   if (!hasActivePlan(t) || t.pastDueSince) return;
-  await db.update(schema.tenants).set({ pastDueSince: new Date(`${inv.dueDate}T23:59:59Z`), status: 'past_due' }).where(eq(schema.tenants.id, t.id));
+  // só quem está ativo passa a "em atraso"; uma conta suspensa continua suspensa (a data do atraso fica guardada)
+  await db
+    .update(schema.tenants)
+    .set({ pastDueSince: new Date(`${inv.dueDate}T23:59:59Z`), ...(t.status === 'active' ? { status: 'past_due' as const } : {}) })
+    .where(eq(schema.tenants.id, t.id));
   await refreshTenant(t.id);
   await audit(t.id, null, 'billing.invoice.overdue', { number: inv.number, dueDate: inv.dueDate });
   await notifyTenant(t.id, `Fatura ${inv.number} vencida`, {
@@ -391,12 +485,20 @@ export async function ready(): Promise<boolean> {
   return (await provider()) === 'manual' || (await methodFor(null)) !== null;
 }
 
-export async function runCycle(): Promise<{ renewed: number; overdue: number; suspended: number; reconciled: number }> {
+/**
+ * Sem forma de cobrar (Efí sem credenciais e fora do modo manual), o ciclo não roda: renovar e
+ * marcar atraso de faturas que o cliente não tem como pagar suspenderia clientes em dia.
+ */
+export async function runCycle(): Promise<{ ready: boolean; renewed: number; overdue: number; suspended: number; reconciled: number }> {
+  if (!(await ready())) {
+    logger.warn('ciclo de cobrança parado: configure a Efí ou o modo manual no Admin');
+    return { ready: false, renewed: 0, overdue: 0, suspended: 0, reconciled: 0 };
+  }
   const renewed = await renewDue();
   const { overdue, suspended } = await markOverdue();
-  const reconciled = (await ready()) ? await reconcileOpen() : 0;
+  const reconciled = await reconcileOpen();
   await putSetting('billing.last_cycle_at', new Date().toISOString());
-  return { renewed, overdue, suspended, reconciled };
+  return { ready: true, renewed, overdue, suspended, reconciled };
 }
 
 export async function renewDue(): Promise<number> {
@@ -462,7 +564,7 @@ export async function renew(t: typeof schema.tenants.$inferSelect): Promise<Invo
 export async function endSubscription(tenantId: string): Promise<void> {
   await db
     .update(schema.tenants)
-    .set({ status: 'cancelled', cancelAtPeriodEnd: false, pendingPlan: null, pendingInterval: null })
+    .set({ status: 'cancelled', suspensionReason: 'cancelled', cancelAtPeriodEnd: false, pendingPlan: null, pendingInterval: null })
     .where(eq(schema.tenants.id, tenantId));
   await refreshTenant(tenantId);
   await audit(tenantId, null, 'billing.subscription.ended', {});
@@ -492,7 +594,7 @@ export async function markOverdue(): Promise<{ overdue: number; suspended: numbe
   const limit = addDays(new Date(), -env.BILLING_SUSPEND_AFTER_DAYS);
   const late = await db
     .update(schema.tenants)
-    .set({ status: 'suspended' })
+    .set({ status: 'suspended', suspensionReason: 'overdue' })
     .where(and(eq(schema.tenants.status, 'past_due'), lte(schema.tenants.pastDueSince, limit)))
     .returning({ id: schema.tenants.id });
   for (const t of late) {
@@ -520,7 +622,7 @@ export async function reconcileOpen(): Promise<number> {
       }
       continue;
     }
-    await billingQueue.add('sync', { kind: 'sync', invoiceId: inv.id }, { jobId: `sync-${inv.id}-${Math.floor(Date.now() / 60_000)}`, removeOnComplete: 1000, removeOnFail: 1000 });
+    await queueSync(inv.id, { jobId: `sync-${inv.id}-${Math.floor(Date.now() / 60_000)}` });
     n++;
   }
   return n;
@@ -528,15 +630,51 @@ export async function reconcileOpen(): Promise<number> {
 
 // ---------- avisos da Efí ----------
 
+/**
+ * Pede a conferência de uma fatura na Efí. Se a Efí não responder, tenta de novo (10 s, 20 s, 40 s);
+ * sem isso, um aviso de pagamento só seria visto na conferência seguinte, até 30 minutos depois.
+ */
+export async function queueSync(invoiceId: string, o: { amountPaidCents?: number | null; attempt?: number; delayMs?: number; jobId?: string; reference?: string } = {}) {
+  await billingQueue.add(
+    'sync',
+    { kind: 'sync', invoiceId, amountPaidCents: o.amountPaidCents ?? null, attempt: o.attempt ?? 0, ...(o.reference ? { reference: o.reference } : {}) },
+    { attempts: 4, backoff: { type: 'exponential', delay: 10_000 }, delay: o.delayMs, jobId: o.jobId, removeOnComplete: 1000, removeOnFail: 1000 },
+  );
+}
+
+/** A Efí ainda está gerando o código do boleto: confere de novo a cada 10 s, por até 2 minutos. */
+export const MAX_DETAIL_CHECKS = 12;
+
+/** Faturas da Efí que têm uma destas referências: a atual, ou de uma tentativa ou cobrança anterior. */
+async function invoicesByReference(refs: string[]) {
+  if (!refs.length) return [];
+  const list = sql.join(refs.map((r) => sql`${r}`), sql`, `);
+  return db
+    .select({ id: schema.invoices.id, ref: schema.invoices.providerReference, metadata: schema.invoices.metadata })
+    .from(schema.invoices)
+    .where(
+      and(
+        eq(schema.invoices.provider, 'efi'),
+        or(
+          inArray(schema.invoices.providerReference, refs),
+          sql`jsonb_exists_any(coalesce(${schema.invoices.metadata}->'pending_refs', '[]'::jsonb), array[${list}]::text[])`,
+          sql`jsonb_exists_any(coalesce(${schema.invoices.metadata}->'references', '[]'::jsonb), array[${list}]::text[])`,
+        ),
+      ),
+    );
+}
+
+const refsOf = (row: { ref: string | null; metadata: Record<string, unknown> | null }) =>
+  new Set([row.ref, ...(((row.metadata ?? {}).pending_refs as string[] | undefined) ?? []), ...(((row.metadata ?? {}).references as string[] | undefined) ?? [])].filter(Boolean) as string[]);
+
 /** Avisos de Pix da chave (padrão do Banco Central): {"pix": [{"txid": ...}]}. Só o txid é usado; a cobrança é relida. */
 export async function handlePixWebhook(payload: unknown): Promise<number> {
   const list = Array.isArray((payload as { pix?: unknown[] })?.pix) ? (payload as { pix: unknown[] }).pix : [];
-  const txids = list.map((p) => String((p as { txid?: unknown })?.txid ?? '')).filter(Boolean);
+  const txids = [...new Set(list.map((p) => String((p as { txid?: unknown })?.txid ?? '')).filter((t) => /^[A-Za-z0-9]{26,35}$/.test(t)))];
   let n = 0;
-  if (txids.length) {
-    const rows = await db.select({ id: schema.invoices.id }).from(schema.invoices).where(and(eq(schema.invoices.provider, 'efi'), inArray(schema.invoices.providerReference, txids)));
-    for (const r of rows) {
-      await billingQueue.add('sync', { kind: 'sync', invoiceId: r.id }, { removeOnComplete: 1000, removeOnFail: 1000 });
+  for (const row of await invoicesByReference(txids)) {
+    for (const txid of txids.filter((t) => refsOf(row).has(t))) {
+      await queueSync(row.id, txid === row.ref ? {} : { reference: txid });
       n++;
     }
   }
@@ -546,26 +684,71 @@ export async function handlePixWebhook(payload: unknown): Promise<number> {
 
 /** Notificação do boleto: a Efí manda só um token; as mudanças são lidas na API e cada cobrança de novo. */
 export async function handleChargeNotification(token: string): Promise<number> {
-  const charges = new Map<string, number | null>();
+  const charges = new Map<string, { value: number | null; customId: string | null }>();
   for (const ch of await efi.notification(token)) {
     const id = String(ch.identifiers?.charge_id ?? '');
     if (!id) continue;
-    const value = ch.status?.current === 'paid' && typeof ch.value === 'number' ? ch.value : (charges.get(id) ?? null);
-    charges.set(id, value);
+    const value = ch.status?.current === 'paid' && typeof ch.value === 'number' ? ch.value : (charges.get(id)?.value ?? null);
+    charges.set(id, { value, customId: typeof ch.custom_id === 'string' ? ch.custom_id : (charges.get(id)?.customId ?? null) });
   }
   let n = 0;
-  if (charges.size) {
-    const rows = await db
-      .select({ id: schema.invoices.id, ref: schema.invoices.providerReference })
-      .from(schema.invoices)
-      .where(and(eq(schema.invoices.provider, 'efi'), inArray(schema.invoices.providerReference, [...charges.keys()])));
-    for (const r of rows) {
-      await billingQueue.add('sync', { kind: 'sync', invoiceId: r.id, amountPaidCents: charges.get(r.ref!) ?? null }, { removeOnComplete: 1000, removeOnFail: 1000 });
+  const seen = new Set<string>();
+  for (const row of await invoicesByReference([...charges.keys()])) {
+    for (const [id, c] of charges) {
+      if (!refsOf(row).has(id)) continue;
+      seen.add(id);
+      await queueSync(row.id, { amountPaidCents: c.value, ...(id === row.ref ? {} : { reference: id }) });
       n++;
     }
   }
+  // boleto que nenhuma fatura conhece (resposta perdida na criação): o número da fatura vem no custom_id
+  for (const [id, c] of charges) {
+    if (seen.has(id)) continue;
+    const customId = c.customId ?? String((await efi.charge(id).catch(() => ({}) as efi.BoletoData)).custom_id ?? '');
+    if (!customId) continue;
+    const [inv] = await db.select({ id: schema.invoices.id }).from(schema.invoices).where(and(eq(schema.invoices.provider, 'efi'), eq(schema.invoices.number, customId)));
+    if (!inv) continue;
+    await queueSync(inv.id, { amountPaidCents: c.value, reference: id });
+    n++;
+  }
   await putSetting('efi.last_webhook_at', new Date().toISOString());
   return n;
+}
+
+/**
+ * Aviso de uma cobrança que não é a atual da fatura: de uma tentativa cuja resposta se perdeu, ou de
+ * uma cobrança trocada. Paga: vira a cobrança da fatura e dá baixa (pagamento nunca se perde). Não
+ * paga: se a fatura já tem outra cobrança, esta é cancelada (duplicada); se não tem, é aproveitada.
+ */
+export async function syncReference(inv: Invoice, reference: string, amountPaidCents: number | null = null): Promise<Invoice> {
+  if (reference === inv.providerReference) return inv.status === 'open' ? sync(inv, amountPaidCents) : inv;
+  const isBoletoRef = /^\d+$/.test(reference);
+  const status = isBoletoRef ? String((await efi.charge(reference)).status ?? '') : String((await efi.dueCharge(reference)).status ?? '');
+  if (PAID_STATUSES.includes(status)) {
+    if (inv.status === 'paid') {
+      await doublePayment(inv, reference);
+      return inv;
+    }
+    if (inv.providerReference) await cancelAtBank(inv);
+    return isBoletoRef ? finishBoleto(inv, { ...(await efi.charge(reference)), charge_id: reference }, 'recuperada', amountPaidCents) : finishPix(inv, reference, await efi.dueCharge(reference), 'recuperada');
+  }
+  if (VOID_STATUSES.includes(status) || inv.status !== 'open') return inv;
+  if (inv.providerReference) {
+    await (isBoletoRef ? efi.cancelCharge(reference) : efi.cancelDueCharge(reference)).catch((e) => logger.warn({ err: e, reference }, 'cobrança duplicada não cancelada'));
+    await audit(inv.tenantId, null, 'billing.invoice.duplicate_cancelled', { number: inv.number, reference });
+    return inv;
+  }
+  return isBoletoRef ? finishBoleto(inv, { ...(await efi.charge(reference)), charge_id: reference }, 'recuperada') : finishPix(inv, reference, await efi.dueCharge(reference), 'recuperada');
+}
+
+/** Pago duas vezes (a fatura já estava paga por outra cobrança): fica registrado para o Admin devolver. */
+async function doublePayment(inv: Invoice, reference: string) {
+  const md = meta(inv);
+  const extra = [...new Set([...((md.double_payments as string[] | undefined) ?? []), reference])];
+  if (extra.length === ((md.double_payments as string[] | undefined) ?? []).length) return;
+  await updateInvoice(inv.id, { metadata: { ...md, double_payments: extra } });
+  logger.error({ invoice: inv.number, reference }, 'fatura paga duas vezes: devolva um dos pagamentos');
+  await audit(inv.tenantId, null, 'billing.invoice.double_payment', { number: inv.number, reference });
 }
 
 // ---------- ações sobre faturas ----------
@@ -593,8 +776,18 @@ async function cancelAtBank(inv: Invoice) {
 export async function reissue(inv: Invoice): Promise<Invoice> {
   if (inv.status === 'paid') return inv;
   await cancelAtBank(inv);
+  // tentativas sem resposta que criaram cobrança na Efí também deixam de valer
+  for (const txid of pendingRefs(inv)) if ((await findPix(txid)) && !(await syncPaidOrCancel(inv, txid))) return (await getInvoice(inv.id))!;
+  if (meta(inv).boleto_pending_since && inv.number) {
+    const left = await efi.chargesByCustomId(inv.number, new Date(String(meta(inv).boleto_pending_since))).catch(() => []);
+    for (const c of left) {
+      const id = String(c.id ?? c.charge_id);
+      if (id === inv.providerReference || VOID_STATUSES.includes(String(c.status ?? ''))) continue;
+      if (!(await syncPaidOrCancel(inv, id))) return (await getInvoice(inv.id))!;
+    }
+  }
   const md = { ...(inv.metadata ?? {}) } as Record<string, unknown>;
-  for (const k of ['void_reason', 'issue_attempts', 'issue_error', 'notified_at', 'rail']) delete md[k];
+  for (const k of ['void_reason', 'issue_attempts', 'issue_error', 'notified_at', 'rail', 'pending_refs', 'boleto_pending_since']) delete md[k];
   const r = await updateInvoice(inv.id, {
     status: 'open',
     providerReference: null,
@@ -605,6 +798,51 @@ export async function reissue(inv: Invoice): Promise<Invoice> {
     provider: await provider(),
   });
   return issue(r);
+}
+
+/**
+ * Depois de salvar os dados de cobrança: a fatura aberta que a Efí recusou (dados errados) volta a
+ * ser emitida, e a cobrança da outra forma de pagamento é trocada pela escolhida agora.
+ */
+export async function afterProfileSaved(tenantId: string): Promise<{ retried: number; switched: number }> {
+  const prof = await readProfile(tenantId);
+  const method = await methodFor(prof.paymentMethod);
+  const open = await db.select().from(schema.invoices).where(and(eq(schema.invoices.tenantId, tenantId), eq(schema.invoices.status, 'open')));
+  let retried = 0;
+  let switched = 0;
+  for (const inv of open) {
+    if (inv.provider !== 'efi') continue;
+    try {
+      if (!inv.providerReference) {
+        const md = { ...(inv.metadata ?? {}) } as Record<string, unknown>;
+        delete md.issue_attempts;
+        await issue(await updateInvoice(inv.id, { metadata: md }));
+        retried++;
+        continue;
+      }
+      const issuedAs = isPix(inv) ? PIX : BOLETO;
+      if (method && method !== issuedAs) {
+        await reissue(inv);
+        switched++;
+      }
+    } catch (e) {
+      // a fatura guarda o motivo (issue_error) e a conferência tenta de novo
+      logger.warn({ err: e, invoice: inv.number }, 'fatura não emitida depois de salvar os dados de cobrança');
+    }
+  }
+  return { retried, switched };
+}
+
+/** Uma cobrança antiga da fatura: paga dá baixa (e devolve false: não emitir outra); não paga é cancelada. */
+async function syncPaidOrCancel(inv: Invoice, reference: string): Promise<boolean> {
+  const isBoletoRef = /^\d+$/.test(reference);
+  const status = await (isBoletoRef ? efi.charge(reference) : efi.dueCharge(reference)).then((c) => String(c.status ?? '')).catch(() => '');
+  if (PAID_STATUSES.includes(status)) {
+    await syncReference(inv, reference);
+    return false;
+  }
+  if (!VOID_STATUSES.includes(status)) await (isBoletoRef ? efi.cancelCharge(reference) : efi.cancelDueCharge(reference)).catch(() => {});
+  return true;
 }
 
 export async function cancelInvoice(inv: Invoice, actor: string | null = null): Promise<void> {

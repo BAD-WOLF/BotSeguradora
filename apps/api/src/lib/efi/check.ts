@@ -60,7 +60,8 @@ export function unreachableReason(url: string): string | null {
 
 async function signature(e: EfiEnvironment): Promise<string> {
   const parts = await Promise.all((['client_id', 'client_secret', 'certificate', 'private_key', 'pix_key'] as const).map((k) => credential(k, e)));
-  return createHash('sha256').update(parts.map((p) => p ?? '').join('|')).digest('hex').slice(0, 24);
+  // o endereço da API entra: mudou o domínio, o aviso de Pix precisa ser registrado de novo
+  return createHash('sha256').update([e, ...parts.map((p) => p ?? ''), env.API_URL.replace(/\/$/, '')].join('|')).digest('hex').slice(0, 24);
 }
 
 const credentialsFix = (label: string) =>

@@ -149,7 +149,24 @@ test('admin do SaaS: confirmação do número no teste grátis', async ({ page }
   await expect(card.getByText('Simulada (desenvolvimento)')).toBeVisible();
   await expect(card.getByLabel('Número que envia os códigos')).toBeVisible();
   await expect(card.getByLabel('Endereço (URL)')).toBeVisible();
+  // o SMS só liga depois de configurado; ligado, ele desliga o WhatsApp para os códigos
+  await expect(card.getByRole('checkbox', { name: /Mandar os códigos por SMS/ })).toBeDisabled();
   await card.getByLabel('Endereço (URL)').fill('ftp://errado');
   await card.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(card.getByText(/Use https:\/\//)).toBeVisible();
+});
+
+test('admin do SaaS: Efí com o passo a passo de cada ambiente', async ({ page }) => {
+  await login(page);
+  await page.goto('/admin?aba=cobranca');
+  await page.getByTestId('billing-provider').selectOption('efi');
+  const steps = page.getByTestId('efi-checklist');
+  await steps.locator('summary').click();
+  await expect(steps).toContainText('cobv.write');
+  await expect(steps).toContainText('Meus certificados');
+  await page.getByRole('button', { name: /^Produção/ }).click();
+  await expect(page.getByTestId('efi-checklist')).toContainText('O que ligar na conta da Efí (Produção)');
+  // volta para o modo manual, como os outros testes esperam
+  await page.getByTestId('billing-provider').selectOption('manual');
+  await expect(page.getByTestId('billing-provider')).toHaveValue('manual');
 });

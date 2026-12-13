@@ -15,9 +15,10 @@ export { maskPhone, normalizePhone } from './phone.js';
 
 /*
  * Confirmação do número de WhatsApp de quem cria a conta: um teste grátis por número.
- * Canais (todos sem custo por mensagem):
- *  - whatsapp: o código sai pelo WhatsApp da própria plataforma (um número conectado no painel do dono do SaaS);
- *  - sms: o código sai por SMS pelo app "SMS Gateway for Android" (o celular e o chip da plataforma enviam);
+ * Um canal por vez (todos sem custo por mensagem):
+ *  - whatsapp (padrão): o código sai pelo WhatsApp conectado na conta de administração do SaaS;
+ *  - sms: com o SMS ligado no Admin, o código sai por SMS pelo app "SMS Gateway for Android" (o celular e o
+ *    chip da plataforma enviam) e o WhatsApp deixa de enviar códigos;
  *  - simulado: só em desenvolvimento e nos testes; o código vai por e-mail (Mailpit ou caixa de testes).
  */
 
@@ -33,18 +34,42 @@ export const KEYS = {
   smsUrl: 'verify.sms_url',
   smsUser: 'verify.sms_user',
   smsPassword: 'verify.sms_password',
+  /** 'true' / 'false'; sem valor, o SMS vale quando está configurado (instalações antigas) */
+  smsEnabled: 'verify.sms_enabled',
 } as const;
+
+/** Empresas dos administradores do SaaS: só os números delas enviam códigos. */
+export async function adminTenantIds(): Promise<string[]> {
+  const rows = await db.selectDistinct({ id: schema.users.tenantId }).from(schema.users).where(eq(schema.users.isSuperAdmin, true));
+  return rows.map((r) => r.id);
+}
+
+/** O número escolhido para os códigos, se ainda é da conta de administração. */
+export async function verificationInstance(): Promise<{ id: string; status: string } | null> {
+  const id = await getSetting(KEYS.instance);
+  if (!id) return null;
+  const [i] = await db.select({ id: schema.waInstances.id, status: schema.waInstances.status, tenantId: schema.waInstances.tenantId }).from(schema.waInstances).where(eq(schema.waInstances.id, id));
+  if (!i || !(await adminTenantIds()).includes(i.tenantId)) return null;
+  return { id: i.id, status: i.status };
+}
+
+export async function smsConfigured(): Promise<boolean> {
+  return !!((await getSetting(KEYS.smsUrl)) && (await getSetting(KEYS.smsUser)) && (await getSetting(KEYS.smsPassword)));
+}
+
+/** SMS ligado: configurado e não desligado no Admin. */
+export async function smsEnabled(): Promise<boolean> {
+  return (await smsConfigured()) && (await getSetting(KEYS.smsEnabled)) !== 'false';
+}
 
 /** Desenvolvimento e testes: nenhum e-mail sai de verdade, então o código pode ir pelo mesmo caminho. */
 export const simulatedAllowed = () => emailTransport === 'outbox' || !!devMailbox;
 
-/** Canais que estão prontos para enviar agora. */
+/** O canal em uso: SMS ligado tem a vez; senão, o WhatsApp da conta de administração. */
 export async function availableChannels(): Promise<Channel[]> {
-  const out: Channel[] = [];
-  if (await getSetting(KEYS.instance)) out.push('whatsapp');
-  if ((await getSetting(KEYS.smsUrl)) && (await getSetting(KEYS.smsUser)) && (await getSetting(KEYS.smsPassword))) out.push('sms');
-  if (out.length === 0 && simulatedAllowed()) out.push('simulado');
-  return out;
+  if (await smsEnabled()) return ['sms'];
+  if (await verificationInstance()) return ['whatsapp'];
+  return simulatedAllowed() ? ['simulado'] : [];
 }
 
 /** Exigir a confirmação: ligado por padrão sempre que houver um canal para enviar o código. */
@@ -60,9 +85,15 @@ async function deliver(channel: Channel, phone: string, text: string, email: str
   if (channel !== 'simulado' && simulatedAllowed())
     await sendMail({ to: email, subject: 'Código de verificação (cópia de desenvolvimento)', text: `${text}\n\nCópia de desenvolvimento: o original foi ${channel === 'sms' ? 'por SMS' : 'pelo WhatsApp'} para +${phone}.`, html: `<p>${text}</p>` });
   if (channel === 'whatsapp') {
-    const instanceId = await getSetting(KEYS.instance);
-    if (!instanceId) throw new AppError(503, 'O envio pelo WhatsApp não está configurado.');
-    await sendWaCommand({ type: 'send', instanceId, to: phone, text, fromBot: true });
+    const inst = await verificationInstance();
+    if (!inst) throw new AppError(503, 'O envio pelo WhatsApp não está configurado.');
+    // desenvolvimento: o WhatsApp é de mentira e a cópia do código já foi por e-mail
+    if (inst.status !== 'connected' && simulatedAllowed()) return;
+    if (inst.status !== 'connected') {
+      logger.error({ instanceId: inst.id, status: inst.status }, 'o WhatsApp que envia os códigos está desconectado');
+      throw new AppError(503, 'Não conseguimos enviar o código agora. Tente de novo em alguns minutos.');
+    }
+    await sendWaCommand({ type: 'send', instanceId: inst.id, to: phone, text, fromBot: true });
     return;
   }
   if (channel === 'sms') {
