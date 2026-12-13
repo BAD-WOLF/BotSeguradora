@@ -57,6 +57,13 @@
       "when": 1797154265055,
       "tag": "0007_verificacao_duracao",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797157723064,
+      "tag": "0008_admin_google",
+      "breakpoints": true
     }
   ]
 }

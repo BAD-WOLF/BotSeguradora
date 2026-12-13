@@ -14,6 +14,8 @@ export interface AuthContext {
   isSuperAdmin: boolean;
   via: 'jwt' | 'apikey';
   emailVerified: boolean;
+  /** "Entrar na conta": o Admin do SaaS que está usando a conta deste cliente */
+  impersonatorId?: string;
 }
 
 declare module 'fastify' {
@@ -106,7 +108,22 @@ export async function authenticate(req: FastifyRequest, _reply: FastifyReply) {
     }
     // papel, super admin e e-mail confirmado vêm do banco, não do token: rebaixar ou desativar vale na hora
     const { state } = await sessionFromClaims(c);
-    req.auth = { tenantId: c.tid, userId: c.sub, role: state.role, isSuperAdmin: state.isSuperAdmin, via: 'jwt', emailVerified: state.emailVerified };
+    if (c.imp) {
+      // o Admin que entrou precisa continuar sendo Admin do SaaS e ativo
+      const adm = await userState(c.imp);
+      if (!adm || !adm.active || !adm.isSuperAdmin) throw new AppError(401, 'Sessão encerrada. Entre de novo.', 'session_revoked');
+    }
+    req.auth = {
+      tenantId: c.tid,
+      userId: c.sub,
+      role: state.role,
+      // dentro da conta do cliente, o Admin age como o dono dela (não como Admin do SaaS)
+      isSuperAdmin: c.imp ? false : state.isSuperAdmin,
+      via: 'jwt',
+      // o Admin consegue configurar mesmo uma conta que ainda não confirmou o e-mail
+      emailVerified: state.emailVerified || !!c.imp,
+      ...(c.imp ? { impersonatorId: c.imp } : {}),
+    };
   }
 
   // sem e-mail confirmado, só as rotas de conta funcionam (confirmar, reenviar, sair)

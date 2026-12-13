@@ -16,6 +16,7 @@ import { consumeToken, sendPasswordReset, sendVerification } from './email-flows
 import { parseFlow } from '@sempraberto/flow-engine';
 import { builderTemplateFor } from '../flows/templates.js';
 import { publicTenant } from '../tenants/dto.js';
+import { COOKIE, issueSession } from './session.js';
 import { normalizePhone } from '../verification/service.js';
 
 const RESOURCE_LABEL: Record<string, string> = {
@@ -26,9 +27,7 @@ const RESOURCE_LABEL: Record<string, string> = {
   seguradora: 'Vistoriador',
 };
 
-const REFRESH_DAYS = 30;
 const DUMMY_HASH = bcrypt.hashSync('dummy-password', 11);
-const COOKIE = 'ab_refresh';
 /** força bruta numa conta: depois de N senhas erradas seguidas, a conta espera (o limite por IP é burlável com muitos IPs) */
 const MAX_FAILS = 10;
 const LOCK_SECONDS = 15 * 60;
@@ -58,26 +57,6 @@ function slugify(s: string) {
   );
 }
 
-async function issueSession(reply: FastifyReply, user: typeof schema.users.$inferSelect) {
-  const accessToken = await signAccessToken({ sub: user.id, tid: user.tenantId, role: user.role, sa: user.isSuperAdmin, ev: !!user.emailVerifiedAt });
-  const refresh = randomToken(48);
-  await db.insert(schema.refreshTokens).values({
-    userId: user.id,
-    tokenHash: sha256(refresh),
-    expiresAt: new Date(Date.now() + REFRESH_DAYS * 86400_000),
-  });
-  reply.setCookie(COOKIE, refresh, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: 'lax',
-    path: '/api/auth',
-    maxAge: REFRESH_DAYS * 86400,
-  });
-  return {
-    accessToken,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role, tenantId: user.tenantId, isSuperAdmin: user.isSuperAdmin, emailVerifiedAt: user.emailVerifiedAt, guideSeenAt: user.guideSeenAt },
-  };
-}
 
 export default async function authRoutes(app: FastifyInstance) {
   const strict = { config: { rateLimit: { max: env.AUTH_RATE_LIMIT, timeWindow: '1 minute' } } };
@@ -170,7 +149,29 @@ export default async function authRoutes(app: FastifyInstance) {
     if (!rt) throw new AppError(401, 'Sessão expirada', 'unauthorized');
     const [user] = await db.select().from(schema.users).where(eq(schema.users.id, rt.userId));
     if (!user || !user.active) throw new AppError(401, 'Usuário inativo', 'unauthorized');
+    if (rt.impersonatorId) {
+      // "Entrar na conta": continua marcada e sem passar do prazo; o Admin precisa continuar sendo Admin
+      const [adm] = await db.select().from(schema.users).where(eq(schema.users.id, rt.impersonatorId));
+      if (!adm?.active || !adm.isSuperAdmin) throw new AppError(401, 'Sessão encerrada', 'unauthorized');
+      return { ...(await issueSession(reply, user, { impersonatorId: rt.impersonatorId, expiresAt: rt.expiresAt })), impersonatedBy: { id: adm.id, name: adm.name, email: adm.email } };
+    }
     return issueSession(reply, user);
+  });
+
+  // "Entrar na conta": volta para a sessão do Admin do SaaS
+  app.post('/auth/impersonate/stop', docs({ tags: ['auth'], summary: 'Sair da conta do cliente e voltar para o Admin do SaaS', security: false }), async (req, reply) => {
+    const token = req.cookies[COOKIE];
+    if (!token) throw new AppError(401, 'Sem sessão', 'unauthorized');
+    const [rt] = await db.update(schema.refreshTokens).set({ revokedAt: new Date() }).where(and(eq(schema.refreshTokens.tokenHash, sha256(token)), isNull(schema.refreshTokens.revokedAt))).returning();
+    if (!rt?.impersonatorId) throw new AppError(400, 'Esta sessão não é de um Admin dentro da conta de um cliente.');
+    const [adm] = await db.select().from(schema.users).where(eq(schema.users.id, rt.impersonatorId));
+    if (!adm?.active || !adm.isSuperAdmin) {
+      reply.clearCookie(COOKIE, { path: '/api/auth' });
+      throw new AppError(401, 'Sessão encerrada', 'unauthorized');
+    }
+    const [u] = await db.select({ tenantId: schema.users.tenantId }).from(schema.users).where(eq(schema.users.id, rt.userId));
+    await audit(u?.tenantId ?? null, adm.id, 'admin.impersonate.stop', { userId: rt.userId });
+    return issueSession(reply, adm);
   });
 
   app.post('/auth/logout', docs({ tags: ['auth'], summary: 'Logout', security: false }), async (req, reply) => {
@@ -185,7 +186,14 @@ export default async function authRoutes(app: FastifyInstance) {
     const user = req.auth.userId
       ? (await db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, role: schema.users.role, isSuperAdmin: schema.users.isSuperAdmin, guideSeenAt: schema.users.guideSeenAt, emailVerifiedAt: schema.users.emailVerifiedAt }).from(schema.users).where(eq(schema.users.id, req.auth.userId)))[0]
       : null;
-    return { user, tenant: tenant ? publicTenant(tenant) : null };
+    const imp = req.auth.impersonatorId
+      ? (await db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email }).from(schema.users).where(eq(schema.users.id, req.auth.impersonatorId)))[0]
+      : undefined;
+    return {
+      user: user && imp ? { ...user, isSuperAdmin: false, emailVerifiedAt: user.emailVerifiedAt ?? new Date(0) } : user,
+      tenant: tenant ? publicTenant(tenant) : null,
+      ...(imp ? { impersonatedBy: imp } : {}),
+    };
   });
 
   // ---------- confirmação de e-mail ----------
@@ -244,6 +252,7 @@ export default async function authRoutes(app: FastifyInstance) {
 
   const ChangePwd = z.object({ current: z.string(), next: z.string().min(8).max(128) });
   app.post('/auth/password', { preHandler: authenticate, ...strict, ...docs({ tags: ['auth'], summary: 'Trocar senha (encerra as outras sessões e devolve uma nova)', body: ChangePwd }) }, async (req, reply) => {
+    if (req.auth.impersonatorId) throw forbidden('Dentro da conta de um cliente, o Admin não troca a senha dele.');
     const b = parse(ChangePwd, req.body);
     if (!req.auth.userId) throw forbidden();
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, req.auth.userId));
