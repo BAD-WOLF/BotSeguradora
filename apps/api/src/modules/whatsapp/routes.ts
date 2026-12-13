@@ -1,3 +1,4 @@
+import { assertPhoneVerified } from '../verification/service.js';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -58,6 +59,8 @@ export default async function whatsappRoutes(app: FastifyInstance) {
   });
 
   app.post('/instances/:id/connect', { ...admin, ...docs({ tags: ['whatsapp'], summary: 'Iniciar conexão: QR Code (evento wa:qr) ou código de pareamento (wa:pairing_code)', params: IdParams, body: Connect }) }, async (req) => {
+    // teste grátis: só conecta depois de confirmar o número (um teste grátis por número)
+    await assertPhoneVerified(req.auth.tenantId);
     const { id } = parse(IdParams, req.params);
     const b = parse(Connect, req.body ?? {});
     await own(req.auth.tenantId, id);

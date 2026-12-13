@@ -1,5 +1,7 @@
 {
   "name": "sempraberto",
+  "author": "VieiraTechnology (https://vieiratechnology.github.io/)",
+  "license": "UNLICENSED",
   "private": true,
   "version": "1.0.0",
   "description": "SaaS de atendimento e agendamento via WhatsApp (Baileys) com fluxos polimórficos em YAML/JSON",

@@ -18,10 +18,18 @@ async function shot(page: Page, name: string) {
 }
 
 test('gera os prints do guia', async ({ page, request }) => {
+  // o código de confirmação sai "pelo WhatsApp" (número da demonstração); no fim volta como estava
+  const adm = (await (await request.post('/api/auth/login', { data: { email: 'admin@sempraberto.local', password: 'admin12345' } })).json()) as { accessToken: string };
+  const AH = { authorization: `Bearer ${adm.accessToken}` };
+  const demoInst = ((await (await request.get('/api/instances', { headers: AH })).json()) as { id: string }[])[0]!.id;
+  await request.put('/api/admin/verification', { headers: AH, data: { whatsappInstanceId: demoInst } });
+  test.info().attach('aviso', { body: 'canal de verificação temporário' }).catch(() => undefined);
   // 1. cadastro (visitante)
   await page.goto('/register');
   await page.getByLabel('Nome da empresa').fill('Barbearia do Zé');
+  await page.getByLabel('Tipo do negócio').selectOption('barbearia');
   await page.getByLabel('Seu nome').fill('José Silva');
+  await page.getByLabel(/Seu WhatsApp/).fill('(71) 98405-6597');
   await page.getByLabel('E-mail').fill('barbeariadoze@gmail.com');
   await page.getByLabel(/^Senha/).fill('minhasenha123');
   await page.getByLabel('Confirme a senha').fill('minhasenha123');
@@ -31,7 +39,15 @@ test('gera os prints do guia', async ({ page, request }) => {
   await page.getByRole('button', { name: /Começar teste grátis/ }).click();
   await expect(page.getByRole('heading', { name: /Confirme o seu e-mail/ })).toBeVisible();
   await shot(page, '01b-confirmar-email');
-  await page.getByRole('button', { name: /Sair e criar a conta de novo/ }).click();
+  // 1c. confirmar o WhatsApp (a conta de verdade, com o e-mail confirmado pelo link)
+  const mails = async () => (await (await request.get('/api/dev/outbox?to=barbeariadoze@gmail.com')).json()) as { subject: string; text: string }[];
+  await expect.poll(async () => (await mails()).length).toBeGreaterThan(0);
+  const link = /verificar-email\?token=[\w-]+/.exec((await mails()).find((m) => /Confirme/.test(m.subject))!.text)![0];
+  await page.goto(`/${link}`);
+  await page.getByRole('button', { name: 'Receber o código' }).click();
+  await expect(page.getByText(/Mandamos o código/)).toBeVisible();
+  await shot(page, '01c-confirmar-whatsapp');
+  await page.getByRole('button', { name: 'Sair' }).click();
 
   // login do demo
   await page.goto('/login');
@@ -79,7 +95,7 @@ test('gera os prints do guia', async ({ page, request }) => {
   // 3. serviço
   await page.getByRole('link', { name: 'Serviços e equipe', exact: true }).click();
   await page.getByRole('button', { name: '+ Serviço' }).click();
-  await page.getByLabel('Nome', { exact: true }).fill('Corte degradê');
+  await page.getByLabel('Nome do serviço').fill('Corte degradê');
   await page.getByLabel('Preço (R$)').fill('45,00');
   await shot(page, '03-servicos');
   await page.keyboard.press('Escape');
@@ -87,7 +103,7 @@ test('gera os prints do guia', async ({ page, request }) => {
 
   // 4. equipe e horários
   await page.getByRole('button', { name: 'Editar' }).nth(services.length).click();
-  await expect(page.getByText('Expediente')).toBeVisible();
+  await expect(page.getByText('Dias e horários de trabalho')).toBeVisible();
   await shot(page, '04-equipe');
 
   // 5. robô
@@ -177,4 +193,5 @@ test('gera os prints do guia', async ({ page, request }) => {
   await expect(page.getByTestId('pix-qr')).toBeVisible();
   await shot(page, '16-fatura');
   await request.put('/api/admin/billing', { headers, data: { provider: 'manual' } });
+  await request.put('/api/admin/verification', { headers: AH, data: { whatsappInstanceId: null } });
 });

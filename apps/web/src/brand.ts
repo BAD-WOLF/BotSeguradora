@@ -14,5 +14,13 @@ export const BRAND = {
   story:
     'Sempraberto vem de "sempre aberto", o aviso do WhatsApp Business para quem atende 24 horas. É o que ele faz pelo seu negócio: o atendimento continua aberto quando você está ocupado, fora do expediente ou dormindo.',
   supportEmail: 'contato@sempraberto.com.br',
+  /** dona dos direitos autorais: aparece no rodapé do site, do painel, dos e-mails e no vídeo */
+  company: {
+    name: 'VieiraTechnology',
+    site: 'https://vieiratechnology.github.io/',
+    whatsapp: '5571984056597',
+    whatsappLabel: '(71) 98405-6597',
+    since: 2026,
+  },
   site: 'https://sempraberto.com.br',
 };

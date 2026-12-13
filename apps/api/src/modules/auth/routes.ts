@@ -16,6 +16,7 @@ import { consumeToken, sendPasswordReset, sendVerification } from './email-flows
 import { parseFlow } from '@sempraberto/flow-engine';
 import { builderTemplateFor } from '../flows/templates.js';
 import { publicTenant } from '../tenants/dto.js';
+import { normalizePhone } from '../verification/service.js';
 
 const RESOURCE_LABEL: Record<string, string> = {
   barbearia: 'Barbeiro',
@@ -40,6 +41,8 @@ const Register = z.object({
   password: z.string().min(8).max(128),
   timezone: z.string().default('America/Sao_Paulo'),
   segment: z.string().optional(),
+  /** WhatsApp do dono: confirmado depois por código, libera o teste grátis */
+  phone: z.string().max(30).optional(),
 });
 const Login = z.object({ email: z.string().max(200), password: z.string().min(1) });
 
@@ -102,7 +105,7 @@ export default async function authRoutes(app: FastifyInstance) {
         .returning();
       const [u] = await tx
         .insert(schema.users)
-        .values({ tenantId: tenant!.id, name: b.name, email, emailCanonical: canonical, passwordHash: await bcrypt.hash(b.password, 11), role: 'owner' })
+        .values({ tenantId: tenant!.id, name: b.name, email, emailCanonical: canonical, passwordHash: await bcrypt.hash(b.password, 11), role: 'owner', phone: b.phone ? normalizePhone(b.phone) : null })
         .returning();
       // já entrega o robô pronto: modelo visual do segmento + uma conexão de WhatsApp ligada a ele
       const tpl = builderTemplateFor(b.segment);

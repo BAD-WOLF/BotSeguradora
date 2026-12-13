@@ -1,3 +1,5 @@
+import { useAppConfig } from './lib/appConfig';
+import { VerifyPhonePage } from './pages/VerifyPhone';
 import OnboardingPage from './pages/Onboarding';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, StrictMode, Suspense } from 'react';
@@ -34,6 +36,7 @@ const PUBLIC_PATHS = ['/', '/como-usar'];
 /**
  * Decide o que mostrar:
  *  - visitante: página de apresentação e guia; o resto pede login
+ *  - conta nova em teste grátis: confirmar o número de WhatsApp (código no WhatsApp ou SMS)
  *  - primeiro acesso de quem manda na conta: o assistente (/comecar), que configura a empresa e testa o robô
  *  - primeiro acesso dos outros (atendentes): o "Como usar", até a pessoa concluir
  *  - demais: o painel
@@ -41,10 +44,14 @@ const PUBLIC_PATHS = ['/', '/como-usar'];
 function Shell() {
   const { user, tenant, loading } = useAuth();
   const { pathname } = useLocation();
+  const config = useAppConfig();
   if (loading) return <div className="grid h-full place-items-center text-zinc-400">Carregando…</div>;
   if (!user) return PUBLIC_PATHS.includes(pathname) ? <Outlet /> : <Navigate to="/login" replace />;
   // e-mail ainda não confirmado: nada do painel funciona até confirmar
   if (!user.emailVerifiedAt) return <VerifyEmailPending />;
+  // teste grátis: quem manda na conta confirma o WhatsApp (um teste grátis por número)
+  if (config.isLoading) return <div className="grid h-full place-items-center text-zinc-400">Carregando…</div>;
+  if (config.data?.verifyPhone && !tenant?.phoneVerifiedAt && (user.role === 'owner' || user.role === 'admin') && pathname !== '/como-usar') return <VerifyPhonePage />;
   if (!user.guideSeenAt) {
     const canSetup = (user.role === 'owner' || user.role === 'admin') && !tenant?.settings.setupDone;
     if (pathname === '/comecar' && canSetup) return <OnboardingPage />;

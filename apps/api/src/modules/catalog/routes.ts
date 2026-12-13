@@ -4,24 +4,33 @@ import { z } from 'zod';
 import { db, schema } from '../../db/client.js';
 import { authenticate, requireRole } from '../../http/auth.js';
 import { docs, IdParams, parse } from '../../http/zod.js';
-import { notFound } from '../../lib/errors.js';
+import { badRequest, notFound } from '../../lib/errors.js';
 import { assertFeature, assertWithinLimit } from '../billing/plans.js';
 import { assertMediaOwned } from '../media/service.js';
 
 /** foto: imagem enviada (media:<id>) ou URL https */
 const Image = z.string().regex(/^(media:[0-9a-fA-F-]{36}|https:\/\/\S+)$/).max(2000).nullable().optional();
 
+// duração: fixa, de tanto a tanto (a agenda reserva o maior tempo) ou nenhuma (a agenda segura durationMin)
 const Service = z.object({
   key: z.string().regex(/^[a-z0-9_-]+$/).max(40).nullable().optional(),
   name: z.string().min(1).max(80),
   description: z.string().max(500).nullable().optional(),
   image: Image,
+  durationMode: z.enum(['fixed', 'range', 'none']).default('fixed'),
   durationMin: z.number().int().min(5).max(1440),
+  durationMaxMin: z.number().int().min(5).max(1440).nullable().optional(),
   bufferMin: z.number().int().min(0).max(240).default(0),
   priceCents: z.number().int().min(0).nullable().optional(),
   active: z.boolean().default(true),
   sort: z.number().int().default(0),
 });
+const checkDuration = <T extends { durationMode?: string; durationMin?: number; durationMaxMin?: number | null }>(s: T) => {
+  if (s.durationMode === 'range' && !(s.durationMaxMin && s.durationMin && s.durationMaxMin > s.durationMin))
+    throw badRequest('Na duração "de ... a ...", o segundo tempo precisa ser maior que o primeiro');
+  if (s.durationMode && s.durationMode !== 'range') s.durationMaxMin = null;
+  return s;
+};
 const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const Resource = z.object({
   name: z.string().min(1).max(80),
@@ -50,7 +59,7 @@ export default async function catalogRoutes(app: FastifyInstance) {
     db.select().from(schema.services).where(eq(schema.services.tenantId, req.auth.tenantId)).orderBy(asc(schema.services.sort), asc(schema.services.name)),
   );
   app.post('/services', { ...admin, ...docs({ tags: ['catálogo'], summary: 'Criar serviço', body: Service }) }, async (req, reply) => {
-    const body = parse(Service, req.body);
+    const body = checkDuration(parse(Service, req.body));
     if (body.image) await assertFeature(req.auth.tenantId, 'images');
     await assertMediaOwned(req.auth.tenantId, body);
     const [s] = await db.insert(schema.services).values({ ...body, tenantId: req.auth.tenantId }).returning();
@@ -59,7 +68,7 @@ export default async function catalogRoutes(app: FastifyInstance) {
   });
   app.patch('/services/:id', { ...admin, ...docs({ tags: ['catálogo'], summary: 'Editar serviço', params: IdParams, body: Service.partial() }) }, async (req) => {
     const { id } = parse(IdParams, req.params);
-    const body = parse(Service.partial(), req.body);
+    const body = checkDuration(parse(Service.partial(), req.body));
     if (body.image) await assertFeature(req.auth.tenantId, 'images');
     await assertMediaOwned(req.auth.tenantId, body);
     const [s] = await db.update(schema.services).set(body).where(and(eq(schema.services.id, id), eq(schema.services.tenantId, req.auth.tenantId))).returning();

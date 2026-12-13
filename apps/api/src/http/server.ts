@@ -23,6 +23,8 @@ import flowRoutes from '../modules/flows/routes.js';
 import googleRoutes from '../modules/google/routes.js';
 import schedulingRoutes from '../modules/scheduling/routes.js';
 import notificationRoutes from '../modules/notifications/routes.js';
+import verificationRoutes from '../modules/verification/routes.js';
+import { verificationRequired } from '../modules/verification/service.js';
 import tenantRoutes from '../modules/tenants/routes.js';
 import businessRoutes from '../modules/business/routes.js';
 import userRoutes from '../modules/users/routes.js';
@@ -30,6 +32,7 @@ import webhookRoutes from '../modules/webhooks/routes.js';
 import whatsappRoutes from '../modules/whatsapp/routes.js';
 import mediaRoutes from '../modules/media/routes.js';
 import devOutboxRoutes from '../modules/auth/dev-outbox.js';
+import devSimulateRoutes from '../modules/auth/dev-simulate.js';
 
 export async function buildServer() {
   const app = Fastify({
@@ -77,7 +80,9 @@ export async function buildServer() {
       info: {
         title: 'Sempraberto API',
         version: '1.0.0',
-        description: 'API de atendimento e agendamento via WhatsApp. Autentique com Bearer (painel) ou X-Api-Key (integrações).',
+        description: 'API de atendimento e agendamento via WhatsApp. Autentique com Bearer (painel) ou X-Api-Key (integrações).\n\n© VieiraTechnology. Todos os direitos reservados.',
+        contact: { name: 'VieiraTechnology', url: 'https://vieiratechnology.github.io/' },
+        license: { name: 'Proprietário (VieiraTechnology)', url: 'https://vieiratechnology.github.io/' },
       },
       components: {
         securitySchemes: {
@@ -105,7 +110,7 @@ export async function buildServer() {
   });
 
   // configuração pública do painel (sem segredos). devMailbox só existe no ambiente de desenvolvimento com Mailpit
-  app.get('/api/app-config', { schema: { hide: true } }, async () => ({ devMailbox }));
+  app.get('/api/app-config', { schema: { hide: true } }, async () => ({ devMailbox, verifyPhone: await verificationRequired() }));
 
   app.get('/api/health', { schema: { hide: true } }, async () => {
     await db.execute(sql`select 1`);
@@ -122,7 +127,7 @@ export async function buildServer() {
 
   await app.register(
     async (api) => {
-      for (const r of [authRoutes, tenantRoutes, businessRoutes, userRoutes, apiKeyRoutes, whatsappRoutes, flowRoutes, catalogRoutes, schedulingRoutes, notificationRoutes, contactRoutes, googleRoutes, webhookRoutes, billingRoutes, adminRoutes, mediaRoutes, devOutboxRoutes]) {
+      for (const r of [authRoutes, tenantRoutes, businessRoutes, userRoutes, apiKeyRoutes, whatsappRoutes, flowRoutes, catalogRoutes, schedulingRoutes, notificationRoutes, verificationRoutes, contactRoutes, googleRoutes, webhookRoutes, billingRoutes, adminRoutes, mediaRoutes, devOutboxRoutes, devSimulateRoutes]) {
         await api.register(r);
       }
     },

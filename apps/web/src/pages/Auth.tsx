@@ -1,3 +1,4 @@
+import { MadeBy } from '../components/MadeBy';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ErrorText, Field, Input, Select, PasswordField } from '../components/ui';
@@ -18,6 +19,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
           <h1 className="mb-5 text-lg font-semibold">{title}</h1>
           {children}
         </div>
+        <MadeBy variant="compact" className="mt-4 text-center" />
       </div>
     </div>
   );
@@ -57,7 +59,7 @@ export function LoginPage() {
 
 export function RegisterPage() {
   const { register } = useAuth();
-  const [f, setF] = useState({ company: '', name: '', email: '', password: '', segment: 'barbearia' });
+  const [f, setF] = useState({ company: '', name: '', email: '', phone: '', password: '', segment: '' });
   const [confirm, setConfirm] = useState('');
   const mismatch = confirm !== '' && confirm !== f.password;
   const [error, setError] = useState<unknown>(null);
@@ -80,17 +82,21 @@ export function RegisterPage() {
     <Shell title="Crie sua conta">
       <form onSubmit={submit} className="space-y-4">
         <Field label="Nome da empresa"><Input required value={f.company} onChange={set('company')} /></Field>
-        <Field label="Segmento">
-          <Select value={f.segment} onChange={set('segment')}>
+        <Field label="Tipo do negócio" hint="O robô, os serviços sugeridos e os nomes do painel se adaptam ao que você escolher.">
+          <Select required value={f.segment} onChange={set('segment')} className={f.segment ? '' : 'text-zinc-500'}>
+            <option value="" disabled>Escolha o tipo do seu negócio</option>
             <option value="barbearia">Barbearia</option>
             <option value="salao">Salão de beleza / estética</option>
             <option value="restaurante">Restaurante</option>
             <option value="clinica">Clínica / consultório</option>
             <option value="seguradora">Corretora / seguradora</option>
-            <option value="outro">Outro</option>
+            <option value="outro">Outro tipo de negócio</option>
           </Select>
         </Field>
         <Field label="Seu nome"><Input required value={f.name} onChange={set('name')} /></Field>
+        <Field label="Seu WhatsApp, com DDD" hint="Vamos mandar um código para confirmar. Um teste grátis por número.">
+          <Input type="tel" inputMode="tel" autoComplete="tel" required value={f.phone} onChange={set('phone')} placeholder="(71) 98405-6597" />
+        </Field>
         <Field label="E-mail" hint={gmailProblem(f.email) ?? GMAIL_HINT}>
           <Input type="email" required value={f.email} onChange={set('email')} placeholder="seunome@gmail.com" className={gmailProblem(f.email) ? 'border-red-400' : ''} />
         </Field>
@@ -98,7 +104,7 @@ export function RegisterPage() {
         <PasswordField label="Confirme a senha" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} invalid={mismatch} />
         {mismatch && <p className="text-sm text-red-600">As senhas não são iguais.</p>}
         <ErrorText error={error} />
-        <Button className="w-full" disabled={busy || !!gmailProblem(f.email) || confirm !== f.password}>{busy ? 'Criando…' : 'Começar teste grátis'}</Button>
+        <Button className="w-full" disabled={busy || !f.segment || !!gmailProblem(f.email) || confirm !== f.password}>{busy ? 'Criando…' : 'Começar teste grátis'}</Button>
         <p className="text-center text-sm text-zinc-500">Já tem conta? <Link to="/login" className="text-brand-700 underline underline-offset-2">Entrar</Link></p>
       </form>
     </Shell>

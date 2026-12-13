@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { login } from './helpers';
+import { confirmEmail, fillRegister, login } from './helpers';
 
 // WCAG 2.1 nível AA, a referência da Lei Brasileira de Inclusão e do eMAG
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -26,9 +26,30 @@ for (const scheme of ['light', 'dark'] as const) {
       }
     });
 
+    test('conta nova: confirmar o WhatsApp e o assistente com a duração dos serviços', async ({ page }) => {
+      const email = `a11y${scheme}${Date.now()}@gmail.com`;
+      await fillRegister(page, { company: 'Acessível', name: 'Bia', email });
+      await page.getByRole('button', { name: /Começar teste grátis/ }).click();
+      await confirmEmail(page, email);
+      await expect(page.getByRole('heading', { name: 'Confirme o seu WhatsApp' })).toBeVisible();
+      await audit(page, 'confirmar WhatsApp');
+      await page.getByRole('button', { name: 'Receber o código' }).click();
+      await expect(page.getByLabel('Código de 6 números')).toBeVisible();
+      await audit(page, 'digitar o código');
+      // painel de serviço com os três jeitos de duração (pela conta de demonstração)
+      await page.context().clearCookies();
+      await login(page);
+      await page.goto('/catalog');
+      await page.getByRole('button', { name: '+ Serviço' }).click();
+      for (const mode of ['range', 'none'] as const) {
+        await page.getByLabel('Tipo de duração').selectOption(mode);
+        await audit(page, `serviço com duração ${mode}`);
+      }
+    });
+
     test('telas do painel', async ({ page }) => {
       await login(page);
-      for (const path of ['/', '/inbox', '/agenda', '/flows', '/connections', '/catalog', '/submissions', '/settings', '/planos', '/como-usar']) {
+      for (const path of ['/', '/inbox', '/agenda', '/flows', '/connections', '/catalog', '/submissions', '/settings', '/planos', '/como-usar', '/admin']) {
         await page.goto(path);
         await page.waitForLoadState('networkidle');
         // as histórias de novidades do plano podem abrir sozinhas: fecha para auditar a tela

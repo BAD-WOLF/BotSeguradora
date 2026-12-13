@@ -1,3 +1,4 @@
+import { MadeBy } from '../components/MadeBy';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -45,7 +46,7 @@ function MailboxButton({ gmail }: { gmail: string }) {
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+export function AuthCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="grid min-h-full place-items-center bg-gradient-to-br from-brand-50 to-zinc-50 p-6">
       <div className="w-full max-w-md">
@@ -57,6 +58,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
           <h1 className="mb-4 text-lg font-semibold">{title}</h1>
           {children}
         </div>
+        <MadeBy variant="compact" className="mt-4 text-center" />
       </div>
     </div>
   );
@@ -77,7 +79,7 @@ export function VerifyEmailPending() {
     },
   });
   return (
-    <Card title="Confirme o seu e-mail">
+    <AuthCard title="Confirme o seu e-mail">
       <div className="space-y-4 text-zinc-700">
         <p>
           Enviamos um link para <b>{user?.email}</b>. Abra o e-mail e toque em <b>“Confirmar meu e-mail”</b>.
@@ -92,7 +94,7 @@ export function VerifyEmailPending() {
           E-mail errado? <button className="text-brand-700 underline" onClick={() => void logout()}>Sair e criar a conta de novo</button>
         </p>
       </div>
-    </Card>
+    </AuthCard>
   );
 }
 
@@ -117,7 +119,7 @@ export function VerifyEmailPage() {
     }
   }, [token, verify]);
   return (
-    <Card title="Confirmação de e-mail">
+    <AuthCard title="Confirmação de e-mail">
       {verify.isSuccess ? (
         <p className="flex items-center gap-2 text-emerald-700"><Icon name="checkCircle" className="h-5 w-5" /> E-mail confirmado! Entrando…</p>
       ) : verify.isError ? (
@@ -128,7 +130,7 @@ export function VerifyEmailPage() {
       ) : (
         <p className="text-zinc-500">{token ? 'Confirmando…' : 'Link incompleto. Abra de novo o link do e-mail.'}</p>
       )}
-    </Card>
+    </AuthCard>
   );
 }
 
@@ -140,7 +142,7 @@ export function ForgotPasswordPage() {
     m.mutate();
   };
   return (
-    <Card title="Esqueci minha senha">
+    <AuthCard title="Esqueci minha senha">
       {m.isSuccess ? (
         <div className="space-y-3 text-zinc-700">
           <p>Se existir uma conta com <b>{email}</b>, você vai receber um e-mail com um link para criar uma senha nova. O link vale por 1 hora.</p>
@@ -155,7 +157,7 @@ export function ForgotPasswordPage() {
           <Link to="/login" className="block text-center text-sm text-zinc-500 hover:underline">Lembrei a senha</Link>
         </form>
       )}
-    </Card>
+    </AuthCard>
   );
 }
 
@@ -174,7 +176,7 @@ export function ResetPasswordPage() {
   });
   const mismatch = confirm && confirm !== password;
   return (
-    <Card title="Criar senha nova">
+    <AuthCard title="Criar senha nova">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -188,6 +190,6 @@ export function ResetPasswordPage() {
         <ErrorText error={m.error} />
         <Button className="w-full" disabled={m.isPending || password.length < 8 || !!mismatch}>Salvar senha e entrar</Button>
       </form>
-    </Card>
+    </AuthCard>
   );
 }

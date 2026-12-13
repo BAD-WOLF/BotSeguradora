@@ -1,3 +1,4 @@
+import { durationLabel } from '../modules/catalog/duration.js';
 import type { ActionResult, FlowHost, ListItem } from '@sempraberto/flow-engine';
 import { eq } from 'drizzle-orm';
 import { DateTime } from 'luxon';
@@ -43,9 +44,9 @@ export function createFlowHost(o: HostOptions): FlowHost {
             .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
             .map((s) => ({
               id: s.id,
-              label: [s.name, money(s.priceCents), `${s.durationMin} min`].filter(Boolean).join(' — '),
+              label: [s.name, money(s.priceCents), durationLabel(s)].filter(Boolean).join(' — '),
               ...(s.image ? { image: s.image } : {}),
-              meta: { name: s.name, durationMin: s.durationMin, priceCents: s.priceCents },
+              meta: { name: s.name, durationMin: s.durationMin, duration: durationLabel(s), priceCents: s.priceCents },
             }));
         }
         case 'resources': {

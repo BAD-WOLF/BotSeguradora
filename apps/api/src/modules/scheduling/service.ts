@@ -1,3 +1,4 @@
+import { reservedMinutes } from '../catalog/duration.js';
 import { and, asc, eq, gt, gte, inArray, isNull, lt, or } from 'drizzle-orm';
 import { DateTime } from 'luxon';
 import { db, schema } from '../../db/client.js';
@@ -148,7 +149,7 @@ export async function availableSlots(
       timezone: tz,
       rules: rules.get(r.id) ?? [],
       busy: busy.get(r.id) ?? [],
-      durationMin: svc.durationMin,
+      durationMin: reservedMinutes(svc),
       bufferMin: svc.bufferMin,
       stepMin: tenant.settings.slotStepMin ?? 30,
       now,
@@ -199,7 +200,7 @@ export async function createAppointment(tenantId: string, input: CreateInput) {
   const svc = await resolveService(tenantId, input);
   const start = new Date(input.start);
   if (Number.isNaN(start.getTime())) throw badRequest('Horário inválido');
-  const end = new Date(start.getTime() + svc.durationMin * 60_000);
+  const end = new Date(start.getTime() + reservedMinutes(svc) * 60_000);
 
   let resourceId = typeof input.resourceId === 'string' && input.resourceId !== 'any' ? input.resourceId : undefined;
   if (!input.force) {

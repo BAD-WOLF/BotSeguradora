@@ -32,8 +32,8 @@ export const GUIDE_STEPS: Step[] = [
     title: 'Crie sua conta',
     image: '01-cadastro.webp',
     text: [
-      'Toque em “Testar grátis”, preencha o nome da empresa, o seu nome, o seu e-mail do Gmail (@gmail.com) e uma senha.',
-      'Escolha o tipo do seu negócio (barbearia, salão, restaurante...). Com isso o robô já vem pronto, com as opções mais comuns do seu ramo.',
+      'Toque em “Testar grátis”, preencha o nome da empresa, o seu nome, o seu WhatsApp com DDD, o seu e-mail do Gmail (@gmail.com) e uma senha.',
+      'Escolha o tipo do seu negócio (barbearia, salão, restaurante, clínica...). Com isso o robô já vem pronto, com as opções mais comuns do seu ramo.',
     ],
     tip: 'Só aceitamos e-mail @gmail.com: é por ele que você confirma a conta e recupera a senha se esquecer.',
   },
@@ -45,6 +45,16 @@ export const GUIDE_STEPS: Step[] = [
       'Logo depois do cadastro, enviamos um e-mail para você. Abra o Gmail e toque em “Confirmar meu e-mail”.',
       'Não chegou? Olhe em “Promoções” e “Spam”, ou toque em “Reenviar o e-mail”. Esqueceu a senha algum dia? Na tela de entrar, toque em “Esqueci minha senha”.',
     ],
+  },
+  {
+    id: 'whatsapp-numero',
+    title: 'Confirme o seu WhatsApp',
+    image: '01c-confirmar-whatsapp.webp',
+    text: [
+      'Depois do e-mail, confirme o seu número: toque em “Receber o código” e digite os 6 números que chegarem no seu WhatsApp (ou por SMS).',
+      'É isso que libera o teste grátis. Cada número tem direito a um teste grátis.',
+    ],
+    tip: 'O código vale por 10 minutos. Não chegou? Espere um minuto e toque em “Reenviar o código”.',
   },
   {
     id: 'inicio',
