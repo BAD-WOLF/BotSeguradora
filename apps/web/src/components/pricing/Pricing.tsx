@@ -165,7 +165,8 @@ const GROUPS: [string, Row[]][] = [
 export function CompareTable({ plans }: { plans: PlanInfo[] }) {
   const cols = plans.filter((p) => p.priceCents > 0);
   return (
-    <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-surface" tabIndex={0} role="region" aria-label="Comparação dos planos">
+    // 5 colunas não cabem no celular: a tabela rola de lado dentro do quadro, e o quadro prende tudo (contain) para nada vazar da tela
+    <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-zinc-200 bg-surface [contain:inline-size_paint]" tabIndex={0} role="region" aria-label="Comparação dos planos">
       <table className="w-full text-xs sm:min-w-[620px] sm:text-sm">
         <caption className="sr-only">Comparação dos planos</caption>
         <thead>
