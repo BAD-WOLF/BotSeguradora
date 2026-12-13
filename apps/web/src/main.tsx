@@ -1,3 +1,4 @@
+import { ImpersonationBar } from './components/ImpersonationBar';
 import { useAppConfig } from './lib/appConfig';
 import { VerifyPhonePage } from './pages/VerifyPhone';
 import OnboardingPage from './pages/Onboarding';
@@ -27,6 +28,7 @@ const ConnectionsPage = lazy(() => import('./pages/Connections'));
 const CatalogPage = lazy(() => import('./pages/Catalog'));
 const AgendaPage = lazy(() => import('./pages/Agenda'));
 const AdminPage = lazy(() => import('./pages/Admin'));
+const AdminTenantPage = lazy(() => import('./pages/AdminTenant'));
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1, staleTime: 10_000 } } });
 
@@ -42,11 +44,28 @@ const PUBLIC_PATHS = ['/', '/como-usar'];
  *  - demais: o painel
  */
 function Shell() {
-  const { user, tenant, loading } = useAuth();
+  const { user, tenant, loading, impersonatedBy } = useAuth();
   const { pathname } = useLocation();
   const config = useAppConfig();
   if (loading) return <div className="grid h-full place-items-center text-zinc-400">Carregando…</div>;
   if (!user) return PUBLIC_PATHS.includes(pathname) ? <Outlet /> : <Navigate to="/login" replace />;
+  // Admin do SaaS dentro da conta de um cliente: vai direto ao painel, sem as etapas de primeiro acesso dele
+  if (impersonatedBy) {
+    return (
+      <div className="flex h-full flex-col">
+        <ImpersonationBar />
+        <div className="min-h-0 flex-1 overflow-auto">
+          {pathname === '/comecar' ? (
+            <OnboardingPage />
+          ) : (
+            <UpsellProvider>
+              <Layout />
+            </UpsellProvider>
+          )}
+        </div>
+      </div>
+    );
+  }
   // e-mail ainda não confirmado: nada do painel funciona até confirmar
   if (!user.emailVerifiedAt) return <VerifyEmailPending />;
   // teste grátis: quem manda na conta confirma o WhatsApp (um teste grátis por número)
@@ -103,6 +122,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="planos" element={<PlansPage />} />
               <Route path="planos/fatura/:id" element={<InvoicePage />} />
               <Route path="admin" element={<AdminPage />} />
+              <Route path="admin/empresas/:id" element={<AdminTenantPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

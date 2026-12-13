@@ -11,13 +11,14 @@ import { useAuth } from '../lib/auth';
 import type { Usage, User } from '../lib/types';
 import { usePlan } from '../lib/plans';
 import { FeatureGate, LockedFeature } from '../components/upsell/Upsell';
+import { GoogleSetup } from '../components/GoogleSetup';
 
 const tabs = [['company', 'Empresa'], ['google', 'Google Agenda'], ['team', 'Equipe'], ['api', 'Integrações (para programadores)'], ['plan', 'Plano'], ['account', 'Minha conta']] as const;
 type Tab = (typeof tabs)[number][0];
 
 export default function SettingsPage() {
   const [params] = useSearchParams();
-  const [tab, setTab] = useState<Tab>(params.get('google') ? 'google' : params.get('aba') === 'plano' ? 'plan' : 'company');
+  const [tab, setTab] = useState<Tab>(params.get('google') || params.get('aba') === 'google' ? 'google' : params.get('aba') === 'plano' ? 'plan' : 'company');
   return (
     <>
       <PageHeader title="Configurações" />
@@ -169,37 +170,7 @@ function Company() {
 }
 
 function Google({ status }: { status: string | null }) {
-  const qc = useQueryClient();
-  const s = useQuery({ queryKey: ['google'], queryFn: () => api<{ available: boolean; connected: boolean; email: string | null; defaultCalendarId: string | null }>('/google/status') });
-  const cals = useQuery({ enabled: !!s.data?.connected, queryKey: ['google-cals'], queryFn: () => api<{ id: string; name: string; primary: boolean }[]>('/google/calendars') });
-  const connect = useMutation({ mutationFn: () => api<{ url: string }>('/google/connect', { method: 'POST' }), onSuccess: (r) => (window.location.href = r.url) });
-  const disconnect = useMutation({ mutationFn: () => api('/google', { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['google'] }) });
-  const setDef = useMutation({ mutationFn: (id: string) => api('/google', { method: 'PATCH', body: { defaultCalendarId: id } }), onSuccess: () => qc.invalidateQueries({ queryKey: ['google'] }) });
-  return (
-    <Card title="Google Agenda">
-      {status === 'ok' && <div className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">Conta Google conectada!</div>}
-      {status === 'norefresh' && <div className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">O Google não liberou acesso offline. Remova o app em myaccount.google.com/permissions e conecte de novo.</div>}
-      {!s.data?.available ? (
-        <p className="text-sm text-zinc-500">O Google Agenda ainda não foi liberado nesta plataforma. Quem administra o Sempraberto ativa em Admin do SaaS {'>'} Google Agenda, e esta tela passa a funcionar na hora.</p>
-      ) : s.data.connected ? (
-        <div className="space-y-4 text-sm">
-          <p>Conectado como <b>{s.data.email}</b>. Cada agendamento vira um evento; eventos nas agendas próprias de cada profissional bloqueiam horários.</p>
-          <Field label="Agenda padrão">
-            <Select value={s.data.defaultCalendarId ?? 'primary'} onChange={(e) => setDef.mutate(e.target.value)} className="max-w-sm">
-              {cals.data?.map((c) => <option key={c.id} value={c.id}>{c.name}{c.primary ? ' (principal)' : ''}</option>)}
-            </Select>
-          </Field>
-          <Button variant="secondary" onClick={() => disconnect.mutate()}>Desconectar</Button>
-        </div>
-      ) : (
-        <div className="space-y-3 text-sm">
-          <p>Conecte sua conta Google para que os agendamentos apareçam automaticamente no Google Agenda.</p>
-          <ErrorText error={connect.error} />
-          <Button onClick={() => connect.mutate()}>Conectar com Google</Button>
-        </div>
-      )}
-    </Card>
-  );
+  return <GoogleSetup status={status} />;
 }
 
 function Team() {
