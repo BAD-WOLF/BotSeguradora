@@ -1,6 +1,6 @@
 import { durationLabel } from '../lib/duration';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Badge, Button, cx, Empty, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea } from '../components/ui';
 import { api } from '../lib/api';
@@ -222,6 +222,7 @@ export default function AgendaPage() {
                   <span className="text-base font-bold tabular-nums">{time(a.startsAt)}</span>
                   <span className="font-medium">{a.contactName ?? 'Cliente'}</span>
                   <span className="text-zinc-700">{a.service} · com {a.resource}</span>
+                  {(a.notes || a.answers?.length) && <span className="w-full text-xs text-zinc-700">{[...(a.answers ?? []).map((x) => x.value), a.notes].filter(Boolean).join(' · ')}</span>}
                   <span className="ml-auto flex items-center gap-2">
                     {fresh.has(a.id) && <Badge color="red">novo</Badge>}
                     <Badge color={statusMap[a.status][1]}>{statusMap[a.status][0]}</Badge>
@@ -251,7 +252,13 @@ function Details({ appt, onClose }: { appt: Appointment; onClose: () => void }) 
         <dt className="text-zinc-500">Serviço</dt><dd>{appt.service}</dd>
         <dt className="text-zinc-500">Com</dt><dd>{appt.resource}</dd>
         {appt.partySize && <><dt className="text-zinc-500">Pessoas</dt><dd>{appt.partySize}</dd></>}
-        {appt.notes && <><dt className="text-zinc-500">Obs.</dt><dd>{appt.notes}</dd></>}
+        {appt.answers?.map((a, i) => (
+          <Fragment key={i}>
+            <dt className="text-zinc-500">{a.label.replace(/[?:]+$/, '')}</dt>
+            <dd>{a.value}</dd>
+          </Fragment>
+        ))}
+        {appt.notes && <><dt className="text-zinc-500">Observação</dt><dd className="whitespace-pre-line">{appt.notes}</dd></>}
         <dt className="text-zinc-500">Status</dt><dd><Badge color={statusMap[appt.status][1]}>{statusMap[appt.status][0]}</Badge></dd>
         <dt className="text-zinc-500">Origem</dt><dd>{appt.source}{appt.googleEventId && ' · no Google Agenda'}</dd>
       </dl>

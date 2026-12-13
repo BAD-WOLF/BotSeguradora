@@ -1,27 +1,35 @@
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { FEATURE_INFO, PLAN_ORDER, usePlan, usePlans, type Feature, type PlanInfo } from '../../lib/plans';
 import { Icon } from '../icons';
-import { LogoMark } from '../Logo';
 import { cx } from '../ui';
-import type { StoryId, StoryItem } from './StoryViewer';
+import { minutes, PlanShowcase, usePlanVideo, VideoThumb } from './PlanShowcase';
 
-// as histórias (cenas animadas) só carregam quando alguém abre
-const StoryViewer = lazy(() => import('./StoryViewer').then((m) => ({ default: m.StoryViewer })));
+/** Recursos que um plano de cima traz; cada um é um capítulo do vídeo desse plano. */
+export type StoryId = 'images' | 'reminders' | 'googleCalendar' | 'forms' | 'apiAccess' | 'multiNumbers';
+export interface StoryItem {
+  id: StoryId;
+  plan: PlanInfo;
+}
 
-/** Ordem das histórias: primeiro o que mais pesa no dia a dia de quem está no plano de entrada. */
+/** Ordem: primeiro o que mais pesa no dia a dia de quem está no plano de entrada. */
 const ORDER: StoryId[] = ['images', 'reminders', 'googleCalendar', 'forms', 'multiNumbers', 'apiAccess'];
 
 interface Ctx {
-  /** histórias que o plano atual ainda não tem (vazio no plano mais alto) */
+  /** recursos que o plano atual ainda não tem, cada um com o plano que traz */
   items: StoryItem[];
-  /** abre as histórias; com `focus`, começa pela do recurso que a pessoa tentou usar */
+  /** o plano logo acima do atual (o vídeo que a vitrine mostra) */
+  next: PlanInfo | null;
+  /** abre a vitrine do próximo plano; com `focus`, no plano e no capítulo do recurso que a pessoa tentou usar */
   open: (focus?: StoryId) => void;
+  /** abre o vídeo de um plano qualquer (aba Planos) */
+  watch: (planId: string, chapter?: string) => void;
+  /** a vitrine do próximo plano ainda não foi vista */
   unseen: number;
 }
 
-const UpsellCtx = createContext<Ctx>({ items: [], open: () => {}, unseen: 0 });
+const UpsellCtx = createContext<Ctx>({ items: [], next: null, open: () => {}, watch: () => {}, unseen: 0 });
 export const useUpsell = () => useContext(UpsellCtx);
 
 const read = (k: string): string[] => {
@@ -44,9 +52,9 @@ export function UpsellProvider({ children }: { children: ReactNode }) {
   const { plan, limits, data } = usePlan();
   const plans = usePlans();
   const navigate = useNavigate();
-  const [state, setState] = useState<{ start: number } | null>(null);
-  const seenKey = `sempraberto:stories:seen:${tenant?.id ?? 'x'}`;
-  const welcomeKey = `sempraberto:stories:welcome:${tenant?.id ?? 'x'}:${plan}`;
+  const [state, setState] = useState<{ plan: string; chapter?: string } | null>(null);
+  const seenKey = `sempraberto:vitrine:vista:${tenant?.id ?? 'x'}`;
+  const welcomeKey = `sempraberto:vitrine:boas-vindas:${tenant?.id ?? 'x'}:${plan}`;
   const [seen, setSeen] = useState<string[]>(() => read(seenKey));
   useEffect(() => setSeen(read(seenKey)), [seenKey]);
 
@@ -64,31 +72,15 @@ export function UpsellProvider({ children }: { children: ReactNode }) {
     return out;
   }, [data, plans.data, plan, limits]);
 
-  const open = useCallback(
-    (focus?: StoryId) => {
-      if (!items.length) {
-        navigate('/planos');
-        return;
-      }
-      const k = focus ? items.findIndex((it) => it.id === focus) : -1;
-      setState({ start: k >= 0 ? k : 0 });
-    },
-    [items, navigate],
-  );
-
-  // quem acabou de entrar no plano de entrada vê, uma vez, o que o plano de cima faz
-  useEffect(() => {
-    if (plan !== 'starter' || !items.length || state) return;
-    if (read(welcomeKey).length) return;
-    const t = window.setTimeout(() => {
-      write(welcomeKey, ['shown']);
-      setState({ start: 0 });
-    }, 900);
-    return () => window.clearTimeout(t);
-  }, [plan, items.length, welcomeKey, state]);
+  // o plano logo acima; o teste grátis já tem os recursos do Profissional, então o próximo é o de cima dele
+  const next = useMemo<PlanInfo | null>(() => {
+    if (!data || !plans.data) return null;
+    const rank = plan === 'trial' ? PLAN_ORDER.indexOf('pro') : PLAN_ORDER.indexOf(plan);
+    return plans.data.find((p) => PLAN_ORDER.indexOf(p.id) === rank + 1) ?? null;
+  }, [data, plans.data, plan]);
 
   const markSeen = useCallback(
-    (id: StoryId) => {
+    (id: string) => {
       setSeen((cur) => {
         if (cur.includes(id)) return cur;
         const nxt = [...cur, id];
@@ -99,42 +91,72 @@ export function UpsellProvider({ children }: { children: ReactNode }) {
     [seenKey],
   );
 
-  const unseen = items.filter((it) => !seen.includes(it.id)).length;
+  const watch = useCallback(
+    (planId: string, chapter?: string) => {
+      setState({ plan: planId, chapter });
+      markSeen(planId);
+    },
+    [markSeen],
+  );
+  const open = useCallback(
+    (focus?: StoryId) => {
+      const target = focus ? (items.find((it) => it.id === focus)?.plan ?? next) : next;
+      if (!target) {
+        navigate('/planos');
+        return;
+      }
+      watch(target.id, focus);
+    },
+    [items, next, navigate, watch],
+  );
+
+  // quem acabou de entrar no plano de entrada vê, uma vez, o vídeo do plano de cima
+  useEffect(() => {
+    if (plan !== 'starter' || !next || state) return;
+    if (read(welcomeKey).length) return;
+    const t = window.setTimeout(() => {
+      write(welcomeKey, ['shown']);
+      watch(next.id);
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [plan, next, welcomeKey, state, watch]);
+
+  const unseen = next && !seen.includes(next.id) ? 1 : 0;
+  const shown = state ? plans.data?.find((p) => p.id === state.plan) : undefined;
 
   return (
-    <UpsellCtx.Provider value={{ items, open, unseen }}>
+    <UpsellCtx.Provider value={{ items, next, open, watch, unseen }}>
       {children}
-      {state && items.length > 0 && (
-        <Suspense fallback={null}>
-        <StoryViewer
-          items={items}
-          start={state.start}
-          onSeen={markSeen}
+      {shown && (
+        <PlanShowcase
+          plan={shown}
+          chapter={state?.chapter}
+          current={shown.id === plan}
           onClose={() => setState(null)}
           onChoose={(p) => {
             setState(null);
             navigate(`/planos?plano=${p.id}`);
           }}
         />
-        </Suspense>
       )}
     </UpsellCtx.Provider>
   );
 }
 
-/** Anel do Status: aparece no menu lateral enquanto houver algo a mostrar. Colorido = novidade não vista. */
+/** Menu lateral: a capa do vídeo do próximo plano. "Novo" enquanto não foi visto. */
 export function StatusRing({ className }: { className?: string }) {
-  const { items, open, unseen } = useUpsell();
-  if (!items.length) return null;
-  const next = items[0]!.plan.name;
+  const { next, open, unseen } = useUpsell();
+  const v = usePlanVideo(next?.id);
+  if (!next) return null;
   return (
-    <button type="button" onClick={() => open()} className={cx('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-zinc-100', className)}>
-      <span className={cx('rounded-full p-[2.5px]', unseen ? 'bg-[conic-gradient(var(--color-accent-500),var(--color-brand-500),var(--color-accent-500))]' : 'bg-zinc-300')}>
-        <span className="block rounded-full bg-surface p-[2px]"><LogoMark className="h-7 w-7 rounded-full" /></span>
-      </span>
+    <button type="button" onClick={() => open()} className={cx('flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-zinc-100', className)} data-testid="proximo-plano">
+      <VideoThumb plan={next.id} className="h-10 w-16 shrink-0" />
       <span className="min-w-0 leading-tight">
-        <span className="block text-sm font-semibold">Veja o {next}</span>
-        <span className="block truncate text-xs text-zinc-500">{unseen ? `${unseen} ${unseen === 1 ? 'novidade' : 'novidades'} para você` : 'Ver de novo'}</span>
+        <span className="flex items-center gap-1.5 text-sm font-semibold">
+          Veja o {next.name}
+          {unseen > 0 && <span className="rounded bg-red-600 px-1 text-[10px] font-bold uppercase text-white">novo</span>}
+        </span>
+        <span className="block truncate text-xs text-zinc-600">funcionando{v.data ? ` · ${minutes(v.data.duration)}` : ''}</span>
       </span>
     </button>
   );
@@ -179,30 +201,30 @@ export function LockedFeature({ feature, compact }: { feature: Feature; compact?
   );
 }
 
-/** Faixa de "Status" na página inicial: um círculo por recurso do plano de cima, como a aba Status do WhatsApp. */
+/** Início: o vídeo do próximo plano, com os capítulos para pular direto ao que interessa. */
 export function StatusStrip() {
-  const { items, open } = useUpsell();
-  if (!items.length) return null;
-  const target = items[0]!.plan;
+  const { next, open, watch } = useUpsell();
+  const v = usePlanVideo(next?.id);
+  if (!next) return null;
   return (
-    <section aria-label={`Recursos do plano ${target.name}`} className="rounded-2xl border border-zinc-200 bg-surface p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="text-sm font-semibold">O que mais o Sempraberto pode fazer por você</div>
-        <button type="button" onClick={() => open()} className="text-sm font-semibold text-accent-600 hover:underline">Ver tudo</button>
-      </div>
-      <div className="flex gap-4 overflow-x-auto pb-1">
-        {items.map((it) => {
-          const icon = it.id === 'multiNumbers' ? 'phone' : it.id === 'apiAccess' ? 'code' : FEATURE_INFO[it.id].icon;
-          const label = it.id === 'multiNumbers' ? 'Vários números' : it.id === 'apiAccess' ? 'API' : FEATURE_INFO[it.id].label;
-          return (
-            <button key={it.id} type="button" onClick={() => open(it.id)} className="flex w-20 shrink-0 flex-col items-center gap-1.5 text-center">
-              <span className="rounded-full bg-[conic-gradient(var(--color-accent-500),var(--color-brand-500),var(--color-accent-500))] p-[2.5px]">
-                <span className="grid h-14 w-14 place-items-center rounded-full bg-surface text-brand-700 ring-2 ring-surface"><Icon name={icon} className="h-6 w-6" /></span>
-              </span>
-              <span className="text-[11px] leading-tight text-zinc-600">{label}</span>
-            </button>
-          );
-        })}
+    <section aria-labelledby="proximo-plano-titulo" className="rounded-2xl border border-zinc-200 bg-surface p-4" data-testid="vitrine-inicio">
+      <div className="flex flex-col gap-4 sm:flex-row">
+        <button type="button" onClick={() => open()} className="shrink-0" aria-label={`Assistir o plano ${next.name} funcionando`}>
+          <VideoThumb plan={next.id} className="aspect-[16/10] w-full sm:w-56" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h2 id="proximo-plano-titulo" className="text-sm font-semibold">
+            Veja o plano {next.name} funcionando{v.data ? <span className="font-normal text-zinc-600"> · {minutes(v.data.duration)}</span> : null}
+          </h2>
+          <p className="mt-0.5 text-sm text-zinc-600">{next.audience}. Toque no que quer ver:</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(v.data?.chapters ?? []).map((c) => (
+              <button key={c.id} type="button" onClick={() => watch(next.id, c.id)} className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-3 py-1 text-xs font-medium text-zinc-800 hover:border-brand-500 hover:bg-brand-50">
+                <Icon name="play" className="h-3 w-3 text-brand-700" /> {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

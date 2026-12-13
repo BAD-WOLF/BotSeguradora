@@ -1,170 +1,13 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { expect, test, type Locator, type Page, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type WebSocketRoute } from '@playwright/test';
 import QRCode from 'qrcode';
+import { click, Film, OVERLAY, point, type } from './film';
 
 /*
- * Vídeo tutorial: do cadastro ao robô funcionando, gravado no painel de verdade.
- * A tela é filmada quadro a quadro (JPEG) pelo próprio Chrome; o ffmpeg junta tudo em MP4.
- * As legendas aparecem na tela e também vão para um arquivo .vtt (leitor de tela e legenda do player).
+ * Vídeo tutorial do "Como usar": do cadastro ao robô funcionando, gravado no painel de verdade.
  * O QR Code do final é um código de exemplo: o WhatsApp de verdade só gera o código para quem vai ler na hora.
  */
 
 const OUT = new URL('../public/como-usar/', import.meta.url).pathname;
-const W = 1280;
-const H = 800;
-/** faixa da legenda, abaixo do painel: a legenda nunca cobre um botão */
-const BAND = 80;
-
-interface Cue { start: number; end: number; text: string }
-
-/** Cursor visível, anel de clique e barra de legenda, desenhados por cima do painel. */
-const OVERLAY = `
-(() => {
-  const css = \`
-    #tt-cursor{position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;width:26px;height:26px;transform:translate(-3px,-2px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-    .tt-ring{position:fixed;z-index:2147483646;pointer-events:none;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #f59e0b;animation:tt-ring .55s ease-out forwards}
-    @keyframes tt-ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.25);opacity:0}}
-    #root{height:calc(100vh - ${BAND}px)!important;overflow:auto!important}
-    #tt-cap{position:fixed;left:0;right:0;bottom:0;height:${BAND}px;z-index:2147483645;pointer-events:none;display:flex;flex-direction:column;justify-content:center;
-      background:#0f172a;color:#fff;font:600 20px/1.3 Inter,system-ui,sans-serif;padding:0 40px;text-align:center;border-top:3px solid #14b8a6}
-    #tt-cap small{display:block;font:700 12px/1.2 Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#5eead4;margin-bottom:5px}
-    #tt-card{position:fixed;inset:0;z-index:2147483644;display:grid;place-items:center;background:linear-gradient(135deg,#0f766e,#134e4a);color:#fff;font-family:Inter,system-ui,sans-serif;text-align:center}
-    #tt-card h1{font-size:46px;font-weight:800;margin:0 0 14px}
-    #tt-card p{font-size:22px;opacity:.9;margin:0}
-  \`;
-  const boot = () => {
-    if (document.getElementById('tt-cursor')) return;
-    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-    const c = document.createElement('div'); c.id = 'tt-cursor';
-    c.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M3 2l7.5 19 2.6-7.6L21 11z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-    document.body.appendChild(c);
-    const pos = JSON.parse(sessionStorage.getItem('tt-pos') || '[640,360]');
-    c.style.left = pos[0] + 'px'; c.style.top = pos[1] + 'px';
-    addEventListener('mousemove', (e) => { c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; sessionStorage.setItem('tt-pos', JSON.stringify([e.clientX, e.clientY])); }, true);
-    addEventListener('mousedown', (e) => { const r = document.createElement('div'); r.className = 'tt-ring'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.appendChild(r); setTimeout(() => r.remove(), 600); }, true);
-    const cap = sessionStorage.getItem('tt-cap'); window.__ttCaption(...(cap ? JSON.parse(cap) : ['', '']));
-  };
-  window.__ttCaption = (step, text) => {
-    sessionStorage.setItem('tt-cap', JSON.stringify([step, text]));
-    let el = document.getElementById('tt-cap');
-    if (!el) { el = document.createElement('div'); el.id = 'tt-cap'; document.body.appendChild(el); }
-    el.innerHTML = text ? (step ? '<small>' + step + '</small>' : '') + '<div>' + text + '</div>' : '';
-  };
-  window.__ttCard = (title, sub) => {
-    let el = document.getElementById('tt-card');
-    if (!title) { el?.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.id = 'tt-card'; document.body.appendChild(el); }
-    el.innerHTML = '<div><h1>' + title + '</h1><p>' + sub + '</p></div>';
-  };
-  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', boot); else boot();
-})();
-`;
-
-class Film {
-  frames: { file: string; t: number }[] = [];
-  cues: Cue[] = [];
-  dir = mkdtempSync(join(tmpdir(), 'tutorial-'));
-  private n = 0;
-  private open: { start: number; text: string } | null = null;
-  private steps = 0;
-  constructor(private page: Page, private total: number) {}
-
-  async start() {
-    const cdp = await this.page.context().newCDPSession(this.page);
-    cdp.on('Page.screencastFrame', (f) => {
-      const file = join(this.dir, `f${String(++this.n).padStart(5, '0')}.jpg`);
-      writeFileSync(file, Buffer.from(f.data, 'base64'));
-      this.frames.push({ file, t: f.metadata.timestamp ?? Date.now() / 1000 });
-      void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
-    });
-    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
-    return cdp;
-  }
-
-  private now() {
-    return Date.now() / 1000;
-  }
-
-  /** Legenda na tela. step=true conta um passo novo ("Passo 3 de 9"). */
-  async say(text: string, opts: { step?: boolean; hold?: number } = {}) {
-    if (opts.step) this.steps++;
-    const label = this.steps ? `Passo ${this.steps} de ${this.total}` : '';
-    this.closeCue();
-    this.open = { start: this.now(), text: text.replace(/<[^>]+>/g, '') };
-    await this.page.evaluate(([s, t]) => (window as unknown as { __ttCaption: (a: string, b: string) => void }).__ttCaption(s!, t!), [label, text]);
-    await this.page.waitForTimeout(opts.hold ?? 2200);
-  }
-
-  async card(title: string, sub: string, hold = 3500) {
-    this.closeCue();
-    this.open = { start: this.now(), text: `${title}. ${sub}` };
-    await this.page.evaluate(([a, b]) => (window as unknown as { __ttCard: (a: string, b: string) => void }).__ttCard(a!, b!), [title, sub]);
-    await this.page.waitForTimeout(hold);
-  }
-
-  async hideCard() {
-    await this.page.evaluate(() => (window as unknown as { __ttCard: (a: string) => void }).__ttCard(''));
-  }
-
-  closeCue() {
-    if (this.open) this.cues.push({ ...this.open, end: this.now() });
-    this.open = null;
-  }
-
-  /** Junta os quadros (cada um dura até o próximo) em MP4 a 30 quadros por segundo, mais a capa e as legendas. */
-  render(name: string) {
-    this.closeCue();
-    const t0 = this.frames[0]!.t;
-    const end = this.now();
-    const list = this.frames
-      .map((f, i) => `file '${f.file}'\nduration ${Math.max(0.001, (this.frames[i + 1]?.t ?? end) - f.t).toFixed(4)}`)
-      .join('\n');
-    writeFileSync(join(this.dir, 'list.txt'), `${list}\nfile '${this.frames.at(-1)!.file}'\n`);
-    mkdirSync(OUT, { recursive: true });
-    const tmp = join(this.dir, 'out.mp4');
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(this.dir, 'list.txt'),
-      '-vf', `fps=30,scale=${W}:${H}:flags=lanczos,format=yuv420p`, '-c:v', 'libx264', '-crf', '24', '-preset', 'veryfast',
-      '-tune', 'stillimage', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp]);
-    renameSync(tmp, `${OUT}${name}.mp4`);
-    // capa: o quadro do assistente pronto, com o teste do robô
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(this.posterAt ?? 1), '-i', `${OUT}${name}.mp4`, '-frames:v', '1', '-q:v', '4', `${OUT}${name}.jpg`]);
-    const ts = (s: number) => {
-      const v = Math.max(0, s - t0);
-      const h = Math.floor(v / 3600), m = Math.floor((v % 3600) / 60), sec = (v % 60).toFixed(3).padStart(6, '0');
-      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${sec}`;
-    };
-    const vtt = this.cues.filter((c) => c.text).map((c, i) => `${i + 1}\n${ts(c.start)} --> ${ts(c.end)}\n${c.text}\n`).join('\n');
-    writeFileSync(`${OUT}${name}.vtt`, `WEBVTT\n\n${vtt}`);
-    return end - t0;
-  }
-
-  posterAt: number | null = null;
-  markPoster() {
-    this.posterAt = this.now() - (this.frames[0]?.t ?? this.now());
-  }
-}
-
-/** Leva o cursor até o elemento com movimento suave, como uma pessoa faria. */
-async function point(page: Page, el: Locator) {
-  await el.scrollIntoViewIfNeeded();
-  const b = (await el.boundingBox())!;
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 22 });
-  await page.waitForTimeout(250);
-}
-async function click(page: Page, el: Locator) {
-  await point(page, el);
-  await el.click();
-  await page.waitForTimeout(500);
-}
-async function type(page: Page, el: Locator, text: string, clear = false) {
-  await click(page, el);
-  if (clear) await el.fill('');
-  await el.pressSequentially(text, { delay: 45 });
-  await page.waitForTimeout(300);
-}
 
 test('grava o vídeo tutorial', async ({ page, request }) => {
   const email = `barbeariadoze${Date.now()}@gmail.com`;
@@ -200,7 +43,7 @@ test('grava o vídeo tutorial', async ({ page, request }) => {
   const demoInstance = ((await (await request.get('/api/instances', { headers: A })).json()) as { id: string }[])[0]!.id;
   await request.put('/api/admin/verification', { headers: A, data: { whatsappInstanceId: demoInstance } });
 
-  const film = new Film(page, 8);
+  const film = new Film(page, 9);
   try {
     await page.goto('/');
     await page.waitForTimeout(800);
@@ -296,8 +139,26 @@ test('grava o vídeo tutorial', async ({ page, request }) => {
     await film.say('Os seus preços, com a duração fixa, a faixa e o serviço sem duração.', { hold: 2600 });
     await send('4', 2200);
 
-    // 7. WhatsApp
-    await click(page, page.getByRole('button', { name: 'Conectar meu WhatsApp' }));
+    // 7. perguntas antes de confirmar (opcional): observação e pergunta do negócio
+    await click(page, page.getByRole('button', { name: 'Ir para o painel' }));
+    await page.getByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)/ }).waitFor();
+    await film.say('Quer saber algo do cliente antes de marcar? Em <b>Robô de atendimento</b>, abra o <b>Agendar horário</b>.', { step: true, hold: 1200 });
+    await click(page, page.getByRole('complementary').getByRole('link', { name: 'Robô de atendimento' }));
+    await click(page, page.getByTitle('O que acontece quando o cliente escolhe').first());
+    const notes = page.getByRole('switch', { name: /Pedir uma observação/ });
+    await notes.scrollIntoViewIfNeeded();
+    await film.say('Em <b>Perguntas antes de confirmar</b>: ligue a observação e escreva o que o robô pergunta.', { hold: 600 });
+    await click(page, notes);
+    await type(page, page.getByLabel('O que o robô pergunta'), 'Quer avisar algo ao barbeiro? Ex.: o tipo de corte.');
+    await film.say('E acrescente perguntas suas. As respostas ficam guardadas no agendamento.', { hold: 600 });
+    await click(page, page.getByRole('button', { name: 'É a sua primeira vez aqui?' }));
+    await page.waitForTimeout(800);
+    await click(page, page.getByRole('button', { name: 'Salvar', exact: true }).first());
+    await expect(page.getByText('Tudo salvo')).toBeVisible();
+    await page.waitForTimeout(800);
+
+    // 8. WhatsApp
+    await click(page, page.getByRole('complementary').getByRole('link', { name: 'Meu WhatsApp' }));
     await film.say('Agora conecte o seu WhatsApp: toque em <b>Conectar</b> e depois em <b>Gerar QR Code</b>.', { step: true, hold: 1400 });
     await click(page, page.getByRole('button', { name: 'Conectar', exact: true }));
     await click(page, page.getByRole('button', { name: 'Gerar QR Code' }));
@@ -322,7 +183,7 @@ test('grava o vídeo tutorial', async ({ page, request }) => {
     const close = page.getByRole('dialog').getByRole('button', { name: /Fechar/ });
     if (await close.isVisible()) await click(page, close);
 
-    // 8. um cliente agenda sozinho pelo WhatsApp
+    // 9. um cliente agenda sozinho pelo WhatsApp
     await film.say('Pronto. Agora veja um cliente mandando mensagem no seu WhatsApp: o robô responde e agenda sozinho.', { step: true, hold: 1200 });
     await click(page, page.getByRole('complementary').getByRole('link', { name: /^Conversas/ }));
     const customer = async (text: string, hold = 2300) => {
@@ -337,22 +198,28 @@ test('grava o vídeo tutorial', async ({ page, request }) => {
     await click(page, conv.getByRole('button'));
     await film.say('O cliente Marcos escolhe: agendar, o serviço, o barbeiro, o dia e o horário.', { hold: 600 });
     for (const t of ['1', '1', '3', '1', '3']) await customer(t, 2100);
-    await film.say('Ele confirma, e o horário já fica marcado. A conversa ganha a marcação <b>Agendou pelo robô</b>.', { hold: 400 });
+    await film.say('Depois, o robô faz as suas perguntas: a primeira vez dele e a observação.', { hold: 400 });
+    await customer('sim', 2200);
+    await customer('Degradê, máquina 2 dos lados', 2800);
+    await film.say('No resumo, ele confere tudo, com as respostas, e confirma. O horário já fica marcado.', { hold: 400 });
     await customer('1', 3400);
     await expect(page.getByTestId('marca-agendamento').first()).toBeVisible();
     await film.say('A bolinha vermelha em <b>Agenda</b> avisa que chegou agendamento novo. Toque nela.', { hold: 2600 });
     await click(page, page.getByRole('complementary').getByRole('link', { name: /^Agenda/ }));
     await expect(page.getByTestId('agenda-mes')).toBeVisible();
-    await film.say('Aqui está, no mês inteiro, marcado como <b>novo</b>. Ninguém precisou responder nada.', { hold: 3400 });
-    await page.mouse.wheel(0, 500);
-    await page.waitForTimeout(2200);
+    await film.say('Aqui está, no mês inteiro, marcado como <b>novo</b>. Ninguém precisou responder nada.', { hold: 2600 });
+    await click(page, page.getByTestId('agenda-mes').getByRole('button', { name: /Marcos/ }).first());
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await film.say('E nos detalhes do horário estão as respostas do cliente e a observação.', { hold: 3600 });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(600);
 
     await page.evaluate(() => (window as unknown as { __ttCaption: (a: string, b: string) => void }).__ttCaption('', ''));
     film.closeCue();
     await film.card('Pronto! O robô já atende e agenda sozinho.', 'Sempraberto é um produto VieiraTechnology · vieiratechnology.github.io · WhatsApp (71) 98405-6597', 5200);
 
     await cdp.send('Page.stopScreencast');
-    const secs = film.render('tutorial');
+    const secs = film.render('tutorial', OUT);
     console.log(`vídeo: ${secs.toFixed(1)} s, ${film.frames.length} quadros, ${film.cues.length} legendas`);
   } finally {
     // volta a configuração da plataforma como estava

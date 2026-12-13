@@ -73,6 +73,7 @@ export function ScheduleEditor({ step, onChange, segment, resourceLabel }: Props
     step.askResource && `escolhe o ${who}`,
     'escolhe o dia',
     'escolhe o horário',
+    (step.questions?.length ?? 0) > 0 && `responde ${step.questions!.length === 1 ? '1 pergunta' : `${step.questions!.length} perguntas`}`,
     step.askNotes && 'deixa uma observação',
     'confirma',
   ].filter(Boolean) as string[];
@@ -110,12 +111,86 @@ export function ScheduleEditor({ step, onChange, segment, resourceLabel }: Props
       <div className="space-y-1">
         <Toggle checked={step.askResource} onChange={(v) => onChange({ ...step, askResource: v })} label={`Perguntar com qual ${who}`} hint={`Desligado: o robô escolhe qualquer ${who} livre.`} />
         <Toggle checked={!!step.askPartySize} onChange={(v) => onChange({ ...step, askPartySize: v })} label="Perguntar quantas pessoas" hint={segment === 'restaurante' ? 'Recomendado para reservas.' : 'Útil para reservas e grupos.'} />
-        <Toggle checked={!!step.askNotes} onChange={(v) => onChange({ ...step, askNotes: v })} label="Pedir uma observação" hint="Ex.: aniversário, alergia, preferência." />
       </div>
+      <BookingQuestions step={step} onChange={onChange} segment={segment} />
       <Field label="Mensagem de confirmação (opcional)" hint="Se deixar em branco, usamos: “Agendamento confirmado para [dia] às [hora].”">
         <Textarea rows={2} value={step.doneText ?? ''} onChange={(e) => onChange({ ...step, doneText: e.target.value || undefined })} />
       </Field>
     </div>
+  );
+}
+
+/** exemplos de pergunta da observação, pelo ramo do negócio */
+const NOTE_EXAMPLE: Record<string, string> = {
+  barbearia: 'Quer avisar algo ao barbeiro? Ex.: o tipo de corte que você quer.',
+  salao: 'Quer deixar alguma observação? Ex.: alergia a algum produto.',
+  restaurante: 'Alguma observação para a reserva? Ex.: aniversário, cadeirinha de bebê.',
+  clinica: 'Quer contar rapidamente o motivo da consulta?',
+  seguradora: 'Quer adiantar alguma informação para a vistoria?',
+};
+const QUICK_BOOKING: Record<string, [string, QuestionKind, boolean][]> = {
+  barbearia: [['Qual o tipo de corte que você quer?', 'text', true], ['É a sua primeira vez aqui?', 'yesno', true]],
+  salao: [['Tem alergia a algum produto?', 'text', false], ['É a sua primeira vez aqui?', 'yesno', true]],
+  restaurante: [['É alguma comemoração?', 'text', true], ['Precisa de cadeirinha de bebê?', 'yesno', true]],
+  clinica: [['Tem convênio? Qual?', 'text', true], ['Qual o seu CPF?', 'cpf', false]],
+  seguradora: [['Qual a placa do veículo?', 'text', false], ['Qual o seu CPF?', 'cpf', false]],
+};
+
+/** "Perguntas antes de confirmar": o negócio decide o que perguntar; as respostas ficam no agendamento. */
+function BookingQuestions({ step, onChange, segment }: { step: Extract<Step, { type: 'schedule' }>; onChange: (s: Step) => void; segment?: string }) {
+  const qs = step.questions ?? [];
+  const set = (next: typeof qs) => onChange({ ...step, questions: next.length ? next : undefined });
+  const setQ = (i: number, patch: Partial<(typeof qs)[number]>) => set(qs.map((q, j) => (j === i ? { ...q, ...patch } : q)));
+  const add = (label = '', kind: QuestionKind = 'text', optional = true) => set([...qs, { id: newId(), label, kind, optional }]);
+  const quick = (QUICK_BOOKING[segment ?? ''] ?? [['Qual o seu e-mail?', 'email', true], ['Como conheceu a gente?', 'text', true]]).filter(([l]) => !qs.some((q) => q.label === l));
+  const example = NOTE_EXAMPLE[segment ?? ''] ?? 'Quer deixar alguma observação para o seu horário?';
+  return (
+    <section aria-labelledby={`perguntas-${step.id}`} className="space-y-3 rounded-lg border border-zinc-200 p-3">
+      <div>
+        <h4 id={`perguntas-${step.id}`} className="text-sm font-semibold text-zinc-800">Perguntas antes de confirmar (opcional)</h4>
+        <p className="text-xs text-zinc-600">
+          O robô pergunta depois que o cliente escolhe o horário. As respostas aparecem no resumo para o cliente conferir e ficam guardadas no agendamento (Agenda,
+          Conversas e Google Agenda).
+        </p>
+      </div>
+      <Toggle checked={!!step.askNotes} onChange={(v) => onChange({ ...step, askNotes: v })} label="Pedir uma observação" hint="O cliente escreve o que quiser, ou responde “não”." />
+      {step.askNotes && (
+        <Field label="O que o robô pergunta" hint="Deixe em branco para usar o exemplo.">
+          <Input value={step.notesText ?? ''} onChange={(e) => onChange({ ...step, notesText: e.target.value || undefined })} placeholder={example} maxLength={300} />
+        </Field>
+      )}
+      {qs.length > 0 && (
+        <div className="space-y-2">
+          {qs.map((q, i) => (
+            <div key={q.id} className="space-y-2 rounded-lg bg-zinc-50 p-2">
+              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface text-xs font-medium">{i + 1}</span>
+                <Input aria-label={`Pergunta ${i + 1}`} value={q.label} onChange={(e) => setQ(i, { label: e.target.value })} placeholder="Escreva a pergunta" className="min-w-40 flex-1" maxLength={200} />
+                <Select aria-label={`Tipo de resposta da pergunta ${i + 1}`} value={q.kind} onChange={(e) => setQ(i, { kind: e.target.value as QuestionKind })} className="w-full sm:w-36">
+                  {QUESTION_KINDS.map((k) => (
+                    <option key={k.kind} value={k.kind}>{k.label}</option>
+                  ))}
+                </Select>
+                <IconBtn icon="trash" label={`Apagar a pergunta ${i + 1}`} onClick={() => set(qs.filter((_, j) => j !== i))} />
+              </div>
+              <label className="flex items-center gap-2 pl-8 text-xs text-zinc-700">
+                <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={!!q.optional} onChange={(e) => setQ(i, { optional: e.target.checked })} />
+                O cliente pode pular esta pergunta
+              </label>
+            </div>
+          ))}
+        </div>
+      )}
+      {qs.length < 5 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button size="sm" variant="secondary" onClick={() => add()}><Icon name="plus" className="h-3.5 w-3.5" /> Pergunta</Button>
+          {quick.length > 0 && <span className="text-xs text-zinc-600">ou toque para adicionar:</span>}
+          {quick.map(([l, k, opt]) => (
+            <button key={l} type="button" onClick={() => add(l, k, opt)} className="rounded-full border border-zinc-200 px-2 py-0.5 text-xs text-zinc-700 hover:bg-zinc-100">{l}</button>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 

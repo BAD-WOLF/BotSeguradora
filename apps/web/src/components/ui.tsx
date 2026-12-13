@@ -112,7 +112,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export function Modal(props: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+export function Modal(props: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean | 'xl' }) {
   return props.open ? <ModalBody {...props} /> : null;
 }
 
@@ -122,7 +122,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Janela acessível: anunciada como diálogo com o título, Esc fecha, o foco entra nela (no campo com autoFocus ou no
  * primeiro), o Tab não escapa para a página de trás e, ao fechar, volta para quem a abriu.
  */
-function ModalBody({ onClose, title, children, wide }: { onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+function ModalBody({ onClose, title, children, wide }: { onClose: () => void; title: string; children: ReactNode; wide?: boolean | 'xl' }) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const close = useRef(onClose);
@@ -173,7 +173,7 @@ function ModalBody({ onClose, title, children, wide }: { onClose: () => void; ti
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={cx('w-full rounded-xl bg-surface shadow-xl outline-none', wide ? 'max-w-3xl' : 'max-w-lg')}
+        className={cx('w-full rounded-xl bg-surface shadow-xl outline-none', wide === 'xl' ? 'max-w-5xl' : wide ? 'max-w-3xl' : 'max-w-lg')}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <header className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">

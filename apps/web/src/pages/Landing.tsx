@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { PlanShowcase } from '../components/upsell/PlanShowcase';
 import { BRAND } from '../brand';
 import { PublicFooter, PublicHeader } from '../components/PublicHeader';
 import { cx } from '../components/ui';
@@ -63,6 +64,10 @@ function PhoneDemo() {
 export default function LandingPage() {
   const plans = usePlans();
   const [cycle, setCycle] = useState<Cycle>('yearly');
+  // vídeo de cada plano funcionando, com capítulos
+  const [watching, setWatching] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const watched = plans.data?.find((p) => p.id === watching);
   const pro = plans.data?.find((p) => p.recommended);
 
   return (
@@ -188,6 +193,7 @@ export default function LandingPage() {
             <div className="mt-10">
               <PlanCards
                 plans={plans.data}
+                watch={(id) => setWatching(id)}
                 cycle={cycle}
                 action={(p) => (
                   <Link to="/register" className={cx('block rounded-xl py-2.5 text-center text-sm font-semibold', p.recommended ? 'bg-brand-solid text-white hover:bg-brand-solid-hover' : 'border-2 border-zinc-300 hover:border-zinc-400')}>
@@ -237,6 +243,7 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {watched && <PlanShowcase plan={watched} onClose={() => setWatching(null)} onChoose={() => navigate('/register')} />}
       <PublicFooter />
       {/* celular: chamada sempre à mão */}
       <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-zinc-200 bg-surface/95 p-3 backdrop-blur sm:hidden">

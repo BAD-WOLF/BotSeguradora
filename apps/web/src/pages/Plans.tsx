@@ -19,7 +19,7 @@ export default function PlansPage() {
   const plans = usePlans();
   const { plan: current, data: usage } = usePlan();
   const { user, reload } = useAuth();
-  const { items, open } = useUpsell();
+  const { next, open, watch } = useUpsell();
   const [params, setParams] = useSearchParams();
   const [cycle, setCycle] = useState<Cycle>('yearly');
   const [choice, setChoice] = useState<PlanInfo | null>(null);
@@ -90,9 +90,9 @@ export default function PlansPage() {
       <PageHeader
         title="Planos"
         subtitle={current === 'trial' && trialEnds ? `Você está no teste grátis até ${trialEnds.toLocaleDateString('pt-BR')}, com os recursos do Profissional.` : 'Escolha o plano que acompanha o tamanho do seu negócio. Dá para mudar quando quiser.'}
-        actions={items.length > 0 && (
+        actions={next && (
           <button type="button" onClick={() => open()} className="inline-flex items-center gap-2 rounded-xl border-2 border-accent-500 px-4 py-2 text-sm font-semibold text-accent-600 hover:bg-accent-50">
-            <Icon name="play" className="h-4 w-4" /> Ver os recursos em ação
+            <Icon name="play" className="h-4 w-4" /> Ver o {next.name} funcionando
           </button>
         )}
       />
@@ -111,7 +111,7 @@ export default function PlansPage() {
       {!canBuy && <div className="rounded-xl bg-zinc-100 p-4 text-sm text-zinc-600">Só o dono ou um administrador da conta pode mudar o plano.</div>}
 
       <div className="flex justify-center"><CycleToggle cycle={cycle} onChange={setCycle} /></div>
-      {plans.data && <PlanCards plans={plans.data} cycle={cycle} current={current} highlight={highlight} action={action} />}
+      {plans.data && <PlanCards plans={plans.data} cycle={cycle} current={current} highlight={highlight} action={action} watch={(id) => watch(id)} />}
 
       <section className="space-y-3" aria-labelledby="config-por-nos">
         <h2 id="config-por-nos" className="text-xl font-bold">Configuração feita por nós</h2>

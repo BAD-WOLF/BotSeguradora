@@ -34,6 +34,12 @@ code=$(json -o /dev/null -w '%{http_code}' -X POST "$BASE/appointments" -d "$for
 [ "$code" = 409 ] || fail "constraint do banco não barrou sobreposição ($code)"
 echo "ok agendamento + bloqueio de duplicidade"
 
+# respostas às perguntas do agendamento ficam gravadas nele
+START2=$(date -u -d "$START + 3 hours" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "2030-01-08T16:00:00Z")
+A=$(json -X POST "$BASE/appointments" -d "{\"serviceId\":\"$SVC\",\"resourceId\":\"$RES\",\"start\":\"$START2\",\"force\":true,\"notes\":\"Degradê na máquina 2\",\"answers\":[{\"label\":\"É a sua primeira vez aqui?\",\"value\":\"sim\"}]}")
+jq -e '.appointment.answers[0].value == "sim" and .appointment.notes == "Degradê na máquina 2"' <<<"$A" >/dev/null || jq -e '.answers[0].value == "sim"' <<<"$A" >/dev/null || fail "respostas do agendamento não gravaram: $A"
+echo "ok perguntas e observação no agendamento"
+
 # bolinhas: o que foi marcado pelo painel já nasce visto; abrir a Agenda zera os novos
 N=$(json "$BASE/notifications"); jq -e '(.agenda|type)=="number" and (.conversas|type)=="number"' <<<"$N" >/dev/null || fail "contadores: $N"
 json -X POST "$BASE/appointments/seen" -d '{}' | jq -e '.seen >= 0' >/dev/null || fail "marcar como visto"

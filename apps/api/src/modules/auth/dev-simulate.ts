@@ -2,7 +2,8 @@ import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db, schema } from '../../db/client.js';
-import { createInboundHandler } from '../../gateway/inbound.js';
+import { createInboundHandler, recordMessage } from '../../gateway/inbound.js';
+import { prepareReminder } from '../scheduling/reminders.js';
 import type { SessionManager } from '../../gateway/session-manager.js';
 import { authenticate, requireRole } from '../../http/auth.js';
 import { parse } from '../../http/zod.js';
@@ -46,5 +47,21 @@ export default async function devSimulateRoutes(app: FastifyInstance) {
       msg: { key: { remoteJid: `${b.phone}@s.whatsapp.net`, id: `sim${Date.now()}${Math.random()}`, fromMe: false }, pushName: b.name, message: { conversation: b.text } } as never,
     });
     return { replies };
+  });
+
+  // lembrete agora (sem esperar a véspera): mesma mensagem do worker, gravada na conversa como se tivesse saído
+  const Reminder = z.object({ appointmentId: z.string().uuid() });
+  app.post('/dev/reminder-now', { schema: { hide: true }, preHandler: [authenticate, requireRole('owner', 'admin')] }, async (req) => {
+    const { appointmentId } = parse(Reminder, req.body);
+    const [a] = await db.select({ tenantId: schema.appointments.tenantId }).from(schema.appointments).where(eq(schema.appointments.id, appointmentId));
+    if (!a || a.tenantId !== req.auth.tenantId) throw notFound('Agendamento');
+    const r = await prepareReminder(appointmentId);
+    if (typeof r === 'string') return { sent: false, reason: r };
+    const [conv] = await db
+      .select({ id: schema.conversations.id })
+      .from(schema.conversations)
+      .where(and(eq(schema.conversations.instanceId, r.instanceId), eq(schema.conversations.contactId, r.contactId)));
+    if (conv) await recordMessage({ tenantId: r.tenantId, conversationId: conv.id, direction: 'out', body: r.text, fromBot: true });
+    return { sent: true, text: r.text };
   });
 }

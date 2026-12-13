@@ -1,0 +1,27 @@
+{
+  "plan": "starter",
+  "title": "Plano Essencial funcionando",
+  "duration": 61,
+  "chapters": [
+    {
+      "id": "robo",
+      "label": "O robô responde na hora",
+      "start": 3.8
+    },
+    {
+      "id": "perguntas",
+      "label": "Perguntas antes de confirmar",
+      "start": 13.9
+    },
+    {
+      "id": "agendamento",
+      "label": "O cliente agenda sozinho",
+      "start": 26.9
+    },
+    {
+      "id": "agenda",
+      "label": "Agenda do mês",
+      "start": 47.6
+    }
+  ]
+}

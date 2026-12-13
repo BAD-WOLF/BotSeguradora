@@ -1,0 +1,27 @@
+{
+  "plan": "pro",
+  "title": "Plano Profissional funcionando",
+  "duration": 57,
+  "chapters": [
+    {
+      "id": "images",
+      "label": "Fotos no robô",
+      "start": 3.8
+    },
+    {
+      "id": "reminders",
+      "label": "Lembretes automáticos",
+      "start": 16.7
+    },
+    {
+      "id": "forms",
+      "label": "Formulários",
+      "start": 28.2
+    },
+    {
+      "id": "googleCalendar",
+      "label": "Google Agenda",
+      "start": 44
+    }
+  ]
+}

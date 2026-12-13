@@ -27,6 +27,8 @@ function stringify(v: unknown): string {
     if (typeof o.label === 'string') return o.label;
     return JSON.stringify(v);
   }
+  // respostas de sim ou não aparecem em português nas mensagens
+  if (typeof v === 'boolean') return v ? 'sim' : 'não';
   return String(v);
 }
 

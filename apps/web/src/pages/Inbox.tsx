@@ -169,12 +169,17 @@ function ApptMarker({ a }: { a: ChatAppointment }) {
     <div className="flex justify-center py-1" data-testid="marca-agendamento">
       <Link
         to={`/agenda?dia=${dayParam(a.startsAt)}`}
-        className={cx('inline-flex max-w-[90%] items-center gap-2 rounded-full border px-3 py-1.5 text-xs shadow-sm hover:underline', cancelled ? 'border-zinc-200 bg-surface text-zinc-500 line-through' : 'border-emerald-200 bg-emerald-50 text-emerald-900')}
+        className={cx('inline-flex max-w-[90%] items-center gap-2 rounded-2xl border px-3 py-1.5 text-xs shadow-sm hover:underline', cancelled ? 'border-zinc-200 bg-surface text-zinc-500 line-through' : 'border-emerald-200 bg-emerald-50 text-emerald-900')}
       >
         <Icon name="calendar" className="h-3.5 w-3.5 shrink-0" />
         <span>
           <b>{a.source === 'whatsapp' ? 'Agendou pelo robô' : 'Agendado'}</b>: {a.service} com {a.resource}, {when(a.startsAt)}
           {cancelled && ' (cancelado)'}
+          {(a.answers?.length || a.notes) && (
+            <span className="mt-0.5 block text-[11px] text-emerald-900/80">
+              {[...(a.answers ?? []).map((x) => `${x.label.replace(/[?:]+$/, '')}: ${x.value}`), a.notes ? `Obs.: ${a.notes}` : null].filter(Boolean).join(' · ')}
+            </span>
+          )}
         </span>
       </Link>
     </div>

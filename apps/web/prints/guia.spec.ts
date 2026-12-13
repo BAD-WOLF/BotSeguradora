@@ -182,7 +182,7 @@ test('gera os prints do guia', async ({ page, request }) => {
   await request.post('/api/admin/billing/certificate', { headers, data: { environment: 'sandbox', fileBase64: pem, password: '' } });
   await page.goto('/planos');
   await page.getByRole('radio', { name: /Mensal/ }).first().click();
-  await page.getByTestId('plano-pro').getByRole('button').click();
+  await page.getByTestId('plano-pro').getByRole('button').filter({ hasNotText: 'Ver funcionando' }).click();
   await page.getByRole('button', { name: /Continuar com o Profissional/ }).click();
   await page.getByLabel('Nome completo ou razão social').fill('José Silva');
   await page.getByLabel('CPF ou CNPJ').fill('52998224725');

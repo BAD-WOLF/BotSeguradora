@@ -4,12 +4,14 @@
  */
 export type QuestionKind = 'text' | 'name' | 'phone' | 'email' | 'cpf' | 'cnpj' | 'date' | 'time' | 'number' | 'yesno';
 export interface Question { id: string; label: string; kind: QuestionKind }
+/** pergunta feita no agendamento, antes de confirmar: a resposta fica gravada no agendamento */
+export interface BookingQuestion extends Question { optional?: boolean }
 
 export interface MenuStep { type: 'menu'; id: string; text: string; image?: string; options: MenuOption[] }
 export type Step =
   | MenuStep
   | { type: 'message'; id: string; text: string; image?: string; then: 'back' | 'main' | 'end' }
-  | { type: 'schedule'; id: string; serviceId?: string | null; askResource: boolean; askPartySize?: boolean; askNotes?: boolean; doneText?: string }
+  | { type: 'schedule'; id: string; serviceId?: string | null; askResource: boolean; askPartySize?: boolean; askNotes?: boolean; notesText?: string; questions?: BookingQuestion[]; doneText?: string }
   | { type: 'appointments'; id: string }
   | { type: 'form'; id: string; intro?: string; questions: Question[]; doneText: string; notifyTeam?: boolean; sendTo?: string | null }
   | { type: 'human'; id: string; text?: string }
@@ -207,6 +209,7 @@ export function findProblems(flow: BuilderFlow, allowed: { images: boolean; form
       if (!allowed.forms && s.type === 'form') out.push({ path, where: w, message: `Formulários fazem parte do plano ${upTo}. Troque o que esta opção faz ou mude de plano.` });
       if (s.type === 'menu') walk(s, [...path, o.id], [...names, o.label || 'Sem nome']);
       if (s.type === 'message' && !s.text.trim()) out.push({ path, where: w, message: 'A mensagem está vazia.' });
+      if (s.type === 'schedule' && s.questions?.some((q) => !q.label.trim())) out.push({ path, where: w, message: 'No agendamento, tem uma pergunta sem texto.' });
       if (s.type === 'form' && s.questions.length === 0) out.push({ path, where: w, message: 'Adicione pelo menos uma pergunta.' });
       if (s.type === 'form' && s.questions.some((q) => !q.label.trim())) out.push({ path, where: w, message: 'Tem uma pergunta sem texto.' });
       if (s.type === 'form' && !s.doneText.trim()) out.push({ path, where: w, message: 'Falta a mensagem final (depois das perguntas).' });
