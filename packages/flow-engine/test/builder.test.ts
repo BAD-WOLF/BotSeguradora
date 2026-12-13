@@ -67,11 +67,62 @@ describe('menu-tree (construtor visual)', () => {
   });
 
   it('mensagem volta ao menu de origem e "voltar" não duplica', async () => {
-    const { out, session } = await talk(tpl('salao'), ['oi', '2', '2', '0']);
+    // robô com submenu (o construtor permite menus dentro de menus)
+    const tree = JSON.stringify({
+      kind: 'menu-tree',
+      version: 1,
+      name: 'Salão',
+      greeting: 'Olá!',
+      menu: {
+        type: 'menu',
+        id: 'm1',
+        text: 'O que você procura hoje?',
+        options: [
+          { id: 'o1', label: 'Agendar', step: { type: 'schedule', id: 's1', askResource: true } },
+          {
+            id: 'o2',
+            label: 'Nossos serviços',
+            step: {
+              type: 'menu',
+              id: 'm2',
+              text: 'Qual área te interessa?',
+              options: [
+                { id: 'o21', label: 'Cabelo', step: { type: 'message', id: 's21', text: 'Corte e escova.', then: 'back' } },
+                { id: 'o22', label: 'Unhas', step: { type: 'message', id: 's22', text: 'Mão: R$ 30', then: 'back' } },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    const { out, session } = await talk(tree, ['oi', '2', '2', '0']);
     expect(out[2]).toContain('Mão: R$ 30');
     expect(out[2]).toContain('Qual área te interessa?');
     expect(out[3]).toContain('O que você procura hoje?');
     expect(session.stack).toEqual([]);
+  });
+
+  it('modelos usam os dados reais do negócio, não exemplos', () => {
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.menu.json'))) {
+      const src = readFileSync(new URL(f, dir), 'utf8');
+      expect(src, f).not.toMatch(/Rua Exemplo|Av\. Exemplo|exemplo\.com|Escreva aqui|R\$ \d/);
+    }
+    expect(tpl('barbearia')).toContain('{{servicos}}');
+    expect(tpl('barbearia')).toContain('{{endereco}}');
+  });
+
+  it('variáveis do negócio aparecem na mensagem', async () => {
+    const r = parseFlow(tpl('barbearia'));
+    const flow = { ...r.flow!, variables: { servicos: '*Corte*: R$ 40,00 · 30 min', endereco: 'Rua das Flores, 120', horario: 'Segunda a sexta, das 9h às 19h' } };
+    let session: Session | null = null;
+    const out: string[] = [];
+    for (const text of ['oi', '3', '4']) {
+      const o = await step({ flow, session, text, contact: { id: 'c', name: 'Ana' }, host, now: new Date('2026-12-10T15:00:00Z') });
+      session = o.session;
+      out.push(o.messages.map((m) => (m.type === 'text' ? m.text : '')).join('\n'));
+    }
+    expect(out[1]).toContain('*Corte*: R$ 40,00 · 30 min');
+    expect(out[2]).toContain('Rua das Flores, 120\nSegunda a sexta, das 9h às 19h');
   });
 
   it('erros com caminho legível', () => {

@@ -10,9 +10,11 @@ export async function login(page: Page) {
   await page.getByRole('button', { name: 'Entrar' }).click();
   const home = page.getByRole('heading', { name: HOME });
   const setup = page.getByRole('button', { name: 'Configurar depois' });
-  await expect(home.or(setup)).toBeVisible();
-  // no primeiro acesso de quem é dono, abre o assistente; aqui a empresa de exemplo já está configurada
+  const guide = page.getByRole('button', { name: /Entendi, vamos começar/ });
+  await expect(home.or(setup).or(guide)).toBeVisible();
+  // primeiro acesso: o assistente (empresa ainda não configurada) ou o guia (empresa já configurada)
   if (await setup.isVisible()) await setup.click();
+  else if (await guide.isVisible()) await guide.click();
   await expect(home).toBeVisible();
 }
 

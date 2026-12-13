@@ -1,3 +1,4 @@
+import { HoursEditor } from '../components/HoursEditor';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -62,6 +63,8 @@ function Company() {
     reminders: s.reminderOffsetsMin ?? [1440, 120],
     reminderTemplate: s.reminderTemplate ?? '',
     autoConfirm: s.autoConfirm ?? true,
+    address: s.address ?? '',
+    openingHours: s.openingHours ?? [],
   }));
   const m = useMutation({
     mutationFn: () =>
@@ -78,6 +81,8 @@ function Company() {
             reminderOffsetsMin: f.reminders,
             reminderTemplate: f.reminderTemplate || undefined,
             autoConfirm: f.autoConfirm,
+            address: f.address,
+            ...(f.openingHours.length ? { openingHours: f.openingHours.filter((h) => h.end > h.start) } : {}),
           },
         },
       }),
@@ -94,6 +99,18 @@ function Company() {
             {TIMEZONES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </Select>
         </Field>
+        <div className="sm:col-span-2">
+          <Field label="Endereço" hint="O robô manda para quem perguntar onde fica (opção Endereço e horário).">
+            <Textarea rows={2} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} placeholder="Ex.: Rua das Flores, 120 - Centro, Salvador" autoComplete="street-address" />
+          </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <p className="mb-1 text-sm font-medium text-zinc-700">Horário de funcionamento</p>
+          <p className="mb-2 text-xs text-zinc-500">
+            É o que o robô responde quando perguntam quando você abre (sem nenhum dia marcado, ele usa os horários da equipe). Os horários de cada pessoa ficam em <Link className="underline" to="/catalog">Serviços e equipe</Link>.
+          </p>
+          <HoursEditor value={f.openingHours} onChange={(openingHours) => setF({ ...f, openingHours })} />
+        </div>
         <Field label="Como você chama quem atende?" hint="Ex.: Barbeiro, Profissional, Mesa, Sala, Dentista.">
           <Input value={f.resourceLabel} onChange={(e) => setF({ ...f, resourceLabel: e.target.value })} />
         </Field>
@@ -119,7 +136,7 @@ function Company() {
             {REMINDERS.map(([v, l]) => {
               const on = f.reminders.includes(v);
               return (
-                <button key={v} type="button" onClick={() => setF({ ...f, reminders: on ? f.reminders.filter((x) => x !== v) : [...f.reminders, v].sort((a, b) => b - a) })} className={cx('rounded-lg border px-3 py-2 text-sm', on ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100')}>
+                <button key={v} type="button" aria-pressed={on} onClick={() => setF({ ...f, reminders: on ? f.reminders.filter((x) => x !== v) : [...f.reminders, v].sort((a, b) => b - a) })} className={cx('rounded-lg border px-3 py-2 text-sm', on ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100')}>
                   {on && <Icon name="check" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />}{l}
                 </button>
               );
