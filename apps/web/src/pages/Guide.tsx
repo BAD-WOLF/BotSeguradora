@@ -271,6 +271,8 @@ export default function GuidePage() {
       <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Como usar o {BRAND.name}</h1>
       <p className="mt-2 text-lg text-zinc-600">Em poucos minutos o seu WhatsApp está atendendo e marcando horários sozinho. Siga os passos abaixo.</p>
 
+      <TutorialVideo />
+
       {tabs.length > 0 && (
         <div className="mt-6 rounded-2xl border border-zinc-200 bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -405,5 +407,35 @@ export default function GuidePage() {
       {content}
       <PublicFooter />
     </div>
+  );
+}
+
+/**
+ * Vídeo do começo ao fim (cadastro, assistente, teste do robô, agenda e QR Code), gravado no painel de verdade
+ * por "npm run video -w @sempraberto/web". Legendas na imagem e também em arquivo, para leitores de tela.
+ */
+function TutorialVideo() {
+  return (
+    <section aria-labelledby="video-tutorial" className="mt-6 overflow-hidden rounded-2xl border border-zinc-200 bg-surface">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4">
+        <h2 id="video-tutorial" className="flex items-center gap-2 text-lg font-bold">
+          <Icon name="play" className="h-5 w-5 text-brand-700" /> Assista: do cadastro ao robô funcionando
+        </h2>
+        <span className="text-sm text-zinc-600">2 minutos · com legendas</span>
+      </div>
+      <p className="px-5 pb-3 pt-1 text-sm text-zinc-600">Prefere ver antes de fazer? O vídeo mostra cada tela, na ordem. Os mesmos passos estão escritos logo abaixo.</p>
+      <video
+        data-testid="video-tutorial"
+        controls
+        preload="metadata"
+        playsInline
+        poster="/como-usar/tutorial.jpg"
+        className="block aspect-[16/10] w-full bg-zinc-900"
+      >
+        <source src="/como-usar/tutorial.mp4" type="video/mp4" />
+        <track kind="captions" src="/como-usar/tutorial.vtt" srcLang="pt-BR" label="Português" />
+        Seu navegador não mostra vídeos. <a href="/como-usar/tutorial.mp4">Baixe o vídeo</a>.
+      </video>
+    </section>
   );
 }

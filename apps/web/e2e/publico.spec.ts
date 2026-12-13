@@ -144,3 +144,17 @@ test('cadastro exige a senha confirmada', async ({ page }) => {
   await expect(page.getByText('As senhas não são iguais.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Começar teste grátis/ })).toBeEnabled();
 });
+
+test('Como usar tem o vídeo tutorial, com capa e legendas', async ({ page }) => {
+  await page.goto('/como-usar');
+  const video = page.getByTestId('video-tutorial');
+  await expect(video).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Assista: do cadastro ao robô funcionando/ })).toBeVisible();
+  for (const [file, type] of [['tutorial.mp4', 'video/mp4'], ['tutorial.vtt', 'text/vtt'], ['tutorial.jpg', 'image/jpeg']]) {
+    const r = await page.request.get(`/como-usar/${file}`);
+    expect(r.status(), file).toBe(200);
+    expect(r.headers()['content-type'], file).toContain(type);
+  }
+  // o vídeo carrega de verdade (duração conhecida)
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration)).toBeGreaterThan(60);
+});
