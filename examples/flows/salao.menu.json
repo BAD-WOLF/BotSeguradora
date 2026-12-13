@@ -22,43 +22,12 @@
       },
       {
         "id": "n21",
-        "label": "Ver nossos serviços",
+        "label": "Serviços e preços",
         "step": {
-          "type": "menu",
+          "type": "message",
           "id": "n20",
-          "text": "Qual área te interessa?",
-          "options": [
-            {
-              "id": "n15",
-              "label": "Cabelo",
-              "step": {
-                "type": "message",
-                "id": "n14",
-                "text": "Corte, escova, coloração, hidratação e progressiva. Os valores variam pelo comprimento do cabelo.",
-                "then": "back"
-              }
-            },
-            {
-              "id": "n17",
-              "label": "Unhas",
-              "step": {
-                "type": "message",
-                "id": "n16",
-                "text": "Mão: R$ 30 · Pé: R$ 35 · Mão e pé: R$ 60",
-                "then": "back"
-              }
-            },
-            {
-              "id": "n19",
-              "label": "Estética",
-              "step": {
-                "type": "message",
-                "id": "n18",
-                "text": "Limpeza de pele, design de sobrancelha e depilação.",
-                "then": "back"
-              }
-            }
-          ]
+          "text": "{{servicos}}",
+          "then": "back"
         }
       },
       {
@@ -71,11 +40,11 @@
       },
       {
         "id": "n25",
-        "label": "Endereço",
+        "label": "Endereço e horário",
         "step": {
           "type": "message",
           "id": "n24",
-          "text": "Av. Exemplo, 456 - sala 2",
+          "text": "{{endereco}}\n{{horario}}",
           "then": "back"
         }
       },

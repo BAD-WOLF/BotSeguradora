@@ -1,3 +1,4 @@
+import { businessVars, withBusinessVars } from '../business/info.js';
 import { parseFlow, step, toYaml, type Session } from '@sempraberto/flow-engine';
 import { and, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -93,7 +94,7 @@ export default async function flowRoutes(app: FastifyInstance) {
     const b = parse(SimSource, req.body);
     const r = compile(b.source);
     return step({
-      flow: r.flow!,
+      flow: withBusinessVars(r.flow!, await businessVars(req.auth.tenantId)),
       session: (b.session as Session | null) ?? null,
       text: b.text,
       contact: { id: 'simulator', name: b.contactName ?? 'Cliente Teste' },
@@ -109,7 +110,7 @@ export default async function flowRoutes(app: FastifyInstance) {
     if (!f) throw notFound('Fluxo');
     const r = compile(f.source, f.format);
     const out = await step({
-      flow: r.flow!,
+      flow: withBusinessVars(r.flow!, await businessVars(req.auth.tenantId)),
       session: (b.session as Session | null) ?? null,
       text: b.text,
       contact: { id: 'simulator', name: b.contactName ?? 'Cliente Teste' },

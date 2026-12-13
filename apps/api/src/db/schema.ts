@@ -43,6 +43,12 @@ export interface TenantSettings {
   segment?: string;
   /** passos do primeiro acesso que a pessoa marcou como concluídos/dispensados */
   onboardingDismissed?: boolean;
+  /** o assistente do primeiro acesso foi concluído */
+  setupDone?: boolean;
+  /** endereço mostrado pelo robô ({{endereco}}) */
+  address?: string;
+  /** horário de funcionamento (0 = domingo), mostrado pelo robô ({{horario}}) e base do expediente de quem atende */
+  openingHours?: { weekday: number; start: string; end: string }[];
   slotStepMin?: number;
   minNoticeMin?: number;
   maxDaysAhead?: number;

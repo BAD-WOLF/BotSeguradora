@@ -1,3 +1,4 @@
+import { hasSampleText, replaceSampleText } from '../lib/builder';
 import { json } from '@codemirror/lang-json';
 import { yaml } from '@codemirror/lang-yaml';
 import CodeMirror from '@uiw/react-codemirror';
@@ -141,6 +142,22 @@ export default function FlowsPage() {
       </div>
 
       <ErrorText error={save.error} />
+
+      {draft && hasSampleText(draft) && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-amber-500 bg-amber-50 p-4 text-amber-900">
+          <p className="text-sm">
+            <b>Este robô ainda tem texto de exemplo</b> (como um endereço inventado). Se o WhatsApp for conectado assim, seus clientes recebem esse texto.
+          </p>
+          <Button
+            onClick={() => {
+              setDraft(replaceSampleText(draft));
+              setDirty(true);
+            }}
+          >
+            Trocar pelos dados reais
+          </Button>
+        </div>
+      )}
 
       {draft ? (
         <FlowBuilder

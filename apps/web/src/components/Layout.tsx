@@ -44,6 +44,9 @@ export function Layout() {
 
   return (
     <div className="flex h-full">
+      <a href="#conteudo" className="sr-only z-50 rounded-lg bg-brand-solid px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
+        Pular para o conteúdo
+      </a>
       <aside className="hidden w-64 shrink-0 flex-col border-r border-zinc-200 bg-surface md:flex">
         <div className="px-5 py-5">
           <Logo subtitle={tenant?.name} />
@@ -88,7 +91,7 @@ export function Layout() {
           </button>
         </div>
       </aside>
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main id="conteudo" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
         {/* celular: barra superior com o tema e navegação inferior */}
         <header className="flex items-center justify-between border-b border-zinc-200 bg-surface px-4 py-2 md:hidden">
           <div className="flex items-center gap-2">

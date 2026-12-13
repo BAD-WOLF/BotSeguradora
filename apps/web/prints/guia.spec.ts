@@ -39,10 +39,10 @@ test('gera os prints do guia', async ({ page, request }) => {
   await page.getByLabel('Senha').fill('admin12345');
   await page.getByRole('button', { name: 'Entrar' }).click();
   // primeiro acesso: o painel leva para o guia; conclui para seguir
-  const home = page.getByRole('heading', { name: /Olá/ });
-  const guide = page.getByRole('button', { name: /Entendi, vamos começar/ });
-  await expect(home.or(guide)).toBeVisible();
-  if (await guide.isVisible()) await guide.click();
+  const home = page.getByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)/ });
+  const setup = page.getByRole('button', { name: 'Configurar depois' });
+  await expect(home.or(setup)).toBeVisible();
+  if (await setup.isVisible()) await setup.click();
   await expect(home).toBeVisible();
 
   // token para preparar dados pela API

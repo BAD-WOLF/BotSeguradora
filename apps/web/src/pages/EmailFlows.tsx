@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { Icon } from '../components/icons';
-import { Button, ErrorText, Field, Input } from '../components/ui';
+import { Button, ErrorText, Field, Input, PasswordField } from '../components/ui';
 import { api } from '../lib/api';
 import { useAppConfig } from '../lib/appConfig';
 import { useAuth } from '../lib/auth';
@@ -50,7 +50,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
     <div className="grid min-h-full place-items-center bg-gradient-to-br from-brand-50 to-zinc-50 p-6">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-between">
-          <Link to="/" aria-label="Página inicial"><Logo /></Link>
+          <Link to="/" aria-label="Sempraberto, página inicial"><Logo /></Link>
           <Link to="/como-usar" className="rounded-full border-2 border-accent-500 px-3 py-1.5 text-sm font-semibold text-accent-600 hover:bg-accent-50"><Icon name="book" className="mr-1 inline h-4 w-4 align-[-3px]" />Como usar</Link>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-surface p-6 shadow-sm">
@@ -182,8 +182,8 @@ export function ResetPasswordPage() {
         }}
         className="space-y-4"
       >
-        <Field label="Senha nova" hint="Mínimo de 8 caracteres"><Input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></Field>
-        <Field label="Repita a senha nova"><Input type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
+        <PasswordField label="Senha nova" hint="Mínimo de 8 caracteres" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+        <PasswordField label="Repita a senha nova" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         {mismatch && <p className="text-sm text-red-600">As senhas não são iguais.</p>}
         <ErrorText error={m.error} />
         <Button className="w-full" disabled={m.isPending || password.length < 8 || !!mismatch}>Salvar senha e entrar</Button>

@@ -11,7 +11,7 @@ import { StatusStrip } from '../components/upsell/Upsell';
 const fmtTime = (s: string) => new Date(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export default function DashboardPage() {
-  const { tenant } = useAuth();
+  const { tenant, user } = useAuth();
   const start = new Date();
   start.setHours(0, 0, 0, 0);
   const end = new Date(start.getTime() + 86400000);
@@ -25,7 +25,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Olá!" subtitle={`Resumo de hoje em ${tenant?.name ?? ''}`} />
+      <PageHeader title={`${greeting()}${user?.name ? `, ${user.name.split(' ')[0]}` : ''}!`} subtitle={`Resumo de hoje na ${tenant?.name ?? 'sua empresa'}`} />
       <FirstSteps />
       <div className="mb-6"><StatusStrip /></div>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -82,4 +82,10 @@ function Stat({ label, value, highlight }: { label: string; value: number | stri
       <div className="mt-1 text-2xl font-semibold">{value}</div>
     </div>
   );
+}
+
+/** Bom dia, boa tarde ou boa noite, pelo relógio de quem está usando. */
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 }

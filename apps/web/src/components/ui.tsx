@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -27,6 +28,45 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
       {children}
       {hint && <span className="block text-xs text-zinc-500">{hint}</span>}
     </label>
+  );
+}
+
+/**
+ * Campo de senha com o botão "Mostrar": ajuda quem digita no celular ou enxerga pouco. O botão fica fora do rótulo,
+ * para o leitor de tela ler só "Senha", e a dica é ligada ao campo.
+ */
+export function PasswordField({ label, hint, invalid, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; hint?: string; invalid?: boolean }) {
+  const [show, setShow] = useState(false);
+  const id = useId();
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-sm font-medium text-zinc-700">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          {...p}
+          id={id}
+          type={show ? 'text' : 'password'}
+          aria-describedby={hint ? `${id}-dica` : undefined}
+          aria-invalid={invalid || undefined}
+          className={cx(inputCls, 'pr-20', invalid && 'border-red-400', p.className)}
+        />
+        <button
+          type="button"
+          aria-pressed={show}
+          onClick={() => setShow(!show)}
+          className="absolute inset-y-1 right-1 rounded-md px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+        >
+          {show ? 'Ocultar' : 'Mostrar'}
+        </button>
+      </div>
+      {hint && (
+        <span id={`${id}-dica`} className="block text-xs text-zinc-500">
+          {hint}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -72,14 +112,75 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
-  if (!open) return null;
+export function Modal(props: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  return props.open ? <ModalBody {...props} /> : null;
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Janela acessível: anunciada como diálogo com o título, Esc fecha, o foco entra nela (no campo com autoFocus ou no
+ * primeiro), o Tab não escapa para a página de trás e, ao fechar, volta para quem a abriu.
+ */
+function ModalBody({ onClose, title, children, wide }: { onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const close = useRef(onClose);
+  close.current = onClose;
+  // quem abriu a janela: lido no primeiro render, antes de um campo com autoFocus pegar o foco
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(() => {
+    const el = box.current!;
+    if (!el.contains(document.activeElement)) (el.querySelector<HTMLElement>('[autofocus]') ?? el.querySelector<HTMLElement>(FOCUSABLE) ?? el).focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close.current();
+      }
+      if (e.key !== 'Tab') return;
+      const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    // se o foco sair da janela por qualquer caminho (Tab, clique fora, leitor de tela), volta para dentro dela
+    const onFocusIn = (e: FocusEvent) => {
+      if (!el.contains(e.target as Node)) (el.querySelector<HTMLElement>(FOCUSABLE) ?? el).focus();
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('focusin', onFocusIn);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('focusin', onFocusIn);
+      document.body.style.overflow = overflow;
+      opener?.focus?.();
+    };
+  }, [opener]);
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 pt-16" onMouseDown={onClose}>
-      <div className={cx('w-full rounded-xl bg-surface shadow-xl', wide ? 'max-w-3xl' : 'max-w-lg')} onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={cx('w-full rounded-xl bg-surface shadow-xl outline-none', wide ? 'max-w-3xl' : 'max-w-lg')}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <header className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">
-          <h3 className="font-semibold">{title}</h3>
-          <button onClick={onClose} className="text-zinc-400 hover:text-zinc-700" aria-label="Fechar"><X className="h-5 w-5" aria-hidden="true" /></button>
+          <h2 id={titleId} className="font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} className="rounded-md p-1 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900" aria-label="Fechar">
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
         </header>
         <div className="p-5">{children}</div>
       </div>

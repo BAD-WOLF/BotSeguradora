@@ -1,3 +1,4 @@
+import { HoursEditor } from '../components/HoursEditor';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Modal, PageHeader, Select, WEEKDAYS } from '../components/ui';
@@ -44,7 +45,7 @@ export default function CatalogPage() {
             </table>
           )}
         </Card>
-        <Card title={`Quem atende (${label})`} actions={<Button size="sm" onClick={() => setRes({ active: true, kind: 'professional', serviceIds: [], availability: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: '09:00', end: '18:00' })) })}>+ {label}</Button>}>
+        <Card title={`Quem atende (${label})`} actions={<Button size="sm" onClick={() => setRes({ active: true, kind: 'professional', serviceIds: [] })}>+ {label}</Button>}>
           {resources.data?.length === 0 ? <Empty>Cadastre quem atende (ou as mesas/salas).</Empty> : (
             <ul className="divide-y divide-zinc-100">
               {resources.data?.map((r) => (
@@ -87,19 +88,24 @@ function ServiceModal({ value, onClose }: { value: Partial<Service>; onClose: ()
   return (
     <Modal open onClose={onClose} title={value.id ? 'Editar serviço' : 'Novo serviço'}>
       <div className="space-y-4">
-        <Field label="Nome"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="Nome do serviço"><Input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ex.: Corte" /></Field>
         {canImages || f.image ? (
           <ImagePicker label="Foto do serviço (opcional)" hint="Aparece para o cliente quando o robô mostra a lista de serviços." value={f.image} onChange={(image) => setF({ ...f, image: image ?? null })} />
         ) : (
           <LockedFeature feature="images" compact />
         )}
-        <div className="grid grid-cols-3 gap-3">
-          <Field label="Duração (min)"><Input type="number" value={f.durationMin} onChange={(e) => setF({ ...f, durationMin: Number(e.target.value) })} /></Field>
-          <Field label="Intervalo após (min)"><Input type="number" value={f.bufferMin} onChange={(e) => setF({ ...f, bufferMin: Number(e.target.value) })} /></Field>
-          <Field label="Preço (R$)"><Input value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="40,00" /></Field>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Duração (minutos)"><Input type="number" min={5} inputMode="numeric" value={f.durationMin} onChange={(e) => setF({ ...f, durationMin: Number(e.target.value) })} /></Field>
+          <Field label="Preço (R$)" hint="Vazio: o robô não mostra valor."><Input inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="40,00" /></Field>
+          <Field label="Tempo livre depois (minutos)" hint="Para arrumar antes do próximo cliente. 0 se não precisar."><Input type="number" min={0} inputMode="numeric" value={f.bufferMin} onChange={(e) => setF({ ...f, bufferMin: Number(e.target.value) })} /></Field>
         </div>
-        <Field label="Chave para fluxos (opcional)" hint='Ex.: "reserva" — use serviceKey: reserva no YAML'><Input value={f.key} onChange={(e) => setF({ ...f, key: e.target.value.toLowerCase() })} /></Field>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Ativo</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Disponível para agendar</label>
+        <details className="rounded-lg border border-zinc-200 px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-medium text-zinc-700">Opções avançadas (para quem integra outro sistema)</summary>
+          <div className="mt-3">
+            <Field label="Código do serviço (opcional)" hint="Um nome curto, sem espaços, usado por robôs escritos em código e pela API. Ex.: corte"><Input value={f.key} onChange={(e) => setF({ ...f, key: e.target.value.toLowerCase() })} /></Field>
+          </div>
+        </details>
         <ErrorText error={m.error} />
         <Button onClick={() => m.mutate()} disabled={!f.name || m.isPending}>Salvar</Button>
       </div>
@@ -113,7 +119,11 @@ function ResourceModal({ value, services, label, onClose }: { value: Partial<Res
   const canImages = has('images');
   const [f, setF] = useState({ image: value.image ?? null, name: value.name ?? '', capacity: value.capacity ?? '', googleCalendarId: value.googleCalendarId ?? '', active: value.active ?? true, kind: value.kind ?? 'professional' });
   const [serviceIds, setServiceIds] = useState<string[]>(value.serviceIds ?? []);
-  const [avail, setAvail] = useState<Availability[]>(value.availability ?? []);
+  const { tenant } = useAuth();
+  // quem é novo começa no horário de funcionamento da empresa (ou em segunda a sábado, se ela ainda não tiver um)
+  const [avail, setAvail] = useState<Availability[]>(
+    value.availability ?? (tenant?.settings.openingHours?.length ? tenant.settings.openingHours : [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '09:00', end: '18:00' }))),
+  );
   const m = useMutation({
     mutationFn: () => {
       const body = { image: f.image, name: f.name, kind: f.kind, capacity: f.capacity === '' ? null : Number(f.capacity), googleCalendarId: f.googleCalendarId || null, active: f.active, serviceIds, availability: avail };
@@ -121,30 +131,41 @@ function ResourceModal({ value, services, label, onClose }: { value: Partial<Res
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['resources'] }); onClose(); },
   });
-  const upd = (i: number, k: keyof Availability, v: string | number) => setAvail(avail.map((a, j) => (j === i ? { ...a, [k]: v } : a)));
 
   return (
-    <Modal open onClose={onClose} title={value.id ? `Editar ${label.toLowerCase()}` : `Novo(a) ${label.toLowerCase()}`} wide>
+    <Modal open onClose={onClose} title={value.id ? `Editar ${label.toLowerCase()}` : `Adicionar ${label.toLowerCase()}`} wide>
       <div className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Nome"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-          <Field label="Tipo">
-            <Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-              <option value="professional">Profissional</option><option value="table">Mesa / área</option><option value="room">Sala</option><option value="other">Outro</option>
-            </Select>
-          </Field>
-          <Field label="Capacidade (pessoas)"><Input type="number" value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} placeholder="opcional" /></Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Nome"><Input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={f.kind === 'table' ? 'Ex.: Mesa 4' : 'Ex.: João'} /></Field>
+          {f.kind === 'table' && (
+            <Field label="Lugares (pessoas)" hint="O robô só oferece esta mesa para grupos que cabem nela."><Input type="number" min={1} inputMode="numeric" value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} /></Field>
+          )}
         </div>
         {canImages || f.image ? (
           <ImagePicker label="Foto (opcional)" hint="Ex.: foto do barbeiro ou da mesa. Aparece quando o cliente escolhe com quem quer ser atendido." value={f.image} onChange={(image) => setF({ ...f, image: image ?? null })} />
         ) : (
           <LockedFeature feature="images" compact />
         )}
-        {has('googleCalendar') && (
-          <Field label="ID da agenda no Google (opcional)" hint="Eventos desta agenda bloqueiam horários e os agendamentos são criados nela. Vazio = agenda padrão da empresa.">
-            <Input value={f.googleCalendarId} onChange={(e) => setF({ ...f, googleCalendarId: e.target.value })} placeholder="primary ou xxxx@group.calendar.google.com" />
-          </Field>
-        )}
+        <details className="rounded-lg border border-zinc-200 px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-medium text-zinc-700">Opções avançadas</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="É uma pessoa, mesa ou sala?">
+              <Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+                <option value="professional">Pessoa</option><option value="table">Mesa ou área</option><option value="room">Sala</option><option value="other">Outro</option>
+              </Select>
+            </Field>
+            {f.kind !== 'table' && (
+              <Field label="Atende quantos clientes ao mesmo tempo?" hint="Vazio: um de cada vez."><Input type="number" min={1} inputMode="numeric" value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} /></Field>
+            )}
+            {has('googleCalendar') && (
+              <div className="sm:col-span-2">
+                <Field label="Agenda do Google própria (opcional)" hint="Se esta pessoa tem uma agenda separada no Google, cole aqui o ID dela (Google Agenda > Configurações da agenda > Integrar agenda). Compromissos dela bloqueiam horários. Vazio: usa a agenda da empresa.">
+                  <Input value={f.googleCalendarId} onChange={(e) => setF({ ...f, googleCalendarId: e.target.value })} placeholder="xxxx@group.calendar.google.com" />
+                </Field>
+              </div>
+            )}
+          </div>
+        </details>
         <div>
           <div className="mb-1 text-sm font-medium text-zinc-700">Serviços que atende <span className="font-normal text-zinc-500">(nenhum marcado = todos)</span></div>
           <div className="flex flex-wrap gap-2">
@@ -157,26 +178,11 @@ function ResourceModal({ value, services, label, onClose }: { value: Partial<Res
           </div>
         </div>
         <div>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm font-medium text-zinc-700">Expediente</span>
-            <Button size="sm" variant="secondary" onClick={() => setAvail([...avail, { weekday: 1, start: '09:00', end: '18:00' }])}>+ faixa</Button>
-          </div>
-          <div className="space-y-2">
-            {avail.map((a, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <Select value={a.weekday} onChange={(e) => upd(i, 'weekday', Number(e.target.value))} className="w-36">
-                  {WEEKDAYS.map((w, n) => <option key={n} value={n}>{w}</option>)}
-                </Select>
-                <Input type="time" value={a.start} onChange={(e) => upd(i, 'start', e.target.value)} className="w-32" />
-                <span className="text-zinc-400">até</span>
-                <Input type="time" value={a.end} onChange={(e) => upd(i, 'end', e.target.value)} className="w-32" />
-                <Button size="sm" variant="ghost" onClick={() => setAvail(avail.filter((_, j) => j !== i))} aria-label="Remover faixa"><Icon name="close" /></Button>
-              </div>
-            ))}
-            <p className="text-xs text-zinc-500">Dica: para horário de almoço, crie duas faixas no mesmo dia (09:00–12:00 e 13:00–18:00).</p>
-          </div>
+          <p className="mb-1 text-sm font-medium text-zinc-700">Dias e horários de trabalho</p>
+          <p className="mb-2 text-sm text-zinc-600">O robô só oferece horários dentro deles.</p>
+          <HoursEditor value={avail} onChange={setAvail} />
         </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Ativo</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Recebe agendamentos</label>
         <ErrorText error={m.error} />
         <Button onClick={() => m.mutate()} disabled={!f.name || m.isPending}>Salvar</Button>
       </div>

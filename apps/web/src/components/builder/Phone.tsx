@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../../lib/api';
 import { WaText } from '../WaText';
+import { useBusinessInfo } from '../../lib/business';
 import { optionNumber, previewText, type BuilderFlow, type MenuStep } from '../../lib/builder';
 import { imageUrl } from '../../lib/media';
 import { usePlan } from '../../lib/plans';
@@ -29,10 +30,13 @@ function Frame({ title, children, footer }: { title: string; children: ReactNode
         <div className="grid h-8 w-8 place-items-center rounded-full bg-white/20"><Bot className="h-4 w-4" aria-hidden="true" /></div>
         <div className="min-w-0">
           <div className="truncate text-sm font-medium">{title}</div>
-          <div className="text-[11px] opacity-80">online</div>
+          <div className="text-[11px]">online</div>
         </div>
       </div>
-      <div className="h-[460px] space-y-2 overflow-y-auto p-3">{children}</div>
+      {/* rolável pelo teclado; como "log", o leitor de tela anuncia as respostas novas do robô */}
+      <div className="h-[460px] space-y-2 overflow-y-auto p-3 outline-none focus-visible:ring-2 focus-visible:ring-brand-500" tabIndex={0} role="log" aria-live="polite" aria-label={`Conversa com ${title}`}>
+        {children}
+      </div>
       {footer}
     </div>
   );
@@ -40,6 +44,7 @@ function Frame({ title, children, footer }: { title: string; children: ReactNode
 
 /** Prévia estática: exatamente o que o cliente vê neste menu. */
 export function MenuPreview({ flow, menu, depth, business }: { flow: BuilderFlow; menu: MenuStep; depth: number; business: string }) {
+  const biz = useBusinessInfo();
   const total = menu.options.length;
   const lines = menu.options.map((o, i) => `${optionNumber(i + 1, flow.numberStyle, total)} ${o.label || '(sem nome)'}${o.emoji ? ` ${o.emoji}` : ''}`);
   if (depth > 0) lines.push(`${optionNumber(0, flow.numberStyle, total)} Voltar`);
@@ -48,7 +53,7 @@ export function MenuPreview({ flow, menu, depth, business }: { flow: BuilderFlow
       <Bubble out>{depth === 0 ? 'Oi' : 'escolheu uma opção'}</Bubble>
       {depth === 0 && flow.greeting.trim() && (
         <Bubble>
-          <WaText text={previewText(flow.greeting)} />
+          <WaText text={previewText(flow.greeting, biz.data?.vars)} />
         </Bubble>
       )}
       {menu.options.map((o, i) =>
@@ -59,7 +64,7 @@ export function MenuPreview({ flow, menu, depth, business }: { flow: BuilderFlow
         ) : null,
       )}
       <Bubble image={menu.image}>
-        <WaText text={previewText(menu.text || '…')} />
+        <WaText text={previewText(menu.text || '…', biz.data?.vars)} />
         {'\n\n'}
         {lines.length ? <WaText text={lines.join('\n')} /> : 'Adicione opções ao lado.'}
       </Bubble>
@@ -128,7 +133,7 @@ export function TestChat({ flow, business, version, blocker }: { flow: BuilderFl
               <button onClick={restart} className="ml-auto shrink-0 rounded-full px-2 py-1 text-xs text-zinc-500 underline">recomeçar</button>
             </div>
             <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); submit(text); }}>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva como se fosse o cliente…" className="min-w-0 flex-1 rounded-full bg-surface px-3 py-2 text-sm text-zinc-900 outline-none" />
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva como se fosse o cliente…" aria-label="Mensagem de teste, escrita como se fosse o cliente" className="min-w-0 flex-1 rounded-full bg-surface px-3 py-2 text-sm text-zinc-900 outline-none" />
               <button className="grid h-9 w-9 place-items-center rounded-full bg-[#00a884] text-white" aria-label="Enviar"><SendHorizontal className="h-4 w-4" aria-hidden="true" /></button>
             </form>
           </div>

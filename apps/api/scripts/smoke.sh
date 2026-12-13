@@ -250,6 +250,17 @@ json -X DELETE "$BASE/admin/google" >/dev/null
 json "$BASE/admin/google" | jq -e '.configured == (.source == "env")' >/dev/null || fail "remover Google"
 echo "ok Google Agenda configurável pelo painel"
 
+# assistente do primeiro acesso: sugestões, gravação de uma vez e o robô usando os dados reais
+json "$BASE/onboarding" | jq -e '.openingHours | length > 0' >/dev/null || fail "sugestões do assistente"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/onboarding" -H "authorization: Bearer $TOK" -H 'content-type: application/json' \
+  -d '{"openingHours":[{"weekday":1,"start":"18:00","end":"09:00"}],"services":[],"people":[]}')
+[ "$code" = 400 ] || fail "assistente aceitou horário invertido ($code)"
+R=$(json -X POST "$BASE/onboarding" -d '{"address":"Rua Smoke, 10 - Centro","openingHours":[{"weekday":1,"start":"09:00","end":"18:00"},{"weekday":2,"start":"09:00","end":"18:00"},{"weekday":3,"start":"09:00","end":"18:00"}],"services":[{"name":"Servico Smoke","durationMin":30,"priceCents":4500}],"people":["Pessoa Smoke"]}')
+echo "$R" | jq -e '.ok and .vars.endereco == "Rua Smoke, 10 - Centro" and .vars.horario == "Segunda a quarta, das 9h às 18h"' >/dev/null || fail "assistente: $R"
+json "$BASE/business/info" | jq -e '.vars.servicos | contains("*Servico Smoke*: R$")' >/dev/null || fail "lista de serviços do robô"
+json "$BASE/onboarding" | jq -e '.done == true' >/dev/null || fail "assistente não ficou concluído"
+echo "ok assistente do primeiro acesso e robô com os dados reais"
+
 # a caixa de e-mails de teste (Mailpit) nunca aparece fora do desenvolvimento
 curl -sf "$BASE/app-config" | jq -e '.devMailbox == null' >/dev/null || fail "app-config expôs a caixa de teste fora do desenvolvimento"
 echo "ok caixa de e-mails de teste só no desenvolvimento"

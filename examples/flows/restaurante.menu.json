@@ -26,7 +26,7 @@
         "step": {
           "type": "message",
           "id": "n31",
-          "text": "Nosso cardápio completo: https://exemplo.com/cardapio",
+          "text": "Para receber o cardápio do dia, fale com a nossa equipe: digite *atendente*.",
           "then": "back"
         }
       },
@@ -63,6 +63,16 @@
           ],
           "doneText": "Pedido recebido! Já vamos confirmar o valor e o tempo de entrega.",
           "notifyTeam": true
+        }
+      },
+      {
+        "id": "o_end",
+        "label": "Endereço e horário",
+        "step": {
+          "type": "message",
+          "id": "s_end",
+          "text": "{{endereco}}\n{{horario}}",
+          "then": "back"
         }
       },
       {
