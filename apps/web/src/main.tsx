@@ -1,3 +1,4 @@
+import OnboardingPage from './pages/Onboarding';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -33,17 +34,24 @@ const PUBLIC_PATHS = ['/', '/como-usar'];
 /**
  * Decide o que mostrar:
  *  - visitante: página de apresentação e guia; o resto pede login
- *  - primeiro acesso: leva para o "Como usar" (sem opção de pular) até a pessoa concluir
+ *  - primeiro acesso de quem manda na conta: o assistente (/comecar), que configura a empresa e testa o robô
+ *  - primeiro acesso dos outros (atendentes): o "Como usar", até a pessoa concluir
  *  - demais: o painel
  */
 function Shell() {
-  const { user, loading } = useAuth();
+  const { user, tenant, loading } = useAuth();
   const { pathname } = useLocation();
   if (loading) return <div className="grid h-full place-items-center text-zinc-400">Carregando…</div>;
   if (!user) return PUBLIC_PATHS.includes(pathname) ? <Outlet /> : <Navigate to="/login" replace />;
   // e-mail ainda não confirmado: nada do painel funciona até confirmar
   if (!user.emailVerifiedAt) return <VerifyEmailPending />;
-  if (!user.guideSeenAt && pathname !== '/como-usar') return <Navigate to="/como-usar" replace />;
+  if (!user.guideSeenAt) {
+    const canSetup = (user.role === 'owner' || user.role === 'admin') && !tenant?.settings.setupDone;
+    if (pathname === '/comecar' && canSetup) return <OnboardingPage />;
+    if (pathname !== '/como-usar') return <Navigate to={canSetup ? '/comecar' : '/como-usar'} replace />;
+  }
+  // o assistente também fica disponível depois (ex.: pelo "Primeiros passos" da tela inicial), sem o menu em volta
+  if (pathname === '/comecar') return <OnboardingPage />;
   return (
     <UpsellProvider>
       <Layout />
@@ -77,6 +85,7 @@ createRoot(document.getElementById('root')!).render(
             <Route element={<Shell />}>
               <Route index element={<Home />} />
               <Route path="como-usar" element={<GuidePage />} />
+              <Route path="comecar" element={null} />
               <Route path="inbox" element={<InboxPage />} />
               <Route path="agenda" element={<AgendaPage />} />
               <Route path="connections" element={<ConnectionsPage />} />
