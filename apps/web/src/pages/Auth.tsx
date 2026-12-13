@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ErrorText, Field, Input, Select } from '../components/ui';
+import { Button, ErrorText, Field, Input, Select, PasswordField } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { Logo } from '../components/Logo';
 import { Icon } from '../components/icons';
@@ -11,7 +11,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
     <div className="grid min-h-full place-items-center bg-gradient-to-br from-brand-50 to-zinc-50 p-6">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-between">
-          <Link to="/" aria-label="Página inicial"><Logo /></Link>
+          <Link to="/" aria-label="Sempraberto, página inicial"><Logo /></Link>
           <Link to="/como-usar" className="rounded-full border-2 border-accent-500 px-3 py-1.5 text-sm font-semibold text-accent-600 hover:bg-accent-50"><Icon name="book" className="mr-1 inline h-4 w-4 align-[-3px]" />Como usar</Link>
         </div>
         <div className="rounded-2xl border border-zinc-200 bg-surface p-6 shadow-sm">
@@ -45,11 +45,11 @@ export function LoginPage() {
     <Shell title="Entrar">
       <form onSubmit={submit} className="space-y-4">
         <Field label="E-mail"><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></Field>
-        <Field label="Senha"><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-        <div className="-mt-2 text-right"><Link to="/esqueci-senha" className="text-sm text-brand-700 hover:underline">Esqueci minha senha</Link></div>
+        <PasswordField label="Senha" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <div className="-mt-2 text-right"><Link to="/esqueci-senha" className="text-sm text-brand-700 underline underline-offset-2">Esqueci minha senha</Link></div>
         <ErrorText error={error} />
         <Button className="w-full" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</Button>
-        <p className="text-center text-sm text-zinc-500">Ainda não tem conta? <Link to="/register" className="text-brand-700 hover:underline">Teste grátis</Link></p>
+        <p className="text-center text-sm text-zinc-500">Ainda não tem conta? <Link to="/register" className="text-brand-700 underline underline-offset-2">Teste grátis</Link></p>
       </form>
     </Shell>
   );
@@ -94,12 +94,12 @@ export function RegisterPage() {
         <Field label="E-mail" hint={gmailProblem(f.email) ?? GMAIL_HINT}>
           <Input type="email" required value={f.email} onChange={set('email')} placeholder="seunome@gmail.com" className={gmailProblem(f.email) ? 'border-red-400' : ''} />
         </Field>
-        <Field label="Senha" hint="Mínimo de 8 caracteres"><Input type="password" required minLength={8} autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
-        <Field label="Confirme a senha"><Input type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={mismatch ? 'border-red-400' : ''} /></Field>
+        <PasswordField label="Senha" hint="Mínimo de 8 caracteres" required minLength={8} autoComplete="new-password" value={f.password} onChange={set('password')} />
+        <PasswordField label="Confirme a senha" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} invalid={mismatch} />
         {mismatch && <p className="text-sm text-red-600">As senhas não são iguais.</p>}
         <ErrorText error={error} />
         <Button className="w-full" disabled={busy || !!gmailProblem(f.email) || confirm !== f.password}>{busy ? 'Criando…' : 'Começar teste grátis'}</Button>
-        <p className="text-center text-sm text-zinc-500">Já tem conta? <Link to="/login" className="text-brand-700 hover:underline">Entrar</Link></p>
+        <p className="text-center text-sm text-zinc-500">Já tem conta? <Link to="/login" className="text-brand-700 underline underline-offset-2">Entrar</Link></p>
       </form>
     </Shell>
   );

@@ -299,7 +299,7 @@ export default function GuidePage() {
           {plan && (
             <p className="mt-2 text-sm text-zinc-600">
               {plan.instances === 1 ? '1 número de WhatsApp' : `${plan.instances} números de WhatsApp`} · até {plan.resources} profissionais · {plan.flows === 1 ? '1 robô' : `${plan.flows} robôs`} · {plan.monthlyMessages.toLocaleString('pt-BR')} mensagens/mês
-              {locked.length > 0 && <> · <a href="#outros-planos" className="font-medium text-brand-700 hover:underline">o que fica para os planos de cima</a></>}
+              {locked.length > 0 && <> · <a href="#outros-planos" className="font-medium text-brand-700 underline underline-offset-2">o que fica para os planos de cima</a></>}
             </p>
           )}
         </div>
@@ -362,7 +362,7 @@ export default function GuidePage() {
                   <p className="text-sm text-zinc-600">{FEATURE_INFO[f].benefit}</p>
                   <div className="mt-auto flex gap-3 pt-1 text-sm font-semibold">
                     {target && (
-                      <button type="button" onClick={() => pick(target.id)} className="text-brand-700 hover:underline">Ver o passo a passo do {target.name}</button>
+                      <button type="button" onClick={() => pick(target.id)} className="text-brand-700 underline underline-offset-2">Ver o passo a passo do {target.name}</button>
                     )}
                     {inApp && (
                       <button type="button" onClick={() => openStory(f as StoryId)} className="text-accent-600 hover:underline">Ver em ação</button>

@@ -90,7 +90,7 @@ export default function InvoicePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title={`Fatura ${inv.number}`} subtitle={inv.description} actions={<Link to="/settings?aba=plano" className="text-sm font-medium text-brand-700 hover:underline">Todas as faturas</Link>} />
+      <PageHeader title={`Fatura ${inv.number}`} subtitle={inv.description} actions={<Link to="/settings?aba=plano" className="text-sm font-medium text-brand-700 underline underline-offset-2">Todas as faturas</Link>} />
 
       {(justPaid || inv.status === 'paid') && (
         <div role="status" data-testid="fatura-paga" className="flex items-start gap-3 rounded-xl bg-emerald-50 p-4 text-emerald-800">
@@ -145,7 +145,7 @@ export default function InvoicePage() {
                   {inv.pixCode && <CopyBox label="Pix copia e cola" value={inv.pixCode} testId="pix-code" />}
                   {inv.boletoLine && <CopyBox label="Linha digitável do boleto" value={inv.boletoLine} testId="boleto-line" />}
                   {inv.boletoUrl && (
-                    <a href={inv.boletoUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:underline">
+                    <a href={inv.boletoUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 underline underline-offset-2">
                       <Icon name="book" className="h-4 w-4" /> Abrir o boleto em PDF
                     </a>
                   )}

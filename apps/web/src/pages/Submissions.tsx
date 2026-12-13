@@ -27,7 +27,7 @@ export default function SubmissionsPage() {
   };
   return (
     <>
-      <PageHeader title="Respostas" subtitle="Dados coletados pelos fluxos: cotações, pedidos, cadastros, pesquisas." actions={<button onClick={csv} className="text-sm text-brand-700 hover:underline">Exportar CSV</button>} />
+      <PageHeader title="Respostas" subtitle="Dados coletados pelos fluxos: cotações, pedidos, cadastros, pesquisas." actions={<button onClick={csv} className="text-sm text-brand-700 underline underline-offset-2">Exportar CSV</button>} />
       {subs.data?.length === 0 && <Empty>Nenhuma resposta ainda. Use <code>saveSubmission: true</code> em um nó <code>end</code>.</Empty>}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {subs.data?.map((s) => (

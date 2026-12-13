@@ -46,8 +46,8 @@ export default function AgendaPage() {
         subtitle="Horários marcados pelo robô e por você. Se o Google Agenda estiver conectado, aparecem lá também."
         actions={
           <>
-            <Select value={resourceId} onChange={(e) => setResourceId(e.target.value)} className="w-48">
-              <option value="">Todos: {tenant?.settings.resourceLabel ?? 'Profissional'}</option>
+            <Select value={resourceId} onChange={(e) => setResourceId(e.target.value)} className="w-48" aria-label="De quem é a agenda">
+              <option value="">Agenda de todos</option>
               {resources.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </Select>
             <Button onClick={() => setCreating(true)}>+ Agendar</Button>

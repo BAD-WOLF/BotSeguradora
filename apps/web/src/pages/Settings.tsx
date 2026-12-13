@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Badge, Button, Card, cx, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea } from '../components/ui';
+import { Badge, Button, Card, cx, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea, PasswordField } from '../components/ui';
 import { api, brl, setToken } from '../lib/api';
 import { BillingProfileForm } from '../components/billing/BillingProfileForm';
 import { dueLabel, maskDocument, maskPhone, STATUS_LABEL, useBillingProfile, useInvoices, useSubscription } from '../lib/billing';
@@ -220,8 +220,8 @@ function Team() {
         <div className="space-y-3">
           <Field label="Nome"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
           <Field label="E-mail" hint="Precisa ser @gmail.com. A pessoa recebe um link para confirmar antes de entrar."><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nome@gmail.com" /></Field>
-          <Field label="Senha inicial" hint="Mínimo de 8 caracteres"><Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
-          <Field label="Confirme a senha inicial"><Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={mismatch ? 'border-red-400' : ''} /></Field>
+          <PasswordField label="Senha inicial" hint="Mínimo de 8 caracteres" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+          <PasswordField label="Confirme a senha inicial" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} invalid={mismatch} />
           {mismatch && <p className="text-sm text-red-600">As senhas não são iguais.</p>}
           <Field label="Papel"><Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="agent">Atendente</option><option value="admin">Administrador</option></Select></Field>
           <ErrorText error={add.error} />
@@ -412,9 +412,9 @@ function Account() {
   return (
     <Card title="Alterar senha">
       <div className="max-w-sm space-y-3">
-        <Field label="Senha atual"><Input type="password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></Field>
-        <Field label="Nova senha" hint="Mínimo de 8 caracteres"><Input type="password" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
-        <Field label="Confirme a nova senha"><Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={mismatch ? 'border-red-400' : ''} /></Field>
+        <PasswordField label="Senha atual" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
+        <PasswordField label="Nova senha" hint="Mínimo de 8 caracteres" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
+        <PasswordField label="Confirme a nova senha" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} invalid={mismatch} />
         {mismatch && <p className="text-sm text-red-600">As senhas não são iguais.</p>}
         <ErrorText error={m.error} />
         <Button onClick={() => m.mutate()} disabled={m.isPending || f.next.length < 8 || confirm !== f.next}>{m.isSuccess ? 'Senha alterada' : 'Alterar'}</Button>

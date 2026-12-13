@@ -10,8 +10,8 @@ const labels: Record<WaStatus, [string, 'green' | 'yellow' | 'red' | 'gray' | 'b
   connected: ['Conectado', 'green'],
   connecting: ['Conectando…', 'blue'],
   qr: ['Aguardando leitura', 'yellow'],
-  disconnected: ['Pausado', 'gray'],
-  logged_out: ['Desconectado', 'red'],
+  disconnected: ['Ainda não conectado', 'gray'],
+  logged_out: ['Desconectado pelo celular', 'red'],
   replaced: ['Aberto em outro lugar', 'red'],
 };
 export const statusBadge = (s: WaStatus) => <Badge color={labels[s][1]}>{labels[s][0]}</Badge>;
@@ -40,7 +40,7 @@ export default function ConnectionsPage() {
         {instances.data?.map((i) => (
           <Card key={i.id} title={i.name} actions={statusBadge(i.status)}>
             <div className="space-y-4 text-sm">
-              <div className="text-zinc-600">{i.phone ? <>Número: <b>+{i.phone}</b></> : 'Número ainda não pareado'}</div>
+              <div className="text-zinc-600">{i.phone ? <>Número: <b>+{i.phone}</b></> : 'Toque em Conectar e leia o código com o WhatsApp do celular'}</div>
               <Field label="Robô que vai responder">
                 <Select value={i.flowId ?? ''} onChange={(e) => setFlow.mutate({ id: i.id, flowId: e.target.value || null })}>
                   <option value="">— Sem robô (só recebo as mensagens) —</option>
@@ -59,10 +59,13 @@ export default function ConnectionsPage() {
       </div>
       <CreateModal open={creating} onClose={() => setCreating(false)} flows={flows.data ?? []} onCreated={(i) => { void refresh(); setCreating(false); setPairing(i); }} />
       {pairing && <PairModal instance={pairing} onClose={() => { setPairing(null); void refresh(); }} />}
-      <p className="mt-8 max-w-3xl text-xs text-zinc-500">
-        Aviso: a conexão usa o protocolo do WhatsApp Web (biblioteca Baileys), que não é uma API oficial da Meta. Evite disparos em massa e
-        mensagens para quem não pediu contato, para reduzir o risco de bloqueio do número.
-      </p>
+      <div className="mt-8 max-w-3xl rounded-xl border border-zinc-200 bg-surface p-4 text-sm text-zinc-700">
+        <p className="font-medium text-zinc-900">Para o WhatsApp não bloquear o seu número</p>
+        <p className="mt-1">
+          A conexão funciona como o WhatsApp Web no computador. Responda quem fala com você e não mande mensagens em massa para quem não pediu:
+          é isso que faz o WhatsApp bloquear números.
+        </p>
+      </div>
     </>
   );
 }

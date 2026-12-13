@@ -44,7 +44,7 @@ export function CycleToggle({ cycle, onChange }: { cycle: Cycle; onChange: (c: C
       {(['monthly', 'yearly'] as const).map((c) => (
         <button key={c} type="button" role="radio" aria-checked={cycle === c} onClick={() => onChange(c)} className={cx('flex items-center gap-2 rounded-full px-4 py-2', cycle === c ? 'bg-brand-solid text-white' : 'text-zinc-600 hover:text-zinc-900')}>
           {c === 'monthly' ? 'Mensal' : 'Anual'}
-          {c === 'yearly' && <span className={cx('rounded-full px-2 py-0.5 text-xs', cycle === c ? 'bg-white/20' : 'bg-accent-50 text-accent-600')}>2 meses grátis</span>}
+          {c === 'yearly' && <span className={cx('rounded-full px-2 py-0.5 text-xs', cycle === c ? 'bg-black/25' : 'bg-accent-50 text-accent-600')}>2 meses grátis</span>}
         </button>
       ))}
     </div>
@@ -143,25 +143,25 @@ const GROUPS: [string, Row[]][] = [
 export function CompareTable({ plans }: { plans: PlanInfo[] }) {
   const cols = plans.filter((p) => p.priceCents > 0);
   return (
-    <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-surface">
-      <table className="w-full min-w-[620px] text-sm">
+    <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-surface" tabIndex={0} role="region" aria-label="Comparação dos planos">
+      <table className="w-full text-xs sm:min-w-[620px] sm:text-sm">
         <caption className="sr-only">Comparação dos planos</caption>
         <thead>
           <tr className="border-b border-zinc-200">
-            <th scope="col" className="p-4 text-left font-semibold text-zinc-500">Recurso</th>
-            {cols.map((p) => <th key={p.id} scope="col" className={cx('p-4 text-center font-bold', p.recommended && 'bg-brand-50 text-brand-900')}>{p.name}</th>)}
+            <th scope="col" className="p-2 text-left font-semibold text-zinc-500 sm:p-4">Recurso</th>
+            {cols.map((p) => <th key={p.id} scope="col" className={cx('p-2 text-center font-bold sm:p-4', p.recommended && 'bg-brand-50 text-brand-900')}>{p.name}</th>)}
           </tr>
         </thead>
         {GROUPS.map(([g, rows]) => (
           <tbody key={g}>
-            <tr><th colSpan={cols.length + 1} scope="colgroup" className="bg-zinc-50 px-4 py-2 text-left text-xs font-bold uppercase tracking-wide text-zinc-500">{g}</th></tr>
+            <tr><th colSpan={cols.length + 1} scope="colgroup" className="bg-zinc-50 px-2 py-2 text-left sm:px-4 text-xs font-bold uppercase tracking-wide text-zinc-500">{g}</th></tr>
             {rows.map(([label, get]) => (
               <tr key={label} className="border-t border-zinc-100">
-                <th scope="row" className="p-3 pl-4 text-left font-normal">{label}</th>
+                <th scope="row" className="p-2 text-left font-normal sm:p-3 sm:pl-4">{label}</th>
                 {cols.map((p) => {
                   const v = get(p);
                   return (
-                    <td key={p.id} className={cx('p-3 text-center', p.recommended && 'bg-brand-50/50')}>
+                    <td key={p.id} className={cx('p-2 text-center sm:p-3', p.recommended && 'bg-brand-50/50')}>
                       {v === true ? <><Icon name="check" className="mx-auto h-5 w-5 text-brand-700" /><span className="sr-only">Incluso</span></> : v === false ? <><span className="text-zinc-300" aria-hidden="true">—</span><span className="sr-only">Não incluso</span></> : <span className="font-semibold">{v}</span>}
                     </td>
                   );

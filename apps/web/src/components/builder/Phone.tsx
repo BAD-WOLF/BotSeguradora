@@ -130,7 +130,7 @@ export function TestChat({ flow, business, version, blocker }: { flow: BuilderFl
               <button onClick={restart} className="ml-auto shrink-0 rounded-full px-2 py-1 text-xs text-zinc-500 underline">recomeçar</button>
             </div>
             <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); submit(text); }}>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva como se fosse o cliente…" className="min-w-0 flex-1 rounded-full bg-surface px-3 py-2 text-sm text-zinc-900 outline-none" />
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva como se fosse o cliente…" aria-label="Mensagem de teste, escrita como se fosse o cliente" className="min-w-0 flex-1 rounded-full bg-surface px-3 py-2 text-sm text-zinc-900 outline-none" />
               <button className="grid h-9 w-9 place-items-center rounded-full bg-[#00a884] text-white" aria-label="Enviar"><SendHorizontal className="h-4 w-4" aria-hidden="true" /></button>
             </form>
           </div>
