@@ -21,12 +21,22 @@
         }
       },
       {
+        "id": "o_srv",
+        "label": "Serviços e preços",
+        "step": {
+          "type": "message",
+          "id": "s_srv",
+          "text": "{{servicos}}",
+          "then": "back"
+        }
+      },
+      {
         "id": "n86",
-        "label": "Informações",
+        "label": "Endereço e horário",
         "step": {
           "type": "message",
           "id": "n85",
-          "text": "Escreva aqui as informações que seus clientes mais perguntam.",
+          "text": "{{endereco}}\n{{horario}}",
           "then": "back"
         }
       },

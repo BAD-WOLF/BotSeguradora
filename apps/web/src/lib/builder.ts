@@ -224,12 +224,49 @@ export function optionNumber(n: number, style: BuilderFlow['numberStyle'] = 'pla
   return `*${n}.*`;
 }
 
-/** Mostra o texto como o cliente vai ver: nome de exemplo no lugar das variáveis. */
-export function previewText(text: string, sample = { name: 'Ana' }): string {
-  return text.replace(/\{\{\s*contact\.name\s*(?:\|[^}]*)?\}\}/g, sample.name).replace(/\{\{[^}]*\}\}/g, '…');
+/**
+ * Marcadores que a pessoa vê no editor e o que o motor recebe. Serviços, endereço e horário são preenchidos pela API
+ * com o que está cadastrado agora: o robô nunca mostra dado de exemplo.
+ */
+export const TOKENS = [
+  { shown: '[nome do cliente]', code: '{{contact.name|cliente}}', re: /\{\{\s*contact\.name\s*(?:\|[^}]*)?\}\}/g, button: 'nome do cliente' },
+  { shown: '[serviços e preços]', code: '{{servicos}}', re: /\{\{\s*servicos\s*\}\}/g, button: 'serviços e preços' },
+  { shown: '[endereço]', code: '{{endereco}}', re: /\{\{\s*endereco\s*\}\}/g, button: 'endereço' },
+  { shown: '[horário de funcionamento]', code: '{{horario}}', re: /\{\{\s*horario\s*\}\}/g, button: 'horário de funcionamento' },
+] as const;
+
+export type PreviewVars = Partial<Record<'servicos' | 'endereco' | 'horario', string>>;
+
+/** Mostra o texto como o cliente vai ver: nome de exemplo e os dados do negócio no lugar das variáveis. */
+export function previewText(text: string, vars: PreviewVars = {}, sample = { name: 'Ana' }): string {
+  return text
+    .replace(TOKENS[0].re, sample.name)
+    .replace(TOKENS[1].re, vars.servicos ?? '…')
+    .replace(TOKENS[2].re, vars.endereco ?? '…')
+    .replace(TOKENS[3].re, vars.horario ?? '…')
+    .replace(/\{\{[^}]*\}\}/g, '…');
 }
 
 /** O usuário leigo vê "[nome do cliente]"; o motor recebe {{contact.name|cliente}}. */
 export const NAME_TOKEN = '[nome do cliente]';
-export const toEditable = (t: string) => t.replace(/\{\{\s*contact\.name\s*(?:\|[^}]*)?\}\}/g, NAME_TOKEN);
-export const fromEditable = (t: string) => t.split(NAME_TOKEN).join('{{contact.name|cliente}}');
+export const toEditable = (t: string) => TOKENS.reduce((acc, k) => acc.replace(k.re, k.shown), t);
+export const fromEditable = (t: string) => TOKENS.reduce((acc, k) => acc.split(k.shown).join(k.code), t);
+
+/** Textos de exemplo dos modelos antigos (endereço inventado, link de exemplo) que não podem chegar ao cliente. */
+export const SAMPLE_TEXT = /Rua Exemplo|Av\. Exemplo|exemplo\.com|Escreva aqui as informações/i;
+
+/** Troca os textos de exemplo pelos dados reais do negócio (endereço e horário, ou um convite para falar com a equipe). */
+export function replaceSampleText(flow: BuilderFlow): BuilderFlow {
+  const fix = (step: Step): Step => {
+    if (step.type === 'menu') return { ...step, options: step.options.map((o) => ({ ...o, step: fix(o.step) })) };
+    if (step.type === 'message' && SAMPLE_TEXT.test(step.text)) {
+      return { ...step, text: /exemplo\.com/i.test(step.text) ? 'Para receber o cardápio do dia, fale com a nossa equipe: digite *atendente*.' : '{{endereco}}\n{{horario}}' };
+    }
+    return step;
+  };
+  return { ...flow, menu: fix(flow.menu) as MenuStep };
+}
+
+export function hasSampleText(flow: BuilderFlow): boolean {
+  return SAMPLE_TEXT.test(JSON.stringify(flow));
+}

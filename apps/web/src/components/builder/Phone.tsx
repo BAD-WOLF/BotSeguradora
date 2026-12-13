@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../../lib/api';
 import { WaText } from '../WaText';
+import { useBusinessInfo } from '../../lib/business';
 import { optionNumber, previewText, type BuilderFlow, type MenuStep } from '../../lib/builder';
 import { imageUrl } from '../../lib/media';
 import { usePlan } from '../../lib/plans';
@@ -40,6 +41,7 @@ function Frame({ title, children, footer }: { title: string; children: ReactNode
 
 /** Prévia estática: exatamente o que o cliente vê neste menu. */
 export function MenuPreview({ flow, menu, depth, business }: { flow: BuilderFlow; menu: MenuStep; depth: number; business: string }) {
+  const biz = useBusinessInfo();
   const total = menu.options.length;
   const lines = menu.options.map((o, i) => `${optionNumber(i + 1, flow.numberStyle, total)} ${o.label || '(sem nome)'}${o.emoji ? ` ${o.emoji}` : ''}`);
   if (depth > 0) lines.push(`${optionNumber(0, flow.numberStyle, total)} Voltar`);
@@ -48,7 +50,7 @@ export function MenuPreview({ flow, menu, depth, business }: { flow: BuilderFlow
       <Bubble out>{depth === 0 ? 'Oi' : 'escolheu uma opção'}</Bubble>
       {depth === 0 && flow.greeting.trim() && (
         <Bubble>
-          <WaText text={previewText(flow.greeting)} />
+          <WaText text={previewText(flow.greeting, biz.data?.vars)} />
         </Bubble>
       )}
       {menu.options.map((o, i) =>
@@ -59,7 +61,7 @@ export function MenuPreview({ flow, menu, depth, business }: { flow: BuilderFlow
         ) : null,
       )}
       <Bubble image={menu.image}>
-        <WaText text={previewText(menu.text || '…')} />
+        <WaText text={previewText(menu.text || '…', biz.data?.vars)} />
         {'\n\n'}
         {lines.length ? <WaText text={lines.join('\n')} /> : 'Adicione opções ao lado.'}
       </Bubble>

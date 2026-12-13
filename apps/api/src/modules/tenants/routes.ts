@@ -14,6 +14,11 @@ const Settings = z.object({
       resourceLabel: z.string().max(30).optional(),
       segment: z.string().max(30).optional(),
       onboardingDismissed: z.boolean().optional(),
+      address: z.string().max(300).optional(),
+      openingHours: z
+        .array(z.object({ weekday: z.number().int().min(0).max(6), start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }))
+        .max(28)
+        .optional(),
       slotStepMin: z.number().int().min(5).max(240).optional(),
       minNoticeMin: z.number().int().min(0).max(10080).optional(),
       maxDaysAhead: z.number().int().min(1).max(365).optional(),

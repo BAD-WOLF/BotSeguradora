@@ -30,11 +30,11 @@
       },
       {
         "id": "n6",
-        "label": "Preços",
+        "label": "Serviços e preços",
         "step": {
           "type": "message",
           "id": "n5",
-          "text": "Corte: R$ 40\nBarba: R$ 30\nCorte + barba: R$ 65",
+          "text": "{{servicos}}",
           "then": "back"
         }
       },
@@ -44,7 +44,7 @@
         "step": {
           "type": "message",
           "id": "n7",
-          "text": "Rua Exemplo, 123 - Centro\nSegunda a sábado, das 9h às 19h",
+          "text": "{{endereco}}\n{{horario}}",
           "then": "back"
         }
       },

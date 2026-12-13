@@ -1,3 +1,4 @@
+import { businessVars, withBusinessVars } from '../modules/business/info.js';
 import { parseFlow, step, type FlowDocument, type OutMessage, type Session } from '@sempraberto/flow-engine';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
@@ -159,7 +160,7 @@ export function createInboundHandler(getManager: () => SessionManager): InboundH
       if (!loaded) return; // sem fluxo configurado: só caixa de entrada
 
       const out = await step({
-        flow: loaded.flow,
+        flow: withBusinessVars(loaded.flow, await businessVars(tenantId)),
         session: (conversation.state as Session | null) ?? null,
         text,
         contact: { id: contact.id, name: contact.name ?? undefined, phone: contact.phone ?? undefined },

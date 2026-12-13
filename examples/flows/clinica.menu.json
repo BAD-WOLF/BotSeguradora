@@ -34,7 +34,7 @@
         "step": {
           "type": "message",
           "id": "n47",
-          "text": "Atendemos: Unimed, Bradesco Saúde, SulAmérica e particular.",
+          "text": "Para saber se atendemos o seu convênio, fale com a recepção: digite *atendente*.",
           "then": "back"
         }
       },
@@ -68,6 +68,16 @@
           ],
           "doneText": "Cadastro recebido! Agora é só escolher *Marcar consulta* no menu.",
           "notifyTeam": true
+        }
+      },
+      {
+        "id": "o_end",
+        "label": "Endereço e horário",
+        "step": {
+          "type": "message",
+          "id": "s_end",
+          "text": "{{endereco}}\n{{horario}}",
+          "then": "back"
         }
       },
       {
