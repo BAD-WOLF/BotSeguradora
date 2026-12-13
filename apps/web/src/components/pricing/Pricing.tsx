@@ -97,7 +97,7 @@ export function PlanCards({ plans, cycle, current, highlight, action, watch }: {
                 <span className="text-4xl font-extrabold tracking-tight">{price.main}</span>
                 <div className="mt-1 text-xs text-zinc-500">{price.sub}</div>
                 {prev && (
-                  <div className="mt-2 inline-block whitespace-nowrap rounded-full bg-accent-50 px-2.5 py-1 text-xs font-semibold text-accent-600" data-testid={`diferenca-${p.id}`}>
+                  <div className="mt-2 inline-block max-w-full rounded-full bg-accent-50 px-2.5 py-1 text-xs font-semibold text-accent-600" data-testid={`diferenca-${p.id}`}>
                     Só {brl(stepCents(prev, p, cycle))} a mais por mês<span className="sr-only"> que o {prev.name}</span>
                   </div>
                 )}
