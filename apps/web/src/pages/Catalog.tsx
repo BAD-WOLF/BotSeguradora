@@ -45,7 +45,7 @@ export default function CatalogPage() {
             </table>
           )}
         </Card>
-        <Card title={`Quem atende (${label})`} actions={<Button size="sm" onClick={() => setRes({ active: true, kind: 'professional', serviceIds: [], availability: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: '09:00', end: '18:00' })) })}>+ {label}</Button>}>
+        <Card title={`Quem atende (${label})`} actions={<Button size="sm" onClick={() => setRes({ active: true, kind: 'professional', serviceIds: [] })}>+ {label}</Button>}>
           {resources.data?.length === 0 ? <Empty>Cadastre quem atende (ou as mesas/salas).</Empty> : (
             <ul className="divide-y divide-zinc-100">
               {resources.data?.map((r) => (
