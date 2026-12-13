@@ -1,3 +1,5 @@
+import { DurationPicker } from '../components/DurationPicker';
+import { durationLabel, durationOk, type DurationValue } from '../lib/duration';
 import { HoursEditor } from '../components/HoursEditor';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -23,7 +25,7 @@ export default function CatalogPage() {
     <>
       <PageHeader title="Serviços e equipe" subtitle={`O que você oferece, quem (ou o quê: ${label.toLowerCase()}) atende e em quais horários.`} />
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Serviços" actions={<Button size="sm" onClick={() => setSvc({ durationMin: 30, bufferMin: 0, active: true })}>+ Serviço</Button>}>
+        <Card title="Serviços" actions={<Button size="sm" onClick={() => setSvc({ durationMode: 'fixed', durationMin: 30, durationMaxMin: null, bufferMin: 0, active: true })}>+ Serviço</Button>}>
           {services.data?.length === 0 ? <Empty>Cadastre seu primeiro serviço.</Empty> : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase text-zinc-500"><tr><th className="pb-2">Nome</th><th>Duração</th><th>Preço</th><th /></tr></thead>
@@ -36,7 +38,7 @@ export default function CatalogPage() {
                         <span>{s.name} {s.key && <code className="ml-1 rounded bg-zinc-100 px-1 text-xs">{s.key}</code>}</span>
                       </div>
                     </td>
-                    <td>{s.durationMin} min</td>
+                    <td>{durationLabel(s) || <span className="text-zinc-500">sem duração</span>}</td>
                     <td>{brl(s.priceCents)}</td>
                     <td className="text-right"><Button size="sm" variant="ghost" onClick={() => setSvc(s)}>Editar</Button></td>
                   </tr>
@@ -77,10 +79,11 @@ function ServiceModal({ value, onClose }: { value: Partial<Service>; onClose: ()
   const qc = useQueryClient();
   const { has } = usePlan();
   const canImages = has('images');
-  const [f, setF] = useState({ image: value.image ?? null, name: value.name ?? '', key: value.key ?? '', durationMin: value.durationMin ?? 30, bufferMin: value.bufferMin ?? 0, price: value.priceCents != null ? (value.priceCents / 100).toFixed(2) : '', active: value.active ?? true, description: value.description ?? '' });
+  const [dur, setDur] = useState<DurationValue>({ durationMode: value.durationMode ?? 'fixed', durationMin: value.durationMin ?? 30, durationMaxMin: value.durationMaxMin ?? null });
+  const [f, setF] = useState({ image: value.image ?? null, name: value.name ?? '', key: value.key ?? '', bufferMin: value.bufferMin ?? 0, price: value.priceCents != null ? (value.priceCents / 100).toFixed(2) : '', active: value.active ?? true, description: value.description ?? '' });
   const m = useMutation({
     mutationFn: () => {
-      const body = { image: f.image, name: f.name, key: f.key || null, durationMin: Number(f.durationMin), bufferMin: Number(f.bufferMin), priceCents: f.price ? Math.round(Number(f.price.replace(',', '.')) * 100) : null, active: f.active, description: f.description || null };
+      const body = { image: f.image, name: f.name, key: f.key || null, ...dur, bufferMin: Number(f.bufferMin), priceCents: f.price ? Math.round(Number(f.price.replace(',', '.')) * 100) : null, active: f.active, description: f.description || null };
       return value.id ? api(`/services/${value.id}`, { method: 'PATCH', body }) : api('/services', { body });
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['services'] }); onClose(); },
@@ -94,8 +97,8 @@ function ServiceModal({ value, onClose }: { value: Partial<Service>; onClose: ()
         ) : (
           <LockedFeature feature="images" compact />
         )}
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Duração (minutos)"><Input type="number" min={5} inputMode="numeric" value={f.durationMin} onChange={(e) => setF({ ...f, durationMin: Number(e.target.value) })} /></Field>
+        <DurationPicker value={dur} onChange={setDur} />
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Preço (R$)" hint="Vazio: o robô não mostra valor."><Input inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="40,00" /></Field>
           <Field label="Tempo livre depois (minutos)" hint="Para arrumar antes do próximo cliente. 0 se não precisar."><Input type="number" min={0} inputMode="numeric" value={f.bufferMin} onChange={(e) => setF({ ...f, bufferMin: Number(e.target.value) })} /></Field>
         </div>
@@ -107,7 +110,7 @@ function ServiceModal({ value, onClose }: { value: Partial<Service>; onClose: ()
           </div>
         </details>
         <ErrorText error={m.error} />
-        <Button onClick={() => m.mutate()} disabled={!f.name || m.isPending}>Salvar</Button>
+        <Button onClick={() => m.mutate()} disabled={!f.name || !durationOk(dur) || m.isPending}>Salvar</Button>
       </div>
     </Modal>
   );

@@ -1,3 +1,6 @@
+import { MadeBy } from '../components/MadeBy';
+import { DurationPicker } from '../components/DurationPicker';
+import { durationOk, type DurationValue } from '../lib/duration';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -17,13 +20,11 @@ interface Suggestion {
   resourceLabel: string;
   address: string;
   openingHours: Availability[];
-  services: { name: string; durationMin: number; priceCents: number | null }[];
+  services: (DurationValue & { name: string; priceCents: number | null })[];
   people: string[];
   maxPeople: number;
 }
 
-const DURATIONS = [10, 15, 20, 30, 40, 45, 50, 60, 75, 90, 120, 150, 180, 240];
-const durLabel = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}`);
 const toReais = (c: number | null) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','));
 const toCents = (s: string): number | null => {
   const n = Number(s.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.'));
@@ -43,7 +44,7 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(0);
   const [address, setAddress] = useState('');
   const [hours, setHours] = useState<Availability[]>([]);
-  const [services, setServices] = useState<{ name: string; durationMin: number; price: string }[]>([]);
+  const [services, setServices] = useState<(DurationValue & { name: string; price: string })[]>([]);
   const [people, setPeople] = useState<string[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -51,7 +52,7 @@ export default function OnboardingPage() {
     if (!q.data) return;
     setAddress(q.data.address);
     setHours(q.data.openingHours);
-    setServices(q.data.services.map((s) => ({ name: s.name, durationMin: s.durationMin, price: toReais(s.priceCents) })));
+    setServices(q.data.services.map((s) => ({ name: s.name, durationMode: s.durationMode ?? 'fixed', durationMin: s.durationMin, durationMaxMin: s.durationMaxMin ?? null, price: toReais(s.priceCents) })));
     setPeople(q.data.people.length ? q.data.people : ['']);
   }, [q.data]);
 
@@ -67,7 +68,7 @@ export default function OnboardingPage() {
         body: {
           address,
           openingHours: hours,
-          services: services.filter((s) => s.name.trim()).map((s) => ({ name: s.name.trim(), durationMin: s.durationMin, priceCents: toCents(s.price) })),
+          services: services.filter((s) => s.name.trim()).map((s) => ({ name: s.name.trim(), durationMode: s.durationMode, durationMin: s.durationMin, durationMaxMin: s.durationMaxMin, priceCents: toCents(s.price) })),
           people: people.map((p) => p.trim()).filter(Boolean),
         },
       }),
@@ -101,6 +102,7 @@ export default function OnboardingPage() {
   const openDays = new Set(hours.map((h) => h.weekday)).size;
   const validHours = openDays > 0 && hours.every((h) => h.end > h.start);
   const namedServices = services.filter((s) => s.name.trim()).length;
+  const durationsOk = services.every(durationOk);
   const namedPeople = people.filter((p) => p.trim()).length;
   const tooMany = q.data ? namedPeople > q.data.maxPeople : false;
 
@@ -157,10 +159,10 @@ export default function OnboardingPage() {
               <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">
                 O que os clientes podem agendar?
               </h1>
-              <p className="mt-2 text-zinc-600">São sugestões: troque os nomes, a duração e os preços pelos seus. Sem preço, o robô não mostra valor.</p>
+              <p className="mt-2 text-zinc-600">São sugestões: troque os nomes, a duração e os preços pelos seus. A duração pode ser fixa, de tanto a tanto ou nenhuma. Sem preço, o robô não mostra valor.</p>
               <ul className="mt-6 space-y-3">
                 {services.map((s, i) => (
-                  <li key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-lg border border-zinc-200 p-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+                  <li key={i} className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-3 rounded-lg border border-zinc-200 p-3 sm:grid-cols-[1.4fr_1.8fr_0.9fr_auto] sm:items-start">
                     <Field label="Serviço">
                       <Input value={s.name} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Ex.: Corte" />
                     </Field>
@@ -172,26 +174,22 @@ export default function OnboardingPage() {
                     >
                       remover
                     </button>
-                    <Field label="Duração">
-                      <Select value={s.durationMin} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, durationMin: Number(e.target.value) } : x)))}>
-                        {DURATIONS.map((m) => (
-                          <option key={m} value={m}>
-                            {durLabel(m)}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
+                    <DurationPicker
+                      name={s.name}
+                      value={s}
+                      onChange={(d) => setServices(services.map((x, j) => (j === i ? { ...x, ...d } : x)))}
+                    />
                     <Field label="Preço (R$)">
                       <Input inputMode="decimal" value={s.price} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} placeholder="sem preço" />
                     </Field>
                   </li>
                 ))}
               </ul>
-              <Button variant="secondary" className="mt-3" onClick={() => setServices([...services, { name: '', durationMin: 30, price: '' }])}>
+              <Button variant="secondary" className="mt-3" onClick={() => setServices([...services, { name: '', durationMode: 'fixed', durationMin: 30, durationMaxMin: null, price: '' }])}>
                 + Adicionar serviço
               </Button>
               {namedServices === 0 && <p className="mt-2 text-sm text-red-700">Cadastre pelo menos um serviço: sem ele o robô não consegue agendar.</p>}
-              <Nav onBack={() => setStep(0)} onNext={() => setStep(2)} nextDisabled={namedServices === 0} />
+              <Nav onBack={() => setStep(0)} onNext={() => setStep(2)} nextDisabled={namedServices === 0 || !durationsOk} />
             </>
           )}
 
@@ -261,6 +259,7 @@ export default function OnboardingPage() {
             </>
           )}
         </section>
+        <MadeBy variant="compact" className="mt-6 text-center" />
       </div>
     </div>
   );

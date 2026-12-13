@@ -1,5 +1,7 @@
 {
   "name": "@sempraberto/web",
+  "author": "VieiraTechnology (https://vieiratechnology.github.io/)",
+  "license": "UNLICENSED",
   "version": "1.0.0",
   "private": true,
   "type": "module",

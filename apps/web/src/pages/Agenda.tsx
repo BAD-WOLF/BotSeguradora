@@ -1,3 +1,4 @@
+import { durationLabel } from '../lib/duration';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -286,7 +287,7 @@ function NewAppointment({ onClose, resources }: { onClose: () => void; resources
           <Field label="Serviço">
             <Select value={f.serviceId} onChange={(e) => setF({ ...f, serviceId: e.target.value, start: '' })}>
               <option value="">Selecione…</option>
-              {services.data?.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name} ({s.durationMin} min)</option>)}
+              {services.data?.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}{durationLabel(s) ? ` (${durationLabel(s)})` : ''}</option>)}
             </Select>
           </Field>
           <Field label="Com">

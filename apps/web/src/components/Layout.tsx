@@ -1,3 +1,4 @@
+import { MadeBy } from './MadeBy';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useSubscription } from '../lib/billing';
 import { useQueryClient } from '@tanstack/react-query';
@@ -102,8 +103,12 @@ export function Layout() {
         <div className="px-3 pb-2"><StatusRing /></div>
         <div className="space-y-3 border-t border-zinc-100 p-4 text-sm">
           {trialDays !== null && (
-            <NavLink to="/planos" className="block rounded-lg bg-amber-50 p-2 text-xs text-amber-800 hover:underline">
-              Teste grátis: faltam {Math.max(0, trialDays)} dia(s). <b>Ver planos</b>
+            <NavLink to="/planos" className={cx('block rounded-lg p-2 text-xs hover:underline', trialDays > 0 ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-800')}>
+              {trialDays > 0 ? (
+                <>Teste grátis: faltam {trialDays} dia(s). <b>Ver planos</b></>
+              ) : (
+                <>O teste grátis acabou: o robô parou de responder. <b>Escolha um plano</b></>
+              )}
             </NavLink>
           )}
           <ThemeSwitcher />
@@ -114,6 +119,7 @@ export function Layout() {
           <button onClick={() => void logout()} className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-red-600">
             <Icon name="logout" className="h-3.5 w-3.5" /> Sair
           </button>
+          <MadeBy variant="compact" />
         </div>
       </aside>
       <main id="conteudo" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
