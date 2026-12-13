@@ -36,7 +36,9 @@ export function emailLayout(c: EmailContent): Pick<Mail, 'html' | 'text'> {
 ${codes}
 ${button}
 ${outro}
-</table></td></tr></table></body></html>`;
-  const text = [c.title, c.intro, ...(c.codes ?? []).map((k) => `${k.label}\n${k.value}`), c.button ? `${c.button.label}: ${c.button.link}` : '', c.outro ?? ''].filter(Boolean).join('\n\n');
+</table>
+<p style="max-width:520px;margin:16px auto 0;font-size:12px;line-height:1.5;color:#71717a;text-align:center">${esc(BRAND.name)} é um produto <a href="${BRAND.company.site}" style="color:#71717a">${BRAND.company.name}</a>. © ${new Date().getFullYear()} ${BRAND.company.name}. Todos os direitos reservados.<br><a href="${BRAND.company.site}" style="color:#71717a">${BRAND.company.site.replace(/^https:\/\//, '').replace(/\/$/, '')}</a> · <a href="https://wa.me/${BRAND.company.whatsapp}" style="color:#71717a">WhatsApp ${BRAND.company.whatsappLabel}</a></p>
+</td></tr></table></body></html>`;
+  const text = [c.title, c.intro, ...(c.codes ?? []).map((k) => `${k.label}\n${k.value}`), c.button ? `${c.button.label}: ${c.button.link}` : '', c.outro ?? '', `--\n${BRAND.name} é um produto ${BRAND.company.name} · ${BRAND.company.site}`].filter(Boolean).join('\n\n');
   return { html, text };
 }

@@ -1,5 +1,7 @@
 {
   "name": "@sempraberto/flow-engine",
+  "author": "VieiraTechnology (https://vieiratechnology.github.io/)",
+  "license": "UNLICENSED",
   "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",

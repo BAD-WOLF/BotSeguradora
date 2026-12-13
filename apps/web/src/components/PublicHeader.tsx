@@ -1,3 +1,4 @@
+import { MadeBy } from './MadeBy';
 import { Link, NavLink } from 'react-router-dom';
 import { ThemeSwitcher } from '../lib/theme';
 import { BRAND } from '../brand';
@@ -55,6 +56,9 @@ export function PublicFooter() {
           <a href="/api/docs" className="hover:text-zinc-800">API para desenvolvedores</a>
         </div>
         <div className="w-40 md:hidden"><ThemeSwitcher /></div>
+      </div>
+      <div className="border-t border-zinc-100">
+        <MadeBy className="mx-auto max-w-6xl px-4 py-4" />
       </div>
     </footer>
   );
