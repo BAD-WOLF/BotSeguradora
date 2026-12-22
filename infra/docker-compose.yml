@@ -21,7 +21,8 @@ x-app: &app
 
 services:
   traefik:
-    image: traefik:v3.3
+    # 3.6.1 ou mais novo: o Docker 29 recusa os anteriores ("client version 1.24 is too old") e o site não abre
+    image: traefik:v3.6
     restart: unless-stopped
     command:
       - --providers.docker=true
@@ -81,6 +82,11 @@ services:
   gateway:
     <<: *app
     command: ["gateway"]
+    depends_on: &depois-da-api
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      # a API cria as tabelas na primeira subida
+      api: { condition: service_healthy }
     environment:
       NODE_ENV: production
       DATABASE_URL: postgres://sempraberto:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/sempraberto
@@ -95,6 +101,7 @@ services:
   worker:
     <<: *app
     command: ["worker"]
+    depends_on: *depois-da-api
 
   web:
     image: ${REGISTRY:-ghcr.io/seu-usuario}/sempraberto-web:${TAG:-latest}

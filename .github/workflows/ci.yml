@@ -187,6 +187,59 @@ jobs:
         if: failure()
         run: docker compose -f infra/docker-compose.dev.yml logs --tail=200
 
+  instalacao:
+    name: Instalação de produção (um comando, servidor novo)
+    runs-on: ubuntu-latest
+    needs: unit
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # sem Docker, como uma VPS recém-criada: quem instala (a versão mais nova) é o próprio script
+      - name: Tira o Docker da máquina
+        run: |
+          sudo systemctl stop docker docker.socket || true
+          sudo apt-get purge -y 'docker*' 'moby*' containerd.io >/dev/null || true
+          sudo rm -rf /var/lib/docker /usr/libexec/docker "$HOME/.docker"
+          hash -r
+          ! command -v docker
+      - name: Instala com o comando da wiki
+        run: |
+          sudo env DOMAIN=ci.sempraberto.example SUPERADMIN_EMAIL=donoci@gmail.com SUPERADMIN_PASSWORD=senha-forte-da-ci \
+            SMTP_USER=donoci@gmail.com SMTP_PASS=abcdefghijklmnop sh infra/instalar.sh
+          sudo docker version --format 'Docker {{.Server.Version}}'
+      - name: Site, API, login e certificado da Efí pelo endereço público
+        run: |
+          H=ci.sempraberto.example; R="--resolve $H:443:127.0.0.1 --resolve $H:80:127.0.0.1"
+          # o certificado HTTPS de verdade exige um domínio real; aqui vale o provisório do Traefik (-k)
+          for i in $(seq 1 30); do curl -skf $R https://$H/api/health && break; sleep 2; done
+          curl -skf $R https://$H/api/health
+          curl -skf $R https://$H/ | grep -q 'id="root"'
+          [ "$(curl -s -o /dev/null -w '%{http_code}' $R http://$H/)" = 301 ] || { echo "HTTP não redireciona para HTTPS"; exit 1; }
+          curl -skf $R "https://$H/api/socket.io/?EIO=4&transport=polling" | grep -q sid
+          T=$(curl -skf $R https://$H/api/auth/login -H 'content-type: application/json' -d '{"email":"donoci@gmail.com","password":"senha-forte-da-ci"}' | jq -r .accessToken)
+          [ -n "$T" ] && [ "$T" != null ]
+          openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=efi-ci -keyout /tmp/k.pem -out /tmp/c.pem 2>/dev/null
+          openssl pkcs12 -export -inkey /tmp/k.pem -in /tmp/c.pem -out /tmp/efi.p12 -passout pass:
+          for e in sandbox production; do
+            jq -n --arg e $e --arg f "$(base64 -w0 /tmp/efi.p12)" '{environment:$e,fileBase64:$f,password:""}' |
+              curl -skf $R https://$H/api/admin/billing/certificate -H "authorization: Bearer $T" -H 'content-type: application/json' -d @- | grep -q efi-ci
+          done
+      - name: Nenhum container caiu, e instalar de novo mantém os segredos
+        run: |
+          C="sudo docker compose -f infra/docker-compose.yml --env-file .env"
+          sleep 20
+          $C ps -a
+          for id in $($C ps -aq); do
+            sudo docker inspect -f '{{.Name}} {{.State.Status}} {{.RestartCount}}' $id
+          done | tee /tmp/estado
+          ! grep -v ' running 0$' /tmp/estado
+          sudo sha256sum .env > /tmp/antes
+          sudo sh infra/instalar.sh >/dev/null
+          sudo sha256sum -c /tmp/antes
+      - name: Logs
+        if: failure()
+        run: sudo docker compose -f infra/docker-compose.yml --env-file .env logs --tail=80 || true
+
   audit:
     name: Auditoria de dependências
     runs-on: ubuntu-latest
