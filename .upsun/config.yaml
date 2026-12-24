@@ -1,0 +1,82 @@
+# Sempraberto na Upsun (https://upsun.com), sem Docker: a Upsun monta os containers a partir deste arquivo.
+# Um container serve o painel e roda a API, o robô (WhatsApp) e as filas; Postgres e Redis são serviços.
+# As variáveis que faltam (SMTP_USER, SMTP_PASS, SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD) ficam no console:
+# Settings > Variables, com o prefixo "env:". O resto sai do arquivo .environment.
+# Feito por VieiraTechnology (https://vieiratechnology.github.io/).
+
+applications:
+  app:
+    type: "nodejs:24"
+    source:
+      root: "/"
+    build:
+      flavor: none
+    relationships:
+      database: "db:postgresql"
+      redis: "cache:redis"
+    mounts:
+      # imagens enviadas pelos clientes
+      "var/uploads":
+        source: storage
+        source_path: uploads
+    hooks:
+      build: |
+        set -eu
+        npm ci --include=dev
+        npm run build
+    web:
+      commands:
+        start: "exec sh infra/upsun/iniciar.sh"
+        # só recebe visitas depois que a API responde (a primeira subida cria as tabelas)
+        post_start: |
+          for i in $(seq 1 60); do curl -sf "http://127.0.0.1:$PORT/api/health" >/dev/null && break; sleep 1; done
+      upstream:
+        socket_family: tcp
+      locations:
+        "/":
+          root: "apps/web/dist"
+          index: ["index.html"]
+          passthru: "/index.html"
+          expires: -1
+          # os mesmos cabeçalhos de apps/web/security-headers.conf
+          headers: &seguranca
+            Content-Security-Policy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' wss: ws:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+            Strict-Transport-Security: "max-age=31536000; includeSubDomains"
+            X-Frame-Options: "DENY"
+            X-Content-Type-Options: "nosniff"
+            Referrer-Policy: "strict-origin-when-cross-origin"
+            Permissions-Policy: "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+            Cross-Origin-Opener-Policy: "same-origin"
+          rules:
+            '\.(mp4|jpg|webp|png|vtt)$':
+              expires: 1d
+        "/assets":
+          root: "apps/web/dist/assets"
+          expires: 1y
+          headers: *seguranca
+        "/api":
+          passthru: true
+          allow: false
+          # tempo real (WebSocket)
+          request_buffering:
+            enabled: false
+
+services:
+  db:
+    type: "postgresql:16"
+    configuration:
+      extensions:
+        - btree_gist
+  cache:
+    # com gravação em disco e sem descartar nada: as filas (lembretes, cobrança, e-mails) ficam aqui
+    type: "redis-persistent:7.2"
+    configuration:
+      maxmemory_policy: noeviction
+
+routes:
+  "https://{default}/":
+    type: upstream
+    upstream: "app:http"
+    # o WebSocket não funciona com o cache da rota ligado
+    cache:
+      enabled: false

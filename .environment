@@ -1,0 +1,25 @@
+# Lido pela Upsun (dash) quando o container liga e a cada SSH. Fora da Upsun, nada usa este arquivo.
+# O que for definido no console vale mais que os padrões daqui.
+if [ -n "${PLATFORM_PROJECT_ENTROPY:-}" ] && [ -n "${DATABASE_HOST:-}" ]; then
+  export NODE_ENV=production
+  export DATABASE_URL="postgres://${DATABASE_USERNAME}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT}/${DATABASE_PATH}"
+  if [ -n "${REDIS_PASSWORD:-}" ]; then
+    export REDIS_URL="redis://:${REDIS_PASSWORD}@${REDIS_HOST}:${REDIS_PORT}"
+  else
+    export REDIS_URL="redis://${REDIS_HOST}:${REDIS_PORT}"
+  fi
+
+  # endereço público: a rota principal do ambiente
+  SEMPRE_URL=$(printf '%s' "${PLATFORM_ROUTES:-}" | base64 -d 2>/dev/null | jq -r '[to_entries[] | select(.value.type == "upstream")] | (map(select(.value.primary == true)) + .)[0].key // empty' 2>/dev/null)
+  SEMPRE_URL=${SEMPRE_URL%/}
+  export WEB_URL="${WEB_URL:-$SEMPRE_URL}" API_URL="${API_URL:-$SEMPRE_URL}" CORS_ORIGINS="${CORS_ORIGINS:-$SEMPRE_URL}"
+
+  # segredos fixos deste projeto, derivados do valor secreto que a Upsun gera. Ao mudar de servidor, copie os dois:
+  # sem a mesma ENCRYPTION_KEY, as conexões do WhatsApp e as credenciais da Efí não abrem.
+  export JWT_SECRET="${JWT_SECRET:-$(printf 'sempraberto:jwt:%s' "$PLATFORM_PROJECT_ENTROPY" | openssl dgst -sha256 -binary | base64)}"
+  export ENCRYPTION_KEY="${ENCRYPTION_KEY:-$(printf 'sempraberto:cripto:%s' "$PLATFORM_PROJECT_ENTROPY" | openssl dgst -sha256 -binary | base64)}"
+
+  export UPLOADS_DIR="${PLATFORM_APP_DIR}/var/uploads"
+  export SMTP_HOST="${SMTP_HOST:-smtp.gmail.com}" SMTP_PORT="${SMTP_PORT:-465}"
+  export MAIL_FROM="${MAIL_FROM:-Sempraberto <${SMTP_USER:-}>}"
+fi
