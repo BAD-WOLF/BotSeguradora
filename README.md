@@ -38,6 +38,15 @@ Vendável em duas frentes:
 | LGPD | Exportar e eliminar dados do contato, opt-out ("parar"), segredos criptografados (AES-256-GCM) |
 | DevOps | Instalação em um comando (`infra/instalar.sh`, segredos gerados sozinhos), Docker multi-stage, Compose com Traefik + HTTPS automático, backups diários criptografados e enviados para fora sozinhos, Prometheus + Grafana, desenvolvimento 100% em Docker (`make dev`), CI/CD no GitHub Actions, Dependabot |
 
+
+### Na Upsun, sem servidor próprio
+
+O repositório já traz a configuração (`.upsun/config.yaml`, `.environment` e `infra/upsun/iniciar.sh`): conecte-o a um
+projeto da [Upsun](https://upsun.com) e crie, em **Settings > Variables**, as variáveis `env:SMTP_USER`,
+`env:SMTP_PASS` (senha de app do Gmail), `env:SUPERADMIN_EMAIL` e `env:SUPERADMIN_PASSWORD` (12 caracteres ou mais). O
+endereço e os segredos saem sozinhos. O teste grátis dura 15 dias; sem forma de pagamento, o projeto é apagado 5 dias
+depois. Fora do ambiente de produção, o robô e as filas ficam desligados: a cópia usaria o mesmo WhatsApp.
+
 ## Arquitetura em uma imagem
 
 ```mermaid
